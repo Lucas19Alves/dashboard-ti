@@ -123,3 +123,20 @@ describe('sem local é só não vinculado', () => {
     expect(linha).toMatchObject({ local: 'G07B', localOrigem: 'validades' })
   })
 })
+
+describe('local de quem não aparece nas auditorias', () => {
+  it('usa o vínculo do RUB (preferindo o local de pega) antes da planilha de validades', async () => {
+    const { locaisConhecidos, localPorVinculoRub } = await import('./estoque')
+    const vinculos = [
+      { CODIGO: '10', LOCAL: 'DEP01', PEGA: '0' },
+      { CODIGO: '10', LOCAL: 'G05A', PEGA: '1' },
+      { CODIGO: '20', LOCAL: 'RS01', PEGA: '0' }
+    ]
+    expect([...localPorVinculoRub(vinculos)]).toEqual([['10', 'G05A'], ['20', 'RS01']])
+    const vencimentos = [{ _codigo: '10', _local: 'G09B' }, { _codigo: '30', _local: 'G01A; G01B' }]
+    const locais = locaisConhecidos({ vinculosRub: vinculos, vencimentos })
+    expect(locais.get('10')).toEqual({ local: 'G05A', origem: 'rub' })
+    expect(locais.get('30')).toEqual({ local: 'G01A', origem: 'validades' })
+    expect(locais.get('40')).toBeUndefined()
+  })
+})

@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { rotuloUsuario, separarUsuario } from '../utils/usuario'
 import TrajetoUsuario from './TrajetoUsuario.vue'
 import UiAcoes from './ui/UiAcoes.vue'
+import StatCard from './ui/StatCard.vue'
 import { GRUPOS } from '../composables/useAcoes'
 
 // Aba "Usuários" do detalhe da auditoria: produtividade, ritmo por hora e cobertura por setor.
@@ -176,31 +177,11 @@ const setoresDependentes = computed(() => cobertura.value.filter(s => s.pessoas.
     <template v-else>
       <!-- Resumo do time -->
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <div class="rounded-xl bg-white p-4 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500">Usuários</p>
-          <p class="mt-1 text-2xl font-bold text-slate-900">{{ resumo.total }}</p>
-          <p class="text-xs text-slate-500">participaram da contagem</p>
-        </div>
-        <div class="rounded-xl bg-white p-4 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500">Leituras</p>
-          <p class="mt-1 text-2xl font-bold text-slate-900">{{ resumo.leituras.toLocaleString('pt-BR') }}</p>
-          <p class="text-xs text-slate-500">média {{ Math.round(resumo.media).toLocaleString('pt-BR') }} por usuário</p>
-        </div>
-        <div class="rounded-xl bg-white p-4 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500">Ritmo médio</p>
-          <p class="mt-1 text-2xl font-bold text-slate-900">{{ Math.round(resumo.ritmoMedio).toLocaleString('pt-BR') }}<span class="text-sm font-semibold text-slate-500">/h</span></p>
-          <p class="text-xs text-slate-500">leituras por hora ativa</p>
-        </div>
-        <div class="rounded-xl bg-white p-4 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500">Leituras com problema</p>
-          <p class="mt-1 text-2xl font-bold" :class="resumo.percProblema > 5 ? 'text-red-700' : 'text-slate-900'">{{ resumo.percProblema.toFixed(1) }}%</p>
-          <p class="text-xs text-slate-500">sem estoque ou fora do local</p>
-        </div>
-        <div class="col-span-2 rounded-xl bg-white p-4 shadow-sm md:col-span-1">
-          <p class="text-xs font-semibold text-slate-500">Pico do time</p>
-          <p class="mt-1 text-2xl font-bold text-slate-900">{{ resumo.picoHora === null ? '—' : formatarHora(resumo.picoHora) }}</p>
-          <p class="text-xs text-slate-500">{{ resumo.picoQtd.toLocaleString('pt-BR') }} leituras na hora</p>
-        </div>
+        <StatCard title="Usuários" :value="resumo.total" description="participaram da contagem" icon="fas fa-users" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" />
+        <StatCard title="Leituras" :value="resumo.leituras.toLocaleString('pt-BR')" :description="`média ${Math.round(resumo.media).toLocaleString('pt-BR')} por usuário`" icon="fas fa-barcode" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'leituras', direcao: 'desc' }" />
+        <StatCard title="Ritmo médio" :value="`${Math.round(resumo.ritmoMedio).toLocaleString('pt-BR')}/h`" description="leituras por hora ativa" icon="fas fa-gauge" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'ritmo', direcao: 'desc' }" />
+        <StatCard title="Leituras com problema" :value="`${resumo.percProblema.toFixed(1)}%`" description="sem estoque ou fora do local" icon="fas fa-triangle-exclamation" :tone="resumo.percProblema > 5 ? 'red' : 'green'" :critical="resumo.percProblema > 5" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'percProblema', direcao: 'desc' }" />
+        <StatCard class="col-span-2 md:col-span-1" title="Pico do time" :value="resumo.picoHora === null ? '—' : formatarHora(resumo.picoHora)" :description="`${resumo.picoQtd.toLocaleString('pt-BR')} leituras na hora`" icon="fas fa-clock" explicacao="Leituras do time em cada hora da contagem." :detalhes="HORAS.map((h, i) => ({ rotulo: formatarHora(h), valor: (resumo.porHora[i] || 0).toLocaleString('pt-BR'), destaque: h === resumo.picoHora }))" />
       </div>
 
       <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">

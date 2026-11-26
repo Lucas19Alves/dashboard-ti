@@ -122,6 +122,11 @@ const TEXTOS = [
 
     <div v-else-if="aba === 'auditorias'" class="space-y-5">
       <fieldset>
+        <legend class="ui-label">Número da loja</legend>
+        <input :value="configuracoes.loja.numero" inputmode="numeric" maxlength="5" class="ui-input w-32" placeholder="Ex.: 270" @input="e => { configuracoes.loja.numero = e.target.value.replace(/\D/g, ''); e.target.value = configuracoes.loja.numero }">
+        <p class="mt-1 text-[0.6875rem] text-slate-500">Endereço do RUB: l0{{ configuracoes.loja.numero || '___' }}-rub01. O painel só aceita dados do RUB desta loja.</p>
+      </fieldset>
+      <fieldset>
         <legend class="ui-label">Horário das auditorias</legend>
         <div class="grid grid-cols-2 gap-3">
           <label class="block"><span class="text-xs text-slate-500">Início</span><input v-model="configuracoes.auditoria.inicio" type="time" class="ui-input"></label>

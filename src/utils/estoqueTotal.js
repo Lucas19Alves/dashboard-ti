@@ -49,7 +49,9 @@ export const normalizarItemEstoque = (row) => {
     fornecedor: semCodigo(row.Fornecedor) || 'Não informado',
     ranking: numeroOuNulo(row['Ranking de Vendas']),
     gerenciado: sim(row.Gerenciado),
-    pesoVariavel: sim(row['Peso Variável'])
+    pesoVariavel: sim(row['Peso Variável']),
+    // Data da última alteração de preço (etiqueta a conferir quando é depois da última auditoria de etiqueta).
+    alteracaoPreco: isoDe(row['Alteração de Preço'] ?? row['Alteração de preço'])
   }
 }
 
@@ -96,14 +98,16 @@ export const nuncaLidosNaPlanilha = ({ total, indice, naoVinculados = [], locais
     if (!(t.estoque > 0) || ehInsumo(t) || indice.itens.has(t.codigo)) continue
     if (motivoForaDaAuditoria(t, { nv, inicioCiclo: indice.inicioCiclo }) !== 'nuncaLido') continue
     const vende = t.diasSemVenda !== null && t.diasSemVenda <= 7
-    const local = locais?.get(t.codigo) || ''
+    // `locais`: Map código → { local, origem } (vínculo do RUB ou validades) ou código → texto.
+    const conhecido = locais?.get(t.codigo)
+    const local = (typeof conhecido === 'string' ? conhecido : conhecido?.local) || ''
     linhas.push({
       codigo: t.codigo,
       produto: t.produto,
       setor: t.setor,
       fornecedor: t.fornecedor,
       local,
-      localOrigem: local ? 'validades' : '',
+      localOrigem: local ? (typeof conhecido === 'string' ? 'validades' : conhecido.origem) : '',
       estoque: t.estoque,
       unidade: t.unidade,
       diasSemVenda: t.diasSemVenda,
@@ -146,7 +150,7 @@ export const situacaoNoEstoque = (r, t, contexto = {}) => {
 }
 
 // Lista completa: cada item da planilha com local, leitura, validade e situação nas auditorias.
-export const cruzarEstoqueTotal = ({ total, indice, validades, naoVinculados = [] }) => {
+export const cruzarEstoqueTotal = ({ total, indice, validades, naoVinculados = [], locais = null }) => {
   const contexto = { nv: codigosNaoVinculados(naoVinculados), inicioCiclo: indice?.inicioCiclo || '' }
   const linhas = []
   for (const t of total?.values() || []) {
@@ -154,7 +158,7 @@ export const cruzarEstoqueTotal = ({ total, indice, validades, naoVinculados = [
     const v = validades?.get(t.codigo)
     linhas.push({
       ...t,
-      local: r?.local || v?.local || '',
+      local: r?.local || locais?.get(t.codigo)?.local || v?.local || '',
       ultimaLeitura: r?.ultimaLeitura || '',
       ultimaData: r?.ultimaData || '',
       situacao: situacaoNoEstoque(r, t, contexto),

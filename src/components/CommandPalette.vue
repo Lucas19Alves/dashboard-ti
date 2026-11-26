@@ -7,8 +7,10 @@ import { abrirTutorial } from '../composables/useTutorial'
 import { usePaleta } from '../composables/usePaleta'
 import { exportarBackupJson } from '../utils/backup'
 import { useAparencia } from '../composables/useAparencia'
-import { correspondeBusca, formatarDataBR } from '../utils/busca'
+import { correspondeBusca, formatarDataBR, normalizarBusca } from '../utils/busca'
 import { acoesDaTela, executarAcao } from '../composables/useAcoes'
+import { interpretarBusca, dataCorresponde, auditoriasCandidatas, localCorresponde, removerToken } from '../utils/buscaRapida'
+import { codigoDoItem, codigoLocal, produtoDoItem, setorDoItem } from '../utils/itemAuditoria'
 
 const router = useRouter()
 const auditoriasStore = useAuditoriasStore()
@@ -24,6 +26,33 @@ const hojeISO = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+// Consulta interpretada: data, tipo, situação, local, código e texto livre (utils/buscaRapida.js).
+const busca = computed(() => interpretarBusca(consulta.value, hojeISO()))
+const textoLivre = computed(() => busca.value.livre.join(' '))
+const temFiltros = computed(() => busca.value.filtros.length > 0)
+
+// A busca nos itens das auditorias (milhares de linhas) espera uma pausa curta na digitação.
+const consultaConteudo = ref(busca.value)
+let esperaConteudo = null
+watch(busca, valor => {
+  clearTimeout(esperaConteudo)
+  esperaConteudo = setTimeout(() => { consultaConteudo.value = valor }, 120)
+})
+
+// --- Recentes: o que foi aberto pela busca (só itens com rota), salvos neste navegador ---
+const CHAVE_RECENTES = 'paleta-recentes'
+const lerRecentes = () => {
+  try { return JSON.parse(localStorage.getItem(CHAVE_RECENTES) || '[]').slice(0, 6) } catch { return [] }
+}
+const recentes = ref(lerRecentes())
+const lembrar = (item) => {
+  if (!item.rota) return
+  const novo = { id: item.id, titulo: item.titulo, detalhe: item.detalhe, icone: item.icone, rota: item.rota }
+  recentes.value = [novo, ...recentes.value.filter(r => r.id !== item.id)].slice(0, 6)
+  try { localStorage.setItem(CHAVE_RECENTES, JSON.stringify(recentes.value)) } catch {}
+}
+const comRota = (item) => ({ ...item, acao: () => router.push(item.rota) })
 
 const paginas = [
   { id: 'p-inicio', titulo: 'Início', detalhe: 'Painel operacional', icone: 'fas fa-home', termos: 'painel dashboard home', acao: () => router.push('/') },
@@ -70,23 +99,155 @@ const acoes = computed(() => {
   return itens
 })
 
+const rotuloAuditoria = a => `${a.tipo} ${formatarDataBR(a.data)}`
+const todasAuditorias = computed(() => [...(auditoriasStore.auditorias || [])]
+  .sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id))
+
+// Auditorias: pelo filtro interpretado (data, tipo, situação) e pelo texto que sobrar.
 const auditoriasEncontradas = computed(() => {
-  const todas = [...(auditoriasStore.auditorias || [])].sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id)
-  const filtradas = consulta.value.trim()
-    ? todas.filter(a => correspondeBusca(consulta.value, [a.tipo, formatarDataBR(a.data), `#${a.id}`, a.status === 'fechada' ? 'fechada' : 'aberta andamento']))
-    : todas
-  return filtradas.slice(0, consulta.value.trim() ? 8 : 4).map(a => ({
+  const b = busca.value
+  if (b.temConteudo && !b.datas.length && !b.tipos.length) return []
+  const filtradas = todasAuditorias.value
+    .filter(a => dataCorresponde(b.datas, a.data))
+    .filter(a => !b.tipos.length || b.tipos.includes(a.tipo))
+    .filter(a => !b.status || (b.status === 'fechada') === (a.status === 'fechada'))
+    .filter(a => b.temConteudo || correspondeBusca(textoLivre.value, [a.tipo, formatarDataBR(a.data), `#${a.id}`]))
+  return filtradas.slice(0, consulta.value.trim() ? 8 : 4).map(a => comRota({
     id: `aud-${a.id}`,
     titulo: `${a.tipo} · ${formatarDataBR(a.data)}`,
-    detalhe: `#${a.id} · ${a.status === 'fechada' ? 'Fechada' : 'Em andamento'}`,
+    detalhe: `#${a.id} · ${a.status === 'fechada' ? 'Fechada' : 'Em andamento'}${a.parcial !== undefined && a.parcial !== null ? ` · ${Number(a.parcial).toFixed(2)}% pendente` : ''}`,
     icone: a.status === 'fechada' ? 'fas fa-lock' : 'fas fa-clipboard-list',
-    acao: () => router.push(`/auditoria/${a.id}`)
+    rota: `/auditoria/${a.id}`
   }))
 })
 
+// --- Conteúdo das auditorias: locais e itens ---
+// Os itens chegam aos poucos (carregamento em segundo plano); pede já os das auditorias da busca.
+const versaoItens = ref(0)
+const candidatas = computed(() => {
+  const b = consultaConteudo.value
+  return b.temConteudo ? auditoriasCandidatas(auditoriasStore.auditorias, b, b.datas.length ? 10 : 6) : []
+})
+const carregando = ref(false)
+watch(candidatas, async lista => {
+  const faltando = lista.filter(a => !Array.isArray(a.dados) || !a.dados.length)
+  if (!faltando.length) return
+  carregando.value = true
+  try {
+    await Promise.all(faltando.map(a => auditoriasStore.garantirItens(a.id)))
+  } finally {
+    carregando.value = false
+    versaoItens.value++
+  }
+})
+const dadosDe = a => (versaoItens.value, Array.isArray(a.dados) ? a.dados : [])
+const localDe = item => codigoLocal(item?.['Local']).toUpperCase()
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
+const estaLido = item => item?._temPresenca === true && !item?._lidoNaoPertence
+
+// "PL02 12/05": o local em cada auditoria do filtro, com quantos itens lidos e pendentes.
+const locaisEncontrados = computed(() => {
+  const b = consultaConteudo.value
+  if (!b.locais.length) return []
+  const resultado = []
+  for (const a of candidatas.value) {
+    const porLocal = new Map()
+    for (const item of dadosDe(a)) {
+      const local = localDe(item)
+      if (!b.locais.some(f => localCorresponde(f, local))) continue
+      const r = porLocal.get(local) || { local, nome: String(item['Local'] || local).trim(), total: 0, lidos: 0, pendentes: 0, setores: new Map() }
+      r.total++
+      if (estaLido(item)) r.lidos++
+      else if (!item._lidoNaoPertence && Number(item._estoque || 0) > 0) r.pendentes++
+      const setor = setorDoItem(item)
+      r.setores.set(setor, (r.setores.get(setor) || 0) + 1)
+      porLocal.set(local, r)
+    }
+    // Local exato antes dos que só começam igual.
+    const locais = [...porLocal.values()].sort((x, y) => Number(b.locais.includes(y.local)) - Number(b.locais.includes(x.local)) || x.local.localeCompare(y.local))
+    for (const r of locais) {
+      const setor = [...r.setores.entries()].sort((x, y) => y[1] - x[1])[0]?.[0]
+      resultado.push(comRota({
+        id: `loc-${a.id}-${r.local}`,
+        titulo: `${r.local} · ${rotuloAuditoria(a)}`,
+        detalhe: `${plural(r.total, 'item', 'itens')} · ${plural(r.pendentes, 'pendente', 'pendentes')} · ${plural(r.lidos, 'lido', 'lidos')}${setor ? ` · ${setor}` : ''}`,
+        icone: r.pendentes ? 'fas fa-location-dot' : 'fas fa-circle-check',
+        rota: { path: `/auditoria/${a.id}`, query: { local: r.nome } }
+      }))
+      if (resultado.length >= 8) return resultado
+    }
+  }
+  return resultado
+})
+
+// Itens das auditorias por código ou nome (e local, se digitado). Um por código, o mais recente.
+const itensEncontrados = computed(() => {
+  const b = consultaConteudo.value
+  const livre = b.livre.join(' ')
+  if (!b.codigos.length && livre.length < 3) return []
+  const resultado = []
+  const vistos = new Set()
+  for (const a of candidatas.value) {
+    for (const item of dadosDe(a)) {
+      const codigo = codigoDoItem(item)
+      if (!codigo || vistos.has(codigo)) continue
+      if (b.codigos.length && !b.codigos.some(c => codigo.startsWith(c))) continue
+      if (b.locais.length && !b.locais.some(f => localCorresponde(f, localDe(item)))) continue
+      if (livre && !correspondeBusca(livre, [produtoDoItem(item), codigo])) continue
+      vistos.add(codigo)
+      const local = String(item['Local'] || '').trim()
+      const situacao = item._lidoNaoPertence ? 'lido fora do local' : estaLido(item) ? 'lido' : Number(item._estoque || 0) > 0 ? 'pendente' : 'sem estoque'
+      resultado.push(comRota({
+        id: `item-${a.id}-${codigo}`,
+        titulo: produtoDoItem(item),
+        detalhe: `${codigo} · ${local ? codigoLocal(local) : 'sem local'} · ${rotuloAuditoria(a)} · ${situacao}`,
+        icone: situacao === 'pendente' ? 'fas fa-box-open' : 'fas fa-box',
+        rota: local ? { path: `/auditoria/${a.id}`, query: { local, item: codigo } } : `/auditoria/${a.id}`
+      }))
+      if (resultado.length >= 8) return resultado
+    }
+  }
+  return resultado
+})
+
+// Ficha do item em Estoque (histórico em todas as auditorias) quando a busca aponta um código só.
+const fichaItem = computed(() => {
+  const codigos = new Set(itensEncontrados.value.map(i => i.id.split('-').pop()))
+  if (codigos.size !== 1) return []
+  const [codigo] = codigos
+  const titulo = itensEncontrados.value[0].titulo
+  return [comRota({ id: `ficha-${codigo}`, titulo: `Ficha de ${titulo}`, detalhe: `${codigo} · histórico em todas as auditorias (Estoque)`, icone: 'fas fa-id-card', rota: { path: '/estoque', query: { aba: 'consultar', item: codigo } } })]
+})
+
+// Sem consulta: exemplos montados com dados reais (a última auditoria, um local e um item dela).
+const exemplos = computed(() => {
+  const ultima = todasAuditorias.value[0]
+  const lista = []
+  if (ultima) {
+    const dia = formatarDataBR(ultima.data).slice(0, 5)
+    const item = (Array.isArray(ultima.dados) ? ultima.dados : []).find(i => localDe(i) && codigoDoItem(i))
+    if (item) lista.push({ consulta: `${localDe(item).toLowerCase()} ${dia}`, explicacao: `local ${localDe(item)} na auditoria de ${dia}` })
+    lista.push({ consulta: `${ultima.tipo.toLowerCase().slice(0, 4)} ${dia}`, explicacao: `auditoria de ${ultima.tipo} do dia` })
+    if (item) lista.push({ consulta: codigoDoItem(item), explicacao: 'item pelo código' })
+  }
+  lista.push({ consulta: 'ruptura ontem', explicacao: 'tipo + hoje, ontem ou dia da semana' })
+  return lista.map(e => ({ id: `ex-${e.consulta}`, titulo: e.consulta, detalhe: e.explicacao, icone: 'fas fa-wand-magic-sparkles', manter: true, acao: () => preencher(e.consulta) }))
+})
+
+const preencher = async (texto) => {
+  consulta.value = `${texto} `
+  await nextTick()
+  campo.value?.focus()
+}
+const removerFiltro = (filtro) => {
+  consulta.value = removerToken(consulta.value, filtro.token)
+  campo.value?.focus()
+}
+const ICONE_FILTRO = { data: 'fas fa-calendar-day', tipo: 'fas fa-clipboard-check', status: 'fas fa-lock-open', local: 'fas fa-location-dot', codigo: 'fas fa-barcode' }
+
 const produtosEncontrados = computed(() => {
   const termo = consulta.value.trim()
-  if (termo.length < 2) return []
+  if (termo.length < 2 || busca.value.locais.length || busca.value.datas.length) return []
   const resultado = []
   for (const item of vencStore.itens || []) {
     if (!correspondeBusca(termo, [item._codigo, item._produto])) continue
@@ -113,29 +274,44 @@ const grupos = computed(() => {
     termos: [a.termos, a.dica, a.grupo].filter(Boolean).join(' '),
     acao: () => executarAcao(a)
   }))
-  return [
+  const vazia = !consulta.value.trim()
+  // Com filtros (data, local, código), as ações e páginas só atrapalham: ficam de fora.
+  const comandos = temFiltros.value ? [] : [
     { nome: 'Nesta tela', itens: filtrar(daTela) },
     { nome: 'Ações', itens: filtrar(acoes.value) },
-    { nome: 'Páginas', itens: filtrar(paginas) },
-    { nome: 'Auditorias', itens: auditoriasEncontradas.value },
-    { nome: 'Produtos com validade', itens: produtosEncontrados.value }
+    { nome: 'Páginas', itens: filtrar(paginas) }
+  ]
+  return [
+    { nome: 'Recentes', itens: vazia ? recentes.value.map(comRota) : [] },
+    { nome: 'Locais nas auditorias', itens: locaisEncontrados.value },
+    { nome: 'Itens nas auditorias', itens: [...itensEncontrados.value, ...fichaItem.value] },
+    ...(busca.value.temConteudo ? [] : [{ nome: 'Auditorias', itens: auditoriasEncontradas.value }]),
+    ...comandos,
+    ...(busca.value.temConteudo ? [{ nome: 'Auditorias', itens: auditoriasEncontradas.value }] : []),
+    { nome: 'Produtos com validade', itens: produtosEncontrados.value },
+    { nome: 'Experimente', itens: vazia ? exemplos.value : [] }
   ].filter(g => g.itens.length)
 })
 
 const resultadosPlanos = computed(() => grupos.value.flatMap(g => g.itens))
 const posicao = item => resultadosPlanos.value.indexOf(item)
+// A busca nos itens ainda não respondeu à última tecla (ou os itens ainda estão chegando).
+const buscandoConteudo = computed(() => busca.value.temConteudo && (carregando.value || consultaConteudo.value !== busca.value))
 
 watch(consulta, () => { indiceAtivo.value = 0 })
 watch(aberta, async valor => {
   if (!valor) return
   consulta.value = ''
   indiceAtivo.value = 0
+  recentes.value = lerRecentes()
   await nextTick()
   campo.value?.focus()
 })
 
 const executar = async (item) => {
   if (!item) return
+  if (item.manter) return item.acao()
+  lembrar(item)
   fechar()
   await item.acao()
 }
@@ -182,18 +358,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', atalhoGlobal))
             v-model="consulta"
             type="search"
             class="h-14 min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-400 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
-            placeholder="Buscar ações, páginas, auditorias, produtos..."
+            placeholder="Buscar auditorias, locais, itens, páginas... ex.: pl02 12/05"
             aria-label="Buscar"
+            aria-describedby="paleta-filtros"
             autocomplete="off"
+            spellcheck="false"
             @keydown="aoTeclarCampo"
           >
+          <i v-if="buscandoConteudo" class="fas fa-circle-notch fa-spin text-xs text-slate-400" aria-hidden="true"></i>
           <kbd class="hidden rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 sm:inline">Esc</kbd>
         </div>
 
+        <!-- O que a busca entendeu: cada filtro vira um chip; o "x" tira o termo da busca. -->
+        <div v-if="temFiltros" id="paleta-filtros" class="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-4 py-2" aria-label="Filtros entendidos na busca">
+          <span class="text-[0.6875rem] font-medium text-slate-400">Buscando:</span>
+          <span v-for="(f, i) in busca.filtros" :key="`${f.tipo}-${f.token}-${i}`" class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 py-0.5 pl-2 pr-1 text-xs font-medium text-blue-800">
+            <i :class="[ICONE_FILTRO[f.tipo], 'text-[0.625rem] text-blue-500']" aria-hidden="true"></i>
+            {{ f.rotulo }}
+            <button type="button" class="inline-flex size-4 items-center justify-center rounded-full text-blue-400 hover:bg-blue-100 hover:text-blue-700" :aria-label="`Tirar ${f.rotulo} da busca`" @click="removerFiltro(f)">
+              <i class="fas fa-times text-[0.5625rem]"></i>
+            </button>
+          </span>
+          <span v-if="textoLivre" class="text-xs text-slate-500">+ "{{ textoLivre }}"</span>
+        </div>
+
         <div ref="lista" class="max-h-[55vh] overflow-y-auto p-2">
-          <p v-if="!resultadosPlanos.length" class="px-3 py-10 text-center text-sm text-slate-500">
-            Nada encontrado para "{{ consulta }}".
+          <p v-if="!resultadosPlanos.length && buscandoConteudo" class="px-3 py-10 text-center text-sm text-slate-500">
+            Procurando nos itens das auditorias...
           </p>
+          <div v-else-if="!resultadosPlanos.length" class="px-3 py-10 text-center text-sm text-slate-500">
+            <p>Nada encontrado para "{{ consulta.trim() }}".</p>
+            <p v-if="busca.locais.length && !busca.datas.length" class="mt-1 text-xs text-slate-400">Sem data, a busca olha só as 6 auditorias mais recentes. Digite o dia, ex.: {{ busca.locais[0].toLowerCase() }} 12/05</p>
+            <p v-else-if="temFiltros" class="mt-1 text-xs text-slate-400">Tire um dos filtros acima para ampliar a busca.</p>
+          </div>
           <div v-for="grupo in grupos" :key="grupo.nome" class="mb-1">
             <p class="px-3 pb-1 pt-2 text-xs font-semibold text-slate-400">{{ grupo.nome }}</p>
             <button
@@ -221,6 +418,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', atalhoGlobal))
         <footer class="flex items-center gap-4 border-t border-slate-100 bg-slate-50 px-4 py-2 text-[0.6875rem] text-slate-500">
           <span><kbd class="font-semibold">↑↓</kbd> navegar</span>
           <span><kbd class="font-semibold">Enter</kbd> abrir</span>
+          <span class="hidden md:inline">Combine: local, data, tipo, código ou nome</span>
           <span class="ml-auto"><kbd class="font-semibold">Ctrl K</kbd> ou <kbd class="font-semibold">/</kbd> abre a busca</span>
         </footer>
       </section>

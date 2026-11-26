@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { db } from '../db/appDb'
 import { registrarAlteracao } from '../utils/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
-import { mesclarImportacao, tratarPlanilha } from '../utils/naoVinculados'
+import { mesclarImportacao, mesclarImportacaoDoDia, tratarPlanilha } from '../utils/naoVinculados'
 
 const hojeISO = () => {
   const d = new Date()
@@ -33,6 +33,21 @@ export const useNaoVinculadosStore = defineStore('naoVinculados', () => {
     return { total: novos.length, resolvidos: resultado.filter(i => i.resolvidoEm === hojeISO()).length }
   }
 
+  // Lista do RUB (atualização contínua). Lista vazia vale: todos os pendentes viram vinculados.
+  const sincronizar = async (linhas, auditorias) => {
+    const novos = tratarPlanilha(linhas || [], auditorias)
+    const anteriores = await db.naoVinculados.toArray()
+    const resultado = mesclarImportacaoDoDia(anteriores, novos, hojeISO())
+    await db.transaction('rw', db.naoVinculados, async () => {
+      await db.naoVinculados.clear()
+      if (resultado.length) await db.naoVinculados.bulkAdd(simples(resultado))
+    })
+    const mudou = JSON.stringify(anteriores.map(i => [i.codigo, i.status]).sort()) !== JSON.stringify(resultado.map(i => [i.codigo, i.status]).sort())
+    itens.value = resultado
+    if (mudou) registrarAlteracao('não vinculados atualizados pelo RUB')
+    return { total: novos.length, resolvidos: resultado.filter(i => i.resolvidoEm === hojeISO()).length }
+  }
+
   // Recalcula as sugestões com as auditorias atuais (sem mexer no status do tratamento).
   const atualizarSugestoes = async (auditorias) => {
     const ativos = itens.value.filter(i => i.status !== 'resolvido')
@@ -48,5 +63,5 @@ export const useNaoVinculadosStore = defineStore('naoVinculados', () => {
     registrarAlteracao('não vinculados apagados')
   }
 
-  return { itens, carregar, importar, atualizarSugestoes, limpar }
+  return { itens, carregar, importar, sincronizar, atualizarSugestoes, limpar }
 })

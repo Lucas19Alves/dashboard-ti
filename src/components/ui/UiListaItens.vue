@@ -12,8 +12,13 @@ const props = defineProps({
   facetas: { type: Array, default: () => [] },
   titulo: { type: String, default: 'Itens' },
   ordemInicial: { type: Object, default: () => ({ chave: null, direcao: 'desc' }) },
-  passo: { type: Number, default: 50 }
+  passo: { type: Number, default: 50 },
+  // Busca já preenchida ao abrir (ex.: item vindo da busca rápida).
+  buscaInicial: { type: String, default: '' },
+  // Linhas clicáveis (ex.: abrir a auditoria): emite `linha` com o item.
+  clicavel: { type: Boolean, default: false }
 })
+const emit = defineEmits(['linha'])
 
 const colunasTabela = computed(() => {
   const chaves = new Set(props.colunas.map(c => c.chave))
@@ -28,5 +33,5 @@ const ordem = computed(() => (props.ordemInicial?.chave ? props.ordemInicial : n
 </script>
 
 <template>
-  <UiTabela :id="id" :itens="itens" :colunas="colunasTabela" :titulo="titulo" :ordem-inicial="ordem" :tamanho-pagina="passo >= 50 ? 50 : 25" altura="max-h-[55vh]" />
+  <UiTabela :id="id" :itens="itens" :colunas="colunasTabela" :titulo="titulo" :ordem-inicial="ordem" :tamanho-pagina="passo >= 50 ? 50 : 25" :busca-inicial="buscaInicial" altura="max-h-[55vh]" :clicavel="clicavel" @linha="item => emit('linha', item)" />
 </template>

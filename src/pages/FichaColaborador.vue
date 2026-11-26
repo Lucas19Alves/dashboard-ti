@@ -6,6 +6,7 @@ import UiPageHeader from '../components/ui/UiPageHeader.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import UiListaItens from '../components/ui/UiListaItens.vue'
+import StatCard from '../components/ui/StatCard.vue'
 import GraficoEvolucaoUsuario from '../components/GraficoEvolucaoUsuario.vue'
 import MapaLoja from '../components/MapaLoja.vue'
 import { evolucaoUsuarios } from '../utils/historicoAuditorias'
@@ -22,7 +23,7 @@ const store = useAuditoriasStore()
 const usuario = computed(() => String(route.params.usuario || ''))
 const pessoa = computed(() => separarUsuario(usuario.value))
 
-const auditorias = computed(() => (store.auditorias || []).filter(Boolean))
+const auditorias = computed(() => store.auditoriasValidas || [])
 const comLeituras = computed(() => auditorias.value.filter(a => (a.analise?.porUsuario || {})[usuario.value]))
 const evolucao = computed(() => evolucaoUsuarios(comLeituras.value).find(u => u.usuario === usuario.value) || null)
 const setores = computed(() => ritmoPorSetor(comLeituras.value, usuario.value))
@@ -49,6 +50,22 @@ const kpis = computed(() => {
     { rotulo: 'Setores', valor: setores.value.length, detalhe: setores.value[0] ? `principal: ${setores.value[0].setor}` : '' }
   ]
 })
+// Cartões: cada um abre a participação em cada auditoria (ou os setores).
+const participacoes = computed(() => (evolucao.value?.serie || []).map(s => ({ ...s, id: s.auditoriaId })))
+const COLUNAS_PARTICIPACAO = [
+  { chave: 'data', titulo: 'Data', formato: v => formatarDataBR(v) },
+  { chave: 'tipo', titulo: 'Tipo' },
+  { chave: 'leituras', titulo: 'Leituras', alinhamento: 'right' },
+  { chave: 'ritmo', titulo: 'Ritmo (/h)', alinhamento: 'right', formato: v => (v === null || v === undefined ? '—' : `${Math.round(v)}/h`) },
+  { chave: 'percProblema', titulo: '% com problema', alinhamento: 'right', formato: v => `${Number(v || 0).toFixed(1)}%` }
+]
+const COLUNAS_SETORES = [
+  { chave: 'setor', titulo: 'Setor' },
+  { chave: 'leituras', titulo: 'Leituras', alinhamento: 'right' },
+  { chave: 'ritmo', titulo: 'Ritmo (/h)', alinhamento: 'right', formato: v => (v ? `${Math.round(v)}/h` : '—') }
+]
+const ORDEM_KPI = { Leituras: 'leituras', 'Ritmo médio': 'ritmo', 'Ritmo recente': 'data', '% com problema': 'percProblema' }
+const abrirAuditoria = l => router.push(`/auditoria/${l.id}`)
 const maiorRitmoSetor = computed(() => Math.max(1, ...setores.value.map(s => s.ritmo || 0)))
 
 const colunasProblemas = [
@@ -134,11 +151,10 @@ const acoesCabecalho = computed(() => [
 
     <template v-else>
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <div v-for="k in kpis" :key="k.rotulo" class="ui-card p-4">
-          <p class="text-xs font-semibold text-slate-500">{{ k.rotulo }}</p>
-          <p class="mt-1 text-2xl font-black" :class="k.tom === 'bom' ? 'text-emerald-700' : k.tom === 'ruim' ? 'text-red-700' : 'text-slate-900'">{{ k.valor }}</p>
-          <p class="truncate text-xs text-slate-500" :title="k.detalhe">{{ k.detalhe }}</p>
-        </div>
+        <template v-for="k in kpis" :key="k.rotulo">
+          <StatCard v-if="k.rotulo === 'Setores'" :title="k.rotulo" :value="k.valor" :description="k.detalhe" icon="fas fa-layer-group" :itens="setores" :colunas="COLUNAS_SETORES" :ordem-inicial="{ chave: 'leituras', direcao: 'desc' }" />
+          <StatCard v-else :title="k.rotulo" :value="k.valor" :description="k.detalhe" icon="fas fa-clipboard-check" :tone="k.tom === 'bom' ? 'green' : k.tom === 'ruim' ? 'red' : 'blue'" :critical="k.tom === 'ruim'" :itens="participacoes" :colunas="COLUNAS_PARTICIPACAO" :ordem-inicial="{ chave: ORDEM_KPI[k.rotulo] || 'data', direcao: 'desc' }" :ao-clicar-item="abrirAuditoria" />
+        </template>
       </div>
 
       <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">

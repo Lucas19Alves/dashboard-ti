@@ -27,12 +27,17 @@ import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import StatCard from '../components/ui/StatCard.vue'
+import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias } from '../utils/listaAuditorias'
+import { TIPOS_PROBLEMA } from '../utils/estoque'
 import UiButton from '../components/ui/UiButton.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
+import { GRUPOS } from '../composables/useAcoes'
 import BackupPastaConfig from '../components/BackupPastaConfig.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import ListaProblemasEstoque from '../components/estoque/ListaProblemasEstoque.vue'
 import FichaItemEstoque from '../components/estoque/FichaItemEstoque.vue'
+import AtualizarComRub from '../components/rub/AtualizarComRub.vue'
+import AvisosRub from '../components/rub/AvisosRub.vue'
 
 const router = useRouter()
 const auditoriasStore = useAuditoriasStore()
@@ -42,7 +47,9 @@ const fichaCodigo = ref('')
 const problemasDoCodigo = codigo => [...estoque.reincidentes.value, ...estoque.semEstoque.value, ...estoque.parados.value].filter(l => l.codigo === codigo)
 const totalEstoque = computed(() => estoque.resumo.value.reincidentes + estoque.resumo.value.semEstoque + estoque.resumo.value.parados)
 
-const auditorias = computed(() => (Array.isArray(auditoriasStore.auditorias) ? auditoriasStore.auditorias.filter(Boolean) : []))
+// Resultados só com as válidas; a agenda recebe todas para mostrar as canceladas como tal.
+const todasAuditorias = computed(() => (Array.isArray(auditoriasStore.auditorias) ? auditoriasStore.auditorias.filter(Boolean) : []))
+const auditorias = computed(() => auditoriasStore.auditoriasValidas || [])
 const totalAuditorias = computed(() => auditorias.value.length)
 const auditoriasAbertas = computed(() => auditorias.value.filter(a => a.status !== 'fechada').length)
 const auditoriasFechadas = computed(() => auditorias.value.filter(a => a.status === 'fechada'))
@@ -55,20 +62,46 @@ const taxaMeta = computed(() => {
 const resumoVenc = computed(() => vencStore.analise || { total: 0, vencidos: 0, hoje: 0, ate3: 0 })
 const totalCriticosPrazo = computed(() => resumoVenc.value.vencidos + resumoVenc.value.hoje + resumoVenc.value.ate3)
 
+// ---------- Listas dos cartões (cada cartão se expande com os itens) ----------
+const ROTULO_PRAZO = { vencidos: 'Vencido', hoje: 'Hoje', ate3: 'Até 3 dias' }
+const validadesCriticas = computed(() => (vencStore.itens || []).filter(i => ROTULO_PRAZO[i._prazo]))
+const COLUNAS_VALIDADES = [
+  { chave: '_codigo', titulo: 'Código' },
+  { chave: '_produto', titulo: 'Produto', largura: 'max-w-72' },
+  { chave: '_setor', titulo: 'Setor', largura: 'max-w-40' },
+  { chave: '_local', titulo: 'Local' },
+  { chave: '_validadeISO', titulo: 'Validade', valor: i => formatarDataBR(i._validadeISO) },
+  { chave: '_diasParaVencer', titulo: 'Dias', alinhamento: 'right' },
+  { chave: '_estoque', titulo: 'Estoque', alinhamento: 'right' },
+  { chave: 'prazo', titulo: 'Prazo', valor: i => ROTULO_PRAZO[i._prazo], badge: v => (v === 'Vencido' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700') }
+]
+const problemasEstoque = computed(() => [...estoque.reincidentes.value, ...estoque.semEstoque.value, ...estoque.parados.value].map(l => ({ ...l, problema: TIPOS_PROBLEMA[l.tipo]?.rotulo || l.tipo })))
+const COLUNAS_PROBLEMAS = [
+  { chave: 'problema', titulo: 'Problema' },
+  { chave: 'codigo', titulo: 'Código' },
+  { chave: 'produto', titulo: 'Produto', largura: 'max-w-72' },
+  { chave: 'local', titulo: 'Local', valor: l => l.local || '—' },
+  { chave: 'setor', titulo: 'Setor', largura: 'max-w-40' },
+  { chave: 'estoque', titulo: 'Estoque', alinhamento: 'right' },
+  { chave: 'diagnostico', titulo: 'O que fazer', largura: 'max-w-96' }
+]
+const abrirAuditoria = l => router.push(`/auditoria/${l.id}`)
+
 // ---------- Saudação ----------
 const agora = new Date()
 const dataExtenso = (texto => texto.charAt(0).toUpperCase() + texto.slice(1))(`${agora.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${formatarDataBR(agora)}`)
 const tiposHoje = computed(() => auditoriasStore.tiposAuditoriaPorDia[agora.getDay()] || [])
 
 // ---------- Agenda ----------
-const agenda = computed(() => montarAgendaSemana(auditorias.value, auditoriasStore.tiposAuditoriaPorDia, agora))
+const agenda = computed(() => montarAgendaSemana(todasAuditorias.value, auditoriasStore.tiposAuditoriaPorDia, agora))
 const estadosAgenda = {
   meta: { rotulo: 'Na meta', icone: 'fas fa-circle-check', classe: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
   foraMeta: { rotulo: 'Fora da meta', icone: 'fas fa-circle-xmark', classe: 'border-red-200 bg-red-50 text-red-800' },
   andamento: { rotulo: 'Em andamento', icone: 'fas fa-spinner', classe: 'border-blue-200 bg-blue-50 text-blue-800' },
   hoje: { rotulo: 'Criar hoje', icone: 'fas fa-plus', classe: 'border-blue-300 border-dashed bg-white text-blue-700' },
   atrasada: { rotulo: 'Não criada', icone: 'fas fa-triangle-exclamation', classe: 'border-amber-200 bg-amber-50 text-amber-800' },
-  futura: { rotulo: 'Planejada', icone: 'fas fa-clock', classe: 'border-slate-200 bg-slate-50 text-slate-500' }
+  futura: { rotulo: 'Planejada', icone: 'fas fa-clock', classe: 'border-slate-200 bg-slate-50 text-slate-500' },
+  cancelada: { rotulo: 'Cancelada', icone: 'fas fa-ban', classe: 'border-slate-200 bg-slate-100 text-slate-500 line-through' }
 }
 const abrirItemAgenda = (dia, item) => {
   if (item.auditoria) router.push(`/auditoria/${item.auditoria.id}`)
@@ -269,6 +302,10 @@ const acoesCabecalho = computed(() => [
       <UiAcoes :acoes="acoesCabecalho" contexto="Início" />
     </header>
 
+    <!-- Atualização automática pelo RUB: avisos e passo a passo -->
+    <AvisosRub />
+    <AtualizarComRub />
+
     <!-- Prioridades do dia -->
     <section class="ui-card overflow-hidden" aria-labelledby="titulo-prioridades">
       <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
@@ -299,24 +336,23 @@ const acoesCabecalho = computed(() => [
 
     <!-- KPIs -->
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <RouterLink :to="{ path: '/vencimentos', query: { prazo: 'vencidos' } }" class="block rounded-[var(--ui-radius)] transition hover:ring-2 hover:ring-blue-200">
-        <StatCard title="Validades críticas" :value="totalCriticosPrazo" :description="`Vencidos, hoje ou até 3 dias, de ${resumoVenc.total} monitorados.`" icon="fas fa-bolt" tone="red" :critical="totalCriticosPrazo > 0" />
-      </RouterLink>
-      <RouterLink to="/estoque" class="block rounded-[var(--ui-radius)] transition hover:ring-2 hover:ring-blue-200">
-        <StatCard title="Problemas de estoque" :value="totalEstoque" :description="`${estoque.resumo.value.reincidentes} sem leitura, ${estoque.resumo.value.semEstoque} zerados, ${estoque.resumo.value.parados} parados.`" icon="fas fa-boxes-stacked" tone="amber" />
-      </RouterLink>
-      <RouterLink to="/auditorias" class="block rounded-[var(--ui-radius)] transition hover:ring-2 hover:ring-blue-200">
-        <StatCard title="Auditorias abertas" :value="auditoriasAbertas" :description="`${totalAuditorias} no histórico.`" icon="fas fa-clipboard-list" tone="blue" />
-      </RouterLink>
-      <RouterLink to="/auditorias/analise" class="block rounded-[var(--ui-radius)] transition hover:ring-2 hover:ring-blue-200">
+      <StatCard title="Validades críticas" :value="totalCriticosPrazo" :description="`Vencidos, hoje ou até 3 dias, de ${resumoVenc.total} monitorados.`" icon="fas fa-bolt" tone="red" :critical="totalCriticosPrazo > 0" :itens="validadesCriticas" :colunas="COLUNAS_VALIDADES" :facetas="[{ chave: 'prazo', titulo: 'Prazo', valor: i => ROTULO_PRAZO[i._prazo] }, { chave: '_setor', titulo: 'Setor' }]" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" :to="{ path: '/vencimentos', query: { prazo: 'vencidos' } }" rotulo-to="Abrir Vencimentos" />
+      <StatCard title="Problemas de estoque" :value="totalEstoque" :description="`${estoque.resumo.value.reincidentes} sem leitura, ${estoque.resumo.value.semEstoque} zerados, ${estoque.resumo.value.parados} parados.`" icon="fas fa-boxes-stacked" tone="amber" :itens="problemasEstoque" :colunas="COLUNAS_PROBLEMAS" :facetas="[{ chave: 'problema', titulo: 'Problema' }, { chave: 'setor', titulo: 'Setor' }]" :ao-clicar-item="l => (fichaCodigo = l.codigo)" to="/estoque" rotulo-to="Abrir Estoque" />
+      <StatCard title="Auditorias abertas" :value="auditoriasAbertas" :description="`${totalAuditorias} no histórico.`" icon="fas fa-clipboard-list" tone="blue" :itens="linhasAuditorias(auditorias.filter(a => a.status !== 'fechada'))" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="abrirAuditoria" to="/auditorias" rotulo-to="Abrir Auditorias" />
         <StatCard
           title="Taxa na meta"
           :value="taxaMeta === null ? '—' : `${taxaMeta}%`"
           :description="`Fechadas com até ${META_PENDENTE_PERCENTUAL}% pendente.`"
           icon="fas fa-bullseye"
           :tone="taxaMeta === null || taxaMeta >= 80 ? 'blue' : 'amber'"
+          explicacao="Das auditorias fechadas (sem as canceladas), quantas terminaram dentro da meta. Abaixo, cada uma com o seu resultado."
+          :itens="linhasAuditorias(auditoriasFechadas)"
+          :colunas="COLUNAS_AUDITORIAS"
+          :facetas="FACETAS_AUDITORIAS"
+          :ao-clicar-item="abrirAuditoria"
+          to="/auditorias/analise"
+          rotulo-to="Abrir a Análise"
         />
-      </RouterLink>
     </div>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_26.25rem]">

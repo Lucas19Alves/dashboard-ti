@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Dashboard Loja · Manual do usuário</title>
+<!-- Fonte do manual em PDF. Gere com: node scripts/gerar-manual.mjs (com o painel rodando em npm run dev). -->
+<style>
+  @page {
+    size: A4; margin: 0 0 11mm;
+    @bottom-left { content: "Dashboard Loja · Manual do usuário"; font: 8pt Arial, sans-serif; color: #64748b; padding-left: 16mm }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Arial, sans-serif; color: #64748b; padding-right: 16mm }
+  }
+  @page :first { margin: 0; @bottom-left { content: none } @bottom-right { content: none } }
+  :root { --azul: #1d4ed8; --azul-claro: #eff6ff; --texto: #0f172a; --suave: #475569; --linha: #e2e8f0; --ambar: #fffbeb; --ambar-borda: #fcd34d; --verde: #ecfdf5; --verde-borda: #6ee7b7 }
+  * { box-sizing: border-box }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  body { margin: 0; font: 10.5pt/1.55 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--texto); background: #fff }
+  .pagina { padding: 14mm 16mm 10mm; break-after: page }
+  .pagina:last-child { break-after: auto }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 4mm; color: var(--azul) }
+  h2 { font-size: 13pt; margin: 7mm 0 2mm; break-after: avoid }
+  h3 { font-size: 11pt; margin: 5mm 0 1.5mm; break-after: avoid }
+  p { margin: 0 0 2.5mm }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm }
+  li { margin-bottom: 1mm }
+  .capitulo { font-size: 9pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #2563eb; margin-bottom: 1mm }
+  .lead { font-size: 11.5pt; color: var(--suave); margin-bottom: 5mm }
+  figure { margin: 3mm 0 5mm; break-inside: avoid }
+  figure img { display: block; width: 100%; border: 1px solid var(--linha); border-radius: 6px }
+  figure.media img { width: 72%; margin: 0 auto }
+  figure.pequena img { width: 52%; margin: 0 auto }
+  figure.celular img { width: 34%; margin: 0 auto }
+  figcaption { font-size: 8.5pt; color: var(--suave); margin-top: 1.5mm; text-align: center }
+  .caixa { border: 1px solid var(--linha); border-left: 4px solid var(--azul); background: var(--azul-claro); border-radius: 6px; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid }
+  .caixa.atencao { border-left-color: #d97706; background: var(--ambar) }
+  .caixa.ok { border-left-color: #059669; background: var(--verde) }
+  .caixa strong:first-child { display: block; margin-bottom: .8mm }
+  .exemplo { border: 1px dashed #94a3b8; border-radius: 6px; padding: 3mm 4mm; margin: 3mm 0 4mm; background: #f8fafc; break-inside: avoid }
+  .exemplo > b:first-child { display: inline-block; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .06em; color: #7c3aed; margin-bottom: 1mm }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; break-inside: avoid }
+  th, td { border: 1px solid var(--linha); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top }
+  th { background: #f1f5f9; font-weight: 600 }
+  td.num, th.num { text-align: right }
+  kbd { font: 600 8.5pt Consolas, monospace; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 4px; padding: 0 1.4mm; background: #f8fafc }
+  .passos { counter-reset: p; list-style: none; padding: 0 }
+  .passos > li { counter-increment: p; position: relative; padding-left: 9mm; margin-bottom: 2.5mm }
+  .passos > li::before { content: counter(p); position: absolute; left: 0; top: -.2mm; width: 6mm; height: 6mm; border-radius: 50%; background: var(--azul); color: #fff; font-size: 8.5pt; font-weight: 700; display: flex; align-items: center; justify-content: center }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; align-items: start }
+  .fluxo { display: flex; align-items: center; justify-content: space-between; gap: 3mm; margin: 4mm 0 5mm; break-inside: avoid }
+  .fluxo .no { flex: 1; border: 2px solid var(--azul); border-radius: 8px; padding: 3mm; text-align: center; font-size: 9.5pt; background: #fff }
+  .fluxo .no b { display: block; font-size: 10.5pt; color: var(--azul) }
+  .fluxo .seta { font-size: 16pt; color: #94a3b8 }
+  /* Capa */
+  .capa { height: 297mm; padding: 0; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(160deg, #1d4ed8 0%, #1e3a8a 100%); color: #fff; break-after: page }
+  .capa .topo { padding: 30mm 20mm 0 }
+  .capa .marca { font-size: 11pt; letter-spacing: .14em; text-transform: uppercase; opacity: .8 }
+  .capa h1 { color: #fff; font-size: 38pt; margin: 6mm 0 4mm }
+  .capa .sub { font-size: 15pt; opacity: .9; max-width: 150mm }
+  .capa .vitrine { padding: 0 20mm }
+  .capa .vitrine img { width: 100%; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.35) }
+  .capa .rodape { padding: 0 20mm 18mm; font-size: 9.5pt; opacity: .85; display: flex; justify-content: space-between }
+  .sumario ol { list-style: none; padding: 0; counter-reset: s }
+  .sumario > ol > li { counter-increment: s; border-bottom: 1px solid var(--linha); padding: 2.2mm 0; font-weight: 600 }
+  .sumario > ol > li::before { content: counter(s) ". "; color: var(--azul) }
+  .sumario li span { display: block; font-weight: 400; color: var(--suave); font-size: 9.5pt; margin-left: 5mm }
+</style>
+</head>
+<body>
+
+<!-- CAPA -->
+<section class="capa">
+  <div class="topo">
+    <div class="marca">Dashboard Loja</div>
+    <h1>Manual do usuário</h1>
+    <div class="sub">Auditorias, validades e estoque da loja num só painel, atualizado sozinho pelo RUB.</div>
+  </div>
+  <div class="vitrine"><img src="img/10-inicio.jpg" alt="Tela inicial do painel"></div>
+  <div class="rodape"><span>Versão de 26/11/2026</span><span>Imagens com dados fictícios (loja 101 de demonstração)</span></div>
+</section>
+
+<!-- SUMÁRIO -->
+<section class="pagina sumario">
+  <div class="capitulo">Conteúdo</div>
+  <h1>Sumário</h1>
+  <ol>
+    <li>Antes de começar<span>O que é o painel, onde ficam os dados e o menu</span></li>
+    <li>Primeiro acesso<span>Loja, aparência, backup automático e o botão do RUB</span></li>
+    <li>Atualização pelo RUB<span>O dia a dia em três passos, o que vem do RUB, avisos e contagem igual à do RUB</span></li>
+    <li>Início<span>O painel do dia: o que fazer agora, agenda e indicadores</span></li>
+    <li>Auditorias<span>Calendário, histórico, detalhe, mapa, usuários, coletores e cancelamento</span></li>
+    <li>Análise de auditorias<span>Tendências, setores, usuários e divergências com o RUB</span></li>
+    <li>Vencimentos<span>Validades, tarefas do RUB e perda por vencimento</span></li>
+    <li>Estoque<span>Problemas de estoque, cartões do RUB, não vinculados e onde agir</span></li>
+    <li>Ferramentas<span>Busca rápida, tutorial, configurações, relatórios, tabelas e celular</span></li>
+    <li>Backup e segurança</li>
+    <li>Perguntas frequentes e problemas comuns</li>
+    <li>Glossário</li>
+  </ol>
+  <div class="caixa"><strong>Como ler este manual</strong>Cada capítulo mostra a tela, explica para que serve e traz um exemplo do dia a dia. As imagens usam dados fictícios da loja 101 de demonstração; na sua loja os números serão outros, mas as telas são as mesmas.</div>
+</section>
+
+<!-- 1. ANTES DE COMEÇAR -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 1</div>
+  <h1>Antes de começar</h1>
+  <p class="lead">O Dashboard Loja junta num só lugar as auditorias (Etiqueta, Presença e Ruptura), as validades e os problemas de estoque da loja. Os dados vêm do RUB, o sistema da loja.</p>
+
+  <h2>O que dá para fazer</h2>
+  <ul>
+    <li><b>Acompanhar as auditorias</b> do dia e da semana: quanto falta para a meta, quem leu o quê, onde estão os pendentes no mapa da loja.</li>
+    <li><b>Controlar validades</b>: o que venceu, o que vence hoje e nos próximos dias, por setor.</li>
+    <li><b>Achar problemas de estoque</b>: itens que ninguém encontra, estoque zerado, parados, sem local.</li>
+    <li><b>Gerar relatórios</b> em PDF, imagens para o grupo do WhatsApp e listas em CSV para o Excel.</li>
+  </ul>
+
+  <h2>Onde ficam os dados</h2>
+  <p>Tudo fica guardado <b>no navegador deste computador</b>. Nada vai para a internet. Isso deixa o painel rápido e privado, mas tem uma consequência importante:</p>
+  <div class="caixa atencao"><strong>Se o navegador for limpo, os dados somem.</strong>Por isso o painel pede, logo no primeiro acesso, para ligar o backup automático numa pasta do OneDrive ou da rede da loja (capítulo 10).</div>
+
+  <h2>O menu</h2>
+  <table>
+    <tr><th style="width:28%">Item</th><th>Para que serve</th></tr>
+    <tr><td>Início</td><td>O painel do dia: avisos, atualização pelo RUB, o que fazer agora, agenda da semana.</td></tr>
+    <tr><td>Auditorias</td><td>Calendário, auditorias em andamento, histórico por tipo e coletores.</td></tr>
+    <tr><td>Análise</td><td>Várias auditorias juntas: tendência, setores, usuários, mapa e divergências com o RUB.</td></tr>
+    <tr><td>Vencimentos</td><td>Validades por prazo e por setor, com os números do RUB.</td></tr>
+    <tr><td>Estoque</td><td>Problemas de estoque, não vinculados, onde agir e consulta de item.</td></tr>
+    <tr><td>Buscar (<kbd>Ctrl</kbd> + <kbd>K</kbd>)</td><td>Acha qualquer página, ação, auditoria ou produto pelo nome.</td></tr>
+    <tr><td>Tutorial · ⚙ · ⓘ</td><td>Passo a passo de cada tela, configurações e informações do sistema.</td></tr>
+  </table>
+  <p>No celular, o menu fica no botão de três linhas, no canto de cima (capítulo 9).</p>
+</section>
+
+<!-- 2. PRIMEIRO ACESSO -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 2</div>
+  <h1>Primeiro acesso</h1>
+  <p class="lead">Na primeira vez que o painel é aberto num computador, ele pede quatro configurações. A janela não fecha até terminar; leva cerca de três minutos.</p>
+
+  <h2>Passo 1 · Sua loja</h2>
+  <div class="duas">
+    <figure><img src="img/02-primeiro-acesso-loja-preenchido.jpg" alt=""><figcaption>Número da loja preenchido: o painel já mostra o endereço do RUB.</figcaption></figure>
+    <div>
+      <p>Digite o <b>número da loja</b>. Ele é usado para abrir o RUB certo e para conferir que os dados que chegam são da sua loja.</p>
+      <div class="exemplo"><b>Exemplo</b><br>Loja <b>101</b> → RUB em <b>http://l0101-rub01/vue/</b>. O padrão é sempre <i>l0 + número da loja + -rub01</i>.</div>
+      <p>Já usa o painel em outro computador? Clique em <b>Importar backup</b> e escolha o arquivo <i>dashboard-loja-backup.json.gz</i>: auditorias, validades e planos voltam todos.</p>
+    </div>
+  </div>
+
+  <h2>Passo 2 · Aparência</h2>
+  <div class="duas">
+    <figure><img src="img/03-primeiro-acesso-tema.jpg" alt=""><figcaption>Tema claro ou escuro.</figcaption></figure>
+    <p>Escolha <b>Claro</b> (bom para lugares iluminados) ou <b>Escuro</b> (cansa menos a vista). Dá para trocar depois em Configurações, onde também se ajusta o tamanho do texto.</p>
+  </div>
+</section>
+
+<section class="pagina">
+  <h2>Passo 3 · Backup automático</h2>
+  <div class="duas">
+    <figure><img src="img/04-primeiro-acesso-backup.jpg" alt=""><figcaption>Instruções do backup automático.</figcaption></figure>
+    <div>
+      <ol class="passos">
+        <li><b>Escolha uma pasta segura.</b> Clique em <b>Escolher pasta</b> e selecione uma pasta do <b>OneDrive</b> ou da <b>rede da loja</b>. Evite “Downloads” e a Área de Trabalho, que se perdem se o computador der problema.</li>
+        <li><b>Permita o acesso.</b> O navegador pergunta se o site pode editar os arquivos da pasta: clique em <b>Editar arquivos</b> (ou <b>Permitir</b>).</li>
+        <li><b>Pronto, é sozinho.</b> O painel grava a primeira cópia na hora e depois a cada mudança grande e uma vez por dia, sempre no mesmo arquivo.</li>
+      </ol>
+      <div class="caixa atencao"><strong>Computador da empresa bloqueia a pasta?</strong>Marque “Não consigo escolher uma pasta neste computador” para seguir. Nesse caso, faça o backup à mão pelo botão <b>Exportar</b>, no Início, pelo menos uma vez por semana.</div>
+    </div>
+  </div>
+
+  <h2>Passo 4 · Atualização pelo RUB</h2>
+  <div class="duas">
+    <figure><img src="img/05-primeiro-acesso-rub.jpg" alt=""><figcaption>O botão “Atualizar painel” vai para a barra de favoritos.</figcaption></figure>
+    <div>
+      <ol class="passos">
+        <li>Aperte <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> até aparecer a <b>barra de favoritos</b>, logo abaixo do endereço.</li>
+        <li><b>Arraste</b> o botão azul <b>Atualizar painel</b> até essa barra. Não precisa clicar nele aqui.</li>
+        <li>Marque “Coloquei o botão Atualizar painel na barra de favoritos” e clique em <b>Concluir</b>.</li>
+      </ol>
+      <p>Não deu para arrastar? Use <b>Copiar</b>, clique com o botão direito na barra de favoritos, escolha <b>Adicionar página</b>, dê o nome <i>Atualizar painel</i> e cole no campo do endereço.</p>
+      <div class="caixa"><strong>Isso é feito uma vez só em cada computador.</strong>O uso de todo dia está no próximo capítulo.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. RUB -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 3</div>
+  <h1>Atualização pelo RUB</h1>
+  <p class="lead">O RUB é a fonte verdadeira. Com um clique por dia, o painel traz do RUB auditorias, estoque, validades e listas, e continua se atualizando sozinho.</p>
+
+  <div class="fluxo">
+    <div class="no"><b>1. Abra o RUB</b>e entre com o seu usuário</div>
+    <div class="seta">→</div>
+    <div class="no"><b>2. Clique em “Atualizar painel”</b>na barra de favoritos</div>
+    <div class="seta">→</div>
+    <div class="no"><b>3. O painel abre</b>e se atualiza a cada 30 minutos</div>
+  </div>
+
+  <h2>Todo dia</h2>
+  <ol class="passos">
+    <li>Abra o RUB da loja (o botão <b>Abrir o RUB</b>, no Início, leva até ele) e faça o login normalmente.</li>
+    <li>Com o RUB aberto, clique em <b>Atualizar painel</b> na barra de favoritos. O painel abre numa janela própria.</li>
+    <li>Deixe as duas abas abertas. A cada 30 minutos o painel busca o que mudou. As outras abas do painel acompanham sozinhas.</li>
+  </ol>
+  <div class="caixa ok"><strong>O painel só lê o RUB.</strong>Nada é alterado, encerrado ou criado lá. A sua senha não passa pelo painel: o login é feito no próprio RUB.</div>
+
+  <h2>Acompanhando a atualização</h2>
+  <figure><img src="img/11-inicio-atualizar-rub.jpg" alt=""><figcaption>Início › Atualizar com o RUB: situação de cada parte da última atualização.</figcaption></figure>
+  <p>Durante a atualização, um quadro no canto da tela mostra cada parte (<i>pendente</i>, <i>buscando</i>, <i>concluído</i>). Depois, o bloco <b>Atualizar com o RUB</b> do Início guarda o resultado da última vez. Quando o painel já foi atualizado no dia, o bloco fica recolhido; <b>Como atualizar</b> abre o passo a passo desenhado.</p>
+
+  <h2>O que vem do RUB</h2>
+  <table>
+    <tr><th style="width:32%">Parte</th><th>O que traz</th><th style="width:22%">Onde aparece</th></tr>
+    <tr><td>Auditorias</td><td>Presença, Ruptura e Etiqueta dos últimos 14 dias, só os dias que mudaram.</td><td>Auditorias, Análise</td></tr>
+    <tr><td>Validades</td><td>Em risco – vencidas e a vencer, do jeito que a loja tira o relatório.</td><td>Vencimentos</td></tr>
+    <tr><td>Estoque total</td><td>Todos os produtos com estoque (a cada 2 horas).</td><td>Estoque</td></tr>
+    <tr><td>Não vinculados</td><td>Produtos ativos, com estoque e sem local.</td><td>Estoque › Não vinculados</td></tr>
+    <tr><td>Alertas de estoque</td><td>Falta na gôndola com estoque no depósito, estoque negativo, sem venda.</td><td>Estoque</td></tr>
+    <tr><td>Perdas e tarefas</td><td>Movimentações internas (30 dias) e tarefas de validade.</td><td>Estoque, Vencimentos</td></tr>
+    <tr><td>Coletores</td><td>Cada coletor: logado, offline ou bloqueado.</td><td>Auditorias › Coletores</td></tr>
+  </table>
+</section>
+
+<section class="pagina">
+  <h2>Avisos</h2>
+  <figure><img src="img/12-inicio-avisos-rub.jpg" alt=""><figcaption>Aviso no Início: o usuário do RUB não abre a tela de perdas.</figcaption></figure>
+  <p>O RUB tem níveis de usuário. Se o usuário usado na atualização não tem acesso a alguma tela, o painel atualiza o resto e mostra um aviso dizendo o que faltou. Outros avisos: uma parte que falhou, o RUB que mudou de formato, ou o estoque do painel diferente do quadro “Em estoque” do RUB. Cada aviso some ao clicar em <b>Dispensar</b> ou quando o problema é resolvido.</p>
+  <div class="exemplo"><b>Exemplo</b><br>Aviso “Sem acesso a Movimentações internas (perdas)”: peça ao responsável o acesso a essa tela para o seu usuário, ou faça a atualização com o usuário de quem tem acesso. Até lá, os cartões de perdas mostram os números da última vez em que vieram.</div>
+
+  <h2>O mesmo resultado do RUB</h2>
+  <p>O RUB faz uma auditoria por local e soma os pendentes de cada uma. O painel conta do mesmo jeito: <b>produto em cada local</b>. Por isso o % pendente das auditorias encerradas é igual ao índice do RUB.</p>
+  <div class="exemplo"><b>Exemplo</b><br>O arroz X está vinculado em dois locais (G10A e PA01) e não foi achado em nenhum dos dois:
+    <table>
+      <tr><th>Produto</th><th>Local</th><th>Situação</th><th class="num">Conta</th></tr>
+      <tr><td>Arroz X</td><td>G10A</td><td>Sem presença, com estoque</td><td class="num">1</td></tr>
+      <tr><td>Arroz X</td><td>PA01</td><td>Sem presença, com estoque</td><td class="num">1</td></tr>
+      <tr><th colspan="3">Pendentes (como o RUB)</th><th class="num">2</th></tr>
+    </table>
+    O painel também mostra que são <b>1 produto distinto</b>, útil para a reposição.
+  </div>
+  <p>Na <b>Etiqueta</b>, vale o estoque do momento da auditoria (a Situação “Não lidos com estoque”), não o estoque de quando a planilha foi gerada. Auditoria ainda <b>aberta</b> no RUB muda a cada leitura: ela aparece como “Em andamento” e só é conferida depois de encerrada (capítulo 6).</p>
+</section>
+
+<!-- 4. INÍCIO -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 4</div>
+  <h1>Início</h1>
+  <p class="lead">A primeira tela do dia: o que chegou do RUB, o que está pendente e o que fazer primeiro.</p>
+  <figure><img src="img/10-inicio.jpg" alt=""><figcaption>Início com avisos do RUB, atualização, “O que fazer agora” e indicadores.</figcaption></figure>
+  <table>
+    <tr><th style="width:28%">Bloco</th><th>O que mostra</th></tr>
+    <tr><td>Avisos da atualização pelo RUB</td><td>O que não veio na última atualização e por quê (capítulo 3).</td></tr>
+    <tr><td>Atualizar com o RUB</td><td>Situação da última atualização, botão <b>Abrir o RUB</b> e o passo a passo.</td></tr>
+    <tr><td>O que fazer agora</td><td>Lista única do mais urgente para o menos: vencidos a retirar, auditorias fora da meta (quantos itens faltam), auditoria do dia não criada, reincidências, estoque zerado, não vinculados e backup. Clique para ir direto.</td></tr>
+    <tr><td>Indicadores</td><td>Validades críticas, problemas de estoque, auditorias abertas e taxa na meta. Cada um abre a lista.</td></tr>
+    <tr><td>Agenda da semana</td><td>Os tipos de auditoria de cada dia e a situação: na meta, fora da meta, em andamento, cancelada ou não criada.</td></tr>
+    <tr><td>Dados e backup</td><td>Exportar e importar backup, backup automático e espaço usado no navegador.</td></tr>
+  </table>
+  <div class="exemplo"><b>Exemplo</b><br>“Etiqueta de 23/11/2026: faltam 16 itens para a meta · 6,4% pendente, meta de 3%” quer dizer que, lendo mais 16 itens pendentes, a auditoria fica dentro da meta. Clique para abrir a auditoria.</div>
+</section>
+
+<!-- 5. AUDITORIAS -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 5</div>
+  <h1>Auditorias</h1>
+  <p class="lead">Etiqueta (segunda e quinta), Presença (terça) e Ruptura (quarta). Com o RUB, elas são criadas e atualizadas sozinhas; também dá para criar com uma planilha.</p>
+  <figure><img src="img/20-auditorias-calendario.jpg" alt=""><figcaption>Calendário semanal e auditorias em andamento, com o selo “do RUB”.</figcaption></figure>
+  <ul>
+    <li><b>Calendário semanal</b>: as setas mudam a semana; cada dia mostra a auditoria e o % pendente.</li>
+    <li><b>Em andamento</b>: o anel mostra quanto já foi lido; embaixo, quantos itens faltam para a meta. <b>Abrir painel</b> leva ao detalhe.</li>
+    <li><b>Nova auditoria</b> (à mão): escolha o dia e o tipo, envie a planilha do RUB e informe o SKU. O sistema mostra a conferência antes de salvar.</li>
+    <li><b>Fechar</b>: quando a contagem termina. As que vêm do RUB fecham sozinhas quando o RUB encerra.</li>
+  </ul>
+  <div class="exemplo"><b>Exemplo · como o % pendente é calculado</b><br>
+    Presença com <b>SKU 456</b> (itens que deveriam ser auditados) e <b>28 pendentes</b> (sem presença e com estoque):<br>
+    % pendente = 28 ÷ 456 = <b>6,14%</b>. A meta é até 3%: 3% de 456 = 13 itens. Faltam ler 28 − 13 = <b>15 itens</b> para a meta.
+  </div>
+  <h2>Histórico</h2>
+  <figure><img src="img/21-auditorias-historico.jpg" alt=""><figcaption>Aba Presença: as auditorias por mês, com filtro por situação.</figcaption></figure>
+</section>
+
+<section class="pagina">
+  <h2>Detalhe da auditoria</h2>
+  <figure><img src="img/23-detalhe-visao-geral.jpg" alt=""><figcaption>Visão geral: totais, caminho até a meta, comparação com a anterior e previsão de fechamento.</figcaption></figure>
+  <p>A faixa azul diz quando a auditoria foi atualizada pelo RUB e o índice oficial; <b>Conferir com o RUB</b> abre as divergências. As abas ficam no topo:</p>
+  <table>
+    <tr><th style="width:22%">Aba</th><th>Para que serve</th></tr>
+    <tr><td>Visão geral</td><td>Total auditável, lidos, pendentes, com problema, caminho até a meta, comparação com a auditoria anterior e previsão de fechamento no ritmo atual.</td></tr>
+    <tr><td>Mapa da loja</td><td>A planta colorida por % pendente ou por leituras. Clique numa área para ver os itens e quem leu.</td></tr>
+    <tr><td>Usuários</td><td>Pódio, leituras por hora, ritmo de cada pessoa e quem leu cada setor.</td></tr>
+    <tr><td>Plano e escala</td><td>Ações a partir dos pendentes e escala sugerida por setor.</td></tr>
+    <tr><td>Dados · Estatísticas</td><td>A lista completa com filtros, CSV e impressão; números por setor, local e fornecedor.</td></tr>
+  </table>
+</section>
+
+<section class="pagina">
+  <div class="duas">
+    <figure><img src="img/24-detalhe-mapa.jpg" alt=""><figcaption>Mapa da loja: G05A = corredor 05, face A.</figcaption></figure>
+    <figure><img src="img/25-detalhe-usuarios.jpg" alt=""><figcaption>Usuários: ritmo e leituras de cada pessoa.</figcaption></figure>
+  </div>
+  <p>O <b>mapa</b> é montado pelos locais: o número é o corredor e a letra é a face da gôndola (A de frente para B, C de frente para D). Em <b>Editar layout</b> dá para arrastar, girar e renomear as áreas; o desenho vale para todas as auditorias.</p>
+  <figure><img src="img/26-detalhe-dados.jpg" alt=""><figcaption>Dados: a lista completa, com a mesma barra de busca e filtros de todas as tabelas.</figcaption></figure>
+</section>
+
+<section class="pagina">
+  <h2>Cancelar uma auditoria</h2>
+  <p>Quando uma auditoria não deve contar (por exemplo, o coletor parou ou faltou equipe), ela pode ser <b>cancelada</b>. Ela continua no histórico, mas sai da meta, das médias, da evolução e das análises.</p>
+  <div class="duas">
+    <figure><img src="img/28-cancelar-auditoria.jpg" alt=""><figcaption>O motivo é obrigatório.</figcaption></figure>
+    <div>
+      <ol class="passos">
+        <li>Abra o menu <b>⋯</b> da auditoria (na lista ou em <b>Mais</b>, no detalhe) e escolha <b>Cancelar auditoria</b>.</li>
+        <li>Escolha o motivo: <b>Problema sistêmico</b>, <b>Alinhado com liderança</b> ou <b>Falta de equipe</b>.</li>
+        <li>Confirme em <b>Cancelar auditoria</b>.</li>
+      </ol>
+      <p>Para voltar a contar, use <b>Desfazer cancelamento</b> no mesmo menu. Se o RUB trouxer a mesma auditoria de novo, ela continua cancelada.</p>
+    </div>
+  </div>
+  <figure><img src="img/27-detalhe-cancelada.jpg" alt=""><figcaption>Auditoria cancelada: a faixa mostra o motivo e o botão para desfazer.</figcaption></figure>
+</section>
+
+<section class="pagina">
+  <h2>Coletores</h2>
+  <figure><img src="img/22-auditorias-coletores.jpg" alt=""><figcaption>Auditorias › Coletores: situação de cada coletor no RUB.</figcaption></figure>
+  <p>Mostra cada coletor como está no RUB: <b>logado</b> (e por quem), <b>offline</b> ou <b>bloqueado</b>. Serve para saber, antes de começar, quantos coletores estão prontos para a auditoria do dia.</p>
+
+  <!-- 6. ANÁLISE -->
+  <div class="capitulo" style="margin-top:8mm">Capítulo 6</div>
+  <h1>Análise de auditorias</h1>
+  <p class="lead">Várias auditorias juntas, para ver tendências e o que se repete.</p>
+  <ul>
+    <li><b>Filtros</b>: período (30 dias a 12 meses, tudo ou datas), tipo, status e meta. Ficam lembrados.</li>
+    <li><b>Indicadores</b> comparados com o período anterior, destaques automáticos e gráfico mensal (clique num mês para filtrar).</li>
+    <li><b>Setores</b> (quantas vezes passaram da meta), <b>Usuários</b> (ranking de leituras), <b>Mapa da loja</b>, <b>Reincidência</b> e <b>Ruptura em valor</b>.</li>
+    <li><b>Auditorias</b>: lista com busca, CSV e comparação de duas auditorias lado a lado.</li>
+    <li><b>Relatório PDF</b>: resumo, setores, usuários e auditorias em folhas A4 numeradas.</li>
+  </ul>
+</section>
+
+<section class="pagina">
+  <figure><img src="img/30-analise.jpg" alt=""><figcaption>Visão geral da análise com os indicadores do período.</figcaption></figure>
+  <h2>Divergências com o RUB</h2>
+  <figure><img src="img/31-analise-divergencias-rub.jpg" alt=""><figcaption>Última aba da Análise: cada dia de auditoria no painel e no RUB.</figcaption></figure>
+  <table>
+    <tr><th style="width:24%">Conferência</th><th>Significado</th></tr>
+    <tr><td>Bate</td><td>Mesmo % e mesmo SKU no painel e no RUB.</td></tr>
+    <tr><td>Em andamento</td><td>A auditoria ainda está aberta no RUB; os números mudam a cada leitura. Não é divergência.</td></tr>
+    <tr><td>Diferente</td><td>Encerrada no RUB e com número diferente. Veja o motivo em “O que era diferente”.</td></tr>
+    <tr><td>Falta no painel / Cancelada no painel</td><td>O RUB tem a auditoria e o painel não, ou ela foi cancelada aqui.</td></tr>
+  </table>
+</section>
+
+<!-- 7. VENCIMENTOS -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 7</div>
+  <h1>Vencimentos</h1>
+  <p class="lead">As validades em risco chegam do RUB a cada atualização, do mesmo jeito que a loja tira o relatório.</p>
+  <figure><img src="img/40-vencimentos.jpg" alt=""><figcaption>Visão geral: vencidos, vencem hoje, em até 3 dias e os cartões do RUB.</figcaption></figure>
+  <ul>
+    <li><b>Vencidos</b>: retirar da venda hoje e registrar a perda. <b>Vencem hoje</b>: rebaixar e expor na frente. <b>Até 3 dias</b>: planejar rebaixa e giro.</li>
+    <li><b>Pelo RUB</b>: tarefas de validade abertas, perda por vencimento (30 dias) e as não confirmadas do quadro Validade do RUB.</li>
+    <li><b>Explorar</b>: filtre por setor, fornecedor, prazo ou busca e exporte em CSV. <b>Análise</b>: setores e fornecedores mais críticos. <b>Mapa e ruptura</b>: onde estão os itens e quais vencem no depósito enquanto faltam na gôndola.</li>
+  </ul>
+  <div class="exemplo"><b>Exemplo · o período do relatório do RUB</b><br>Se a validade mais antiga das “não confirmadas” é 18/11 e a última data do quadro Validade é 11/12, o painel pede ao RUB “Em risco – Vencidos” e “Em risco – A vencer” de 18/11 a 11/12, igual ao que a loja faz à mão.</div>
+  <p>Ainda dá para enviar a planilha à mão em <b>Nova importação</b>; a nova substitui a anterior.</p>
+</section>
+
+<!-- 8. ESTOQUE -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 8</div>
+  <h1>Estoque</h1>
+  <p class="lead">Problemas de estoque cruzando o estoque total do RUB com as auditorias de Presença e Ruptura, as validades e os não vinculados.</p>
+  <figure><img src="img/50-estoque.jpg" alt=""><figcaption>Visão geral do Estoque.</figcaption></figure>
+  <figure><img src="img/51-estoque-rub.jpg" alt=""><figcaption>Cartões “Pelo RUB”: clique num número para ver a lista.</figcaption></figure>
+</section>
+
+<section class="pagina">
+  <table>
+    <tr><th style="width:26%">Lista</th><th>O que é e o que fazer</th></tr>
+    <tr><td>Falta na gôndola</td><td>Tem estoque no depósito e nada na área de venda: abastecer, começando pelo que mais vende.</td></tr>
+    <tr><td>Estoque negativo</td><td>Saldo abaixo de zero no sistema: conferir e ajustar o estoque.</td></tr>
+    <tr><td>Reincidências</td><td>Itens com estoque que não são lidos há 14 dias ou mais. O diagnóstico diz se vende, se foi achado em outro local ou se o estoque provavelmente não existe.</td></tr>
+    <tr><td>Estoque zerado</td><td>Lidos na gôndola com estoque zero no sistema: falta lançar a entrada ou ajustar.</td></tr>
+    <tr><td>Parados · Sem venda</td><td>Com estoque e muitos dias sem venda, cruzados com a validade.</td></tr>
+    <tr><td>Nunca lidos</td><td>Com estoque e que nunca apareceram numa auditoria.</td></tr>
+    <tr><td>Perdas (30 dias)</td><td>Movimentações internas por motivo (as de vencimento ficam em Vencimentos).</td></tr>
+  </table>
+  <h2>Não vinculados</h2>
+  <figure><img src="img/52-estoque-nao-vinculados.jpg" alt=""><figcaption>Estoque › Não vinculados: produtos sem local, com o local sugerido.</figcaption></figure>
+  <p>Item sem local no sistema fica fora da auditoria. O painel sugere o local pelo histórico (onde foi lido, onde já esteve, onde ficam os da mesma classe). O vínculo é feito no RUB; na atualização seguinte, quem foi vinculado sai da lista sozinho.</p>
+</section>
+
+<section class="pagina">
+  <h2>Onde agir</h2>
+  <figure><img src="img/53-estoque-onde-agir.jpg" alt=""><figcaption>Os problemas somados por local, setor ou fornecedor.</figcaption></figure>
+  <p>Clique num número para ver os itens. <b>Lista de conferência</b> imprime os itens de cada local na ordem dos corredores, com uma caixa para marcar e espaço para anotação: é a lista para levar para a loja.</p>
+  <div class="exemplo"><b>Exemplo · rotina de 15 minutos</b><br>
+    1) Em <b>Onde agir</b>, ordene por local e veja o corredor com mais problemas. 2) Gere a <b>Lista de conferência</b> desse corredor. 3) Na loja, confira cada item: achou, abastece; não achou, avise para ajustar o estoque. 4) Na próxima Presença, os itens resolvidos saem das listas sozinhos.
+  </div>
+  <p><b>Consultar item</b> mostra a ficha de um produto em todas as auditorias, validades e não vinculados.</p>
+</section>
+
+<!-- 9. FERRAMENTAS -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 9</div>
+  <h1>Ferramentas</h1>
+  <h2>Busca rápida</h2>
+  <figure class="media"><img src="img/60-busca-rapida.jpg" alt=""><figcaption>Ctrl + K em qualquer tela.</figcaption></figure>
+  <p>Aperte <kbd>Ctrl</kbd> + <kbd>K</kbd> (ou <kbd>/</kbd>) e digite: páginas, ações (nova auditoria do dia, exportar backup, cancelar auditoria), auditorias por tipo ou data e produtos com validade. Toda ação da tela aberta aparece em “Nesta tela”.</p>
+  <div class="exemplo"><b>Exemplo</b><br><kbd>Ctrl</kbd> + <kbd>K</kbd> → digite “presença 24” → <kbd>Enter</kbd> abre a Presença do dia 24.</div>
+</section>
+
+<section class="pagina">
+  <h2>Tutorial</h2>
+  <figure><img src="img/61-tutorial.jpg" alt=""><figcaption>Tutorial: um passo para cada tela, com “Abrir esta página”.</figcaption></figure>
+  <p>O botão <b>Tutorial</b>, no menu de cima, explica cada tela em passos curtos. É o resumo deste manual dentro do sistema.</p>
+  <h2>Configurações</h2>
+  <figure class="media"><img src="img/62-configuracoes.jpg" alt=""><figcaption>A engrenagem do menu.</figcaption></figure>
+  <ul>
+    <li><b>Aparência</b>: tema e tamanho do texto. <b>Auditoria</b>: número da loja, horário de início e fim e meta de % pendente.</li>
+    <li><b>Relatórios</b>: orientação da folha, nome da empresa e da unidade e campos de assinatura. <b>Backup automático</b>: pasta escolhida.</li>
+  </ul>
+</section>
+
+<section class="pagina">
+  <h2>Relatórios, imagens e CSV</h2>
+  <p>Todas as telas usam o mesmo jeito de gerar relatório: <b>Relatório</b> abre uma janela para escolher seções, colunas, orientação, observações e assinaturas; depois <b>Gerar PDF</b> e <b>Salvar como PDF</b>. <b>Salvar imagem</b> gera uma imagem quadrada para o WhatsApp. <b>CSV</b> baixa a lista para o Excel. As escolhas ficam lembradas.</p>
+  <h2>Tabelas e filtros</h2>
+  <p>Toda tabela tem a mesma barra:</p>
+  <ul>
+    <li><b>Busca</b> em todas as colunas, sem acento. <code>"frase exata"</code> entre aspas e <code>-palavra</code> para excluir.</li>
+    <li><b>Filtros rápidos</b> por coluna (setor, local, situação...), <b>Atalhos</b> com visões prontas e <b>Filtros</b> avançados por qualquer coluna.</li>
+    <li><b>Exibição</b>: ordem, agrupamento e colunas visíveis. <b>Mais</b>: CSV e impressão da lista filtrada.</li>
+    <li>Clique no título da coluna para ordenar; <kbd>Shift</kbd> + clique soma um critério.</li>
+  </ul>
+  <div class="exemplo"><b>Exemplo</b><br>Na lista de pendentes, busque <code>mercearia -doce</code> para ver Mercearia Salgada sem Mercearia Doce; depois <b>Mais › CSV</b> para mandar ao encarregado.</div>
+  <h2>No celular</h2>
+  <div class="duas">
+    <figure class="celular" style="grid-column: span 1"><img src="img/70-celular-inicio.jpg" alt="" style="width:62%"><figcaption>Início no celular.</figcaption></figure>
+    <div><p>O painel funciona no celular e no tablet. O menu fica no botão de três linhas; a lupa abre a busca rápida. Para usar como aplicativo, toque em <b>Instalar app</b> (o ícone de download no topo): o painel abre em janela própria e funciona sem internet depois do primeiro acesso.</p>
+    <div class="caixa atencao"><strong>Os dados de cada aparelho são separados.</strong>Para levar o histórico para outro aparelho, use o backup (capítulo 10).</div></div>
+  </div>
+</section>
+
+<!-- 10. BACKUP -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 10</div>
+  <h1>Backup e segurança</h1>
+  <p class="lead">Como os dados ficam só no navegador, o backup é o que protege o histórico da loja.</p>
+  <table>
+    <tr><th style="width:26%">Como</th><th>O que fazer</th></tr>
+    <tr><td>Backup automático</td><td>Configurado no primeiro acesso ou em Início › Dados e backup. Grava <i>dashboard-loja-backup.json.gz</i> na pasta escolhida a cada mudança grande e uma vez por dia. Ao reabrir o navegador, se aparecer <b>Permitir acesso</b>, clique.</td></tr>
+    <tr><td>Exportar à mão</td><td>Início › Dados e backup › <b>Exportar</b> (ou <kbd>Ctrl</kbd> + <kbd>K</kbd> → “exportar backup”). Guarde o arquivo no OneDrive ou na rede.</td></tr>
+    <tr><td>Importar</td><td>Em outro computador ou depois de limpar o navegador: primeiro acesso › <b>Importar backup</b>, ou Dados e backup › Importar. Substitui os dados atuais.</td></tr>
+    <tr><td>Lembrete</td><td>O painel avisa quando há mudanças sem backup ou quando faz 7 dias sem backup.</td></tr>
+  </table>
+  <div class="exemplo"><b>Exemplo · trocar de computador</b><br>
+    1) No computador antigo, confira em Dados e backup a data do último backup (ou clique em Exportar). 2) No novo, abra o painel: no primeiro acesso, informe a loja e clique em <b>Importar backup</b>. 3) Escolha <i>dashboard-loja-backup.json.gz</i> na pasta do OneDrive. 4) Termine os passos e arraste de novo o botão do RUB para a barra de favoritos.
+  </div>
+  <div class="caixa"><strong>Privacidade</strong>O painel não envia dados para nenhum servidor. A atualização pelo RUB acontece entre duas abas do seu navegador, dentro da rede da loja.</div>
+</section>
+
+<!-- 11. FAQ -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 11</div>
+  <h1>Perguntas frequentes e problemas comuns</h1>
+  <h3>Cliquei em “Atualizar painel” e nada aconteceu.</h3>
+  <p>O botão precisa ser clicado <b>com o RUB aberto e logado</b>, na aba do RUB. Se o navegador bloqueou a janela nova, permita janelas pop-up para o endereço do RUB e clique de novo.</p>
+  <h3>O painel parou de se atualizar.</h3>
+  <p>A atualização contínua precisa das duas abas abertas. Se o RUB pediu login de novo (sessão expirada), entre e clique em “Atualizar painel” outra vez.</p>
+  <h3>Apareceu “Sem acesso a ...”.</h3>
+  <p>O seu usuário do RUB não abre aquela tela. O resto foi atualizado normalmente. Peça o acesso ou atualize com outro usuário (capítulo 3).</p>
+  <h3>O % do painel está diferente do RUB.</h3>
+  <p>Se a auditoria ainda está aberta no RUB, é normal: ela aparece como “Em andamento”. Encerrada, o número deve bater; se não bater, veja o motivo em Análise › Divergências com o RUB.</p>
+  <h3>O RUB abriu a janela para escolher onde salvar a planilha.</h3>
+  <p>Isso só acontece ao tirar relatórios à mão no RUB. Pelo botão “Atualizar painel” as planilhas vão direto para o painel, sem baixar arquivo.</p>
+  <h3>O navegador pede “Permitir acesso” à pasta do backup.</h3>
+  <p>É normal depois de reabrir o navegador. Clique em <b>Permitir acesso</b> para o backup automático continuar.</p>
+  <h3>Cancelei uma auditoria por engano.</h3>
+  <p>Menu <b>⋯</b> › <b>Desfazer cancelamento</b>. Ela volta a contar em tudo.</p>
+  <h3>Abri o painel em outro computador e está vazio.</h3>
+  <p>Os dados são de cada navegador. Importe o backup (capítulo 10) ou faça uma atualização pelo RUB para trazer os últimos 14 dias.</p>
+</section>
+
+<!-- 12. GLOSSÁRIO -->
+<section class="pagina">
+  <div class="capitulo">Capítulo 12</div>
+  <h1>Glossário</h1>
+  <table>
+    <tr><th style="width:26%">Termo</th><th>Significado</th></tr>
+    <tr><td>RUB</td><td>O sistema da loja, acessado pelo navegador em <i>http://l0&lt;número da loja&gt;-rub01/vue/</i>. É a fonte verdadeira dos dados.</td></tr>
+    <tr><td>SKU / base</td><td>Quantidade de itens que deveriam ser auditados. É o denominador do % pendente. Nas auditorias do RUB, é a base do RUB.</td></tr>
+    <tr><td>Pendente</td><td>Item sem presença (ou não lido, na Etiqueta) e com estoque. Conta produto em cada local, como o RUB.</td></tr>
+    <tr><td>% pendente</td><td>Pendentes ÷ SKU. A meta padrão é até 3%.</td></tr>
+    <tr><td>Produtos distintos</td><td>Pendentes contando cada produto uma vez, mesmo que esteja em vários locais.</td></tr>
+    <tr><td>Com problema</td><td>Lido sem estoque ou lido não pertence. Aparece para tratar, mas não entra no % pendente.</td></tr>
+    <tr><td>Lido não pertence</td><td>Produto lido num local onde não está vinculado: está no lugar errado ou o vínculo está errado.</td></tr>
+    <tr><td>Etiqueta</td><td>Auditoria das etiquetas de preço (segunda e quinta). Situações: atualizado, desatualizado, não lido com estoque.</td></tr>
+    <tr><td>Presença</td><td>Auditoria que confere se o produto está na gôndola (terça).</td></tr>
+    <tr><td>Ruptura</td><td>Continuação da Presença (quarta): só os itens que ficaram pendentes.</td></tr>
+    <tr><td>Custo de ruptura</td><td>Valor do estoque dos itens não achados. Não é venda perdida.</td></tr>
+    <tr><td>Não vinculado</td><td>Produto sem local no sistema; fica fora da auditoria até ser vinculado.</td></tr>
+    <tr><td>Reincidência</td><td>Item com estoque que não é lido há várias auditorias seguidas.</td></tr>
+    <tr><td>Cancelada</td><td>Auditoria que fica no histórico, mas não conta em nenhum resultado.</td></tr>
+    <tr><td>Coletor</td><td>Aparelho de leitura usado nas auditorias.</td></tr>
+    <tr><td>Barra de favoritos</td><td>A faixa abaixo do endereço do navegador (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>) onde fica o botão “Atualizar painel”.</td></tr>
+  </table>
+  <div class="caixa ok"><strong>Dúvidas?</strong>Abra o <b>Tutorial</b> no menu de cima ou a <b>Documentação</b> em ⓘ › Documentação, com todos os detalhes técnicos.</div>
+</section>
+
+</body>
+</html>

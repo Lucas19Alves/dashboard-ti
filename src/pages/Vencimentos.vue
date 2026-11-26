@@ -11,6 +11,7 @@ import UiButton from '../components/ui/UiButton.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import StatCard from '../components/ui/StatCard.vue'
+import CartoesRubValidades from '../components/rub/CartoesRubValidades.vue'
 import ImagemVencimentos from '../components/ImagemVencimentos.vue'
 import UiEmptyState from '../components/ui/UiEmptyState.vue'
 import UiModal from '../components/ui/UiModal.vue'
@@ -526,11 +527,13 @@ const acoesSetores = computed(() => [
   
           <!-- Números do dia -->
           <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard title="Itens monitorados" :value="resumo.total" description="Com validade cadastrada." icon="fas fa-boxes" tone="blue" />
-            <StatCard title="Vencidos" :value="resumo.vencidos" description="Retirar da venda hoje." icon="fas fa-triangle-exclamation" tone="red" :critical="resumo.vencidos > 0" />
-            <StatCard title="Vencem hoje" :value="resumo.hoje" description="Rebaixar e expor na frente." icon="fas fa-sun" tone="amber" />
-            <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" description="Planejar rebaixa e giro." icon="fas fa-hourglass-half" tone="amber" />
+            <StatCard title="Itens monitorados" :value="resumo.total" description="Com validade cadastrada." icon="fas fa-boxes" tone="blue" :itens="store.itens" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <StatCard title="Vencidos" :value="resumo.vencidos" description="Retirar da venda hoje." icon="fas fa-triangle-exclamation" tone="red" :critical="resumo.vencidos > 0" explicacao="Tirar da venda e registrar a perda no RUB." :itens="store.itens.filter(i => i._prazo === 'vencidos')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <StatCard title="Vencem hoje" :value="resumo.hoje" description="Rebaixar e expor na frente." icon="fas fa-sun" tone="amber" :itens="store.itens.filter(i => i._prazo === 'hoje')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" description="Planejar rebaixa e giro." icon="fas fa-hourglass-half" tone="amber" :itens="store.itens.filter(i => i._prazo === 'ate3')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
           </div>
+
+          <CartoesRubValidades />
 
           <!-- Sector Breakdown (Table) -->
           <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">

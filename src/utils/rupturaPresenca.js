@@ -26,7 +26,7 @@ export const presencaBaseDaRuptura = (dataRuptura, auditorias = []) => {
   const dia = dataISO(dataRuptura)
   if (!dia) return null
   return auditorias
-    .filter(a => a?.tipo === 'Presença' && Array.isArray(a.dados) && a.dados.length)
+    .filter(a => a?.tipo === 'Presença' && !a.cancelamento && Array.isArray(a.dados) && a.dados.length)
     .filter(a => {
       const d = dataISO(a.data)
       return d < dia && diasEntre(d, dia) <= DIAS_MAX_ANTES
@@ -60,20 +60,23 @@ export const setoresPelaPresenca = (dadosRuptura = [], dadosPresenca = []) => {
     porSetor[setor][campo]++
   }
   const ruptura = new Map(dadosRuptura.map(item => [codigo(item), item]))
+  // A presença tem um registro por produto em cada local (como o RUB); a ruptura, um por produto.
   const vistos = new Set()
+  const codigosDaPresenca = new Set()
   for (const item of dadosPresenca) {
     const antes = statusItem(item)
-    const chave = codigo(item)
+    const chave = `${codigo(item)}|${String(item?.['Local'] ?? '').trim().toUpperCase()}`
     if (!antes || vistos.has(chave)) continue
     vistos.add(chave)
-    const agora = ruptura.has(chave) ? statusItem(ruptura.get(chave)) : null
+    codigosDaPresenca.add(codigo(item))
+    const agora = ruptura.has(codigo(item)) ? statusItem(ruptura.get(codigo(item))) : null
     const final = antes === 'pendentes'
       ? (agora === 'pendentes' || agora === 'comProblema' ? agora : 'lidos')
       : (agora === 'pendentes' ? 'pendentes' : antes)
     somar(setorDe(item), final)
   }
   for (const item of dadosRuptura) {
-    if (vistos.has(codigo(item))) continue
+    if (codigosDaPresenca.has(codigo(item))) continue
     const agora = statusItem(item)
     if (agora) somar(setorDe(item), agora)
   }

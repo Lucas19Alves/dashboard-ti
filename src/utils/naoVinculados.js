@@ -131,6 +131,12 @@ export const mesclarImportacao = (anteriores, novos, hoje) => {
   return resultado
 }
 
+// Atualização contínua (RUB, várias vezes por dia): a mesma lista do dia não conta de novo em `vezes`.
+export const mesclarImportacaoDoDia = (anteriores, novos, hoje) => {
+  const vistosHoje = new Map((anteriores || []).filter(r => r.ultimoVisto === hoje && r.status !== 'resolvido').map(r => [r.codigo, r]))
+  return mesclarImportacao(anteriores, novos, hoje).map(r => (r.status === 'pendente' && vistosHoje.has(r.codigo) ? { ...r, vezes: vistosHoje.get(r.codigo).vezes } : r))
+}
+
 // Vínculos suspeitos nas auditorias (independem da planilha): item vinculado num local,
 // mas lido em outro ("lido não pertence") em 2+ auditorias.
 // Fica de fora quando: o local da leitura também é um local vinculado do item; não se sabe onde está

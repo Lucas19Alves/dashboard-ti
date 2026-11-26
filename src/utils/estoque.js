@@ -147,14 +147,15 @@ export const indexarEstoque = (auditorias) => {
 
 // Dados comuns de uma linha: cadastro pelas auditorias (mesmos nomes de setor e fornecedor das outras
 // telas) e estoque/dias sem venda pela planilha de estoque total, quando ela existe.
-// Local: o vinculado nas auditorias; sem ele, o da planilha de validades (`localExtra`).
-const base = (r, t = null, localExtra = '') => ({
+// Local: o vinculado nas auditorias; sem ele, o vínculo oficial do RUB ou a planilha de validades
+// (`extra` = { local, origem }, de `locaisConhecidos`).
+const base = (r, t = null, extra = null) => ({
   codigo: r?.codigo || t.codigo,
   produto: r?.produto || t.produto,
   setor: r?.setor || t.setor,
   fornecedor: r?.fornecedor || t.fornecedor,
-  local: r?.local || localExtra || '',
-  localOrigem: r?.local ? 'auditoria' : localExtra ? 'validades' : '',
+  local: r?.local || extra?.local || '',
+  localOrigem: r?.local ? 'auditoria' : extra?.local ? extra.origem : '',
   estoque: t ? t.estoque : r.estoque,
   unidade: t?.unidade || '',
   diasSemVenda: t ? t.diasSemVenda : r.diasSemVenda,
@@ -182,7 +183,7 @@ export const diagnosticoReincidencia = ({ nuncaLido, diasSemVenda, achado, dias 
 // Com a planilha de estoque total, só quem ainda tem estoque nela; e entram também os que têm estoque
 // e saíram da auditoria (já apareceram, mas não na última Presença), qualquer que seja o limiar:
 // fora da auditoria, ninguém mais confere esses itens.
-export const reincidencias = (indice, { limiar = LIMIAR_REINCIDENCIA_DIAS, total = null } = {}) => {
+export const reincidencias = (indice, { limiar = LIMIAR_REINCIDENCIA_DIAS, total = null, locais = null } = {}) => {
   const linhas = []
   for (const r of indice.itens.values()) {
     if (!r.ativo || r.situacao !== 'pendente' || ehInsumo(r)) continue
@@ -196,7 +197,7 @@ export const reincidencias = (indice, { limiar = LIMIAR_REINCIDENCIA_DIAS, total
     const achado = achadoEm(r, desde)
     const vende = diasSemVenda !== null && diasSemVenda <= 7
     linhas.push({
-      ...base(r, t),
+      ...base(r, t, locais?.get(r.codigo)),
       tipo: 'reincidencia',
       dias,
       nuncaLido,
@@ -217,7 +218,7 @@ export const reincidencias = (indice, { limiar = LIMIAR_REINCIDENCIA_DIAS, total
     const achado = achadoEm(r, desde)
     const vende = t.diasSemVenda !== null && t.diasSemVenda <= 7
     linhas.push({
-      ...base(r, t),
+      ...base(r, t, locais?.get(r.codigo)),
       tipo: 'reincidencia',
       saiuDaAuditoria: true,
       dias,
@@ -241,14 +242,14 @@ export const reincidencias = (indice, { limiar = LIMIAR_REINCIDENCIA_DIAS, total
 
 // Itens lidos na gôndola com estoque zerado no sistema na última auditoria em que apareceram.
 // Com a planilha de estoque total, sai quem já tem estoque nela (a entrada foi lançada).
-export const semEstoqueNoSistema = (indice, { total = null } = {}) => {
+export const semEstoqueNoSistema = (indice, { total = null, locais = null } = {}) => {
   const linhas = []
   for (const r of indice.itens.values()) {
     if (!r.ativo || r.situacao !== 'lidoSemEstoque' || ehInsumo(r)) continue
     if (total?.get(r.codigo)?.estoque > 0) continue
     const vezes = r.semEstoqueVezes
     linhas.push({
-      ...base(r),
+      ...base(r, null, locais?.get(r.codigo)),
       tipo: 'semEstoque',
       vezes,
       desde: r.semEstoqueDesde,
@@ -285,9 +286,33 @@ export const localPorValidade = (vencimentos) => {
   return mapa
 }
 
+// Local oficial de cada código pelos vínculos do RUB (lista `vinculos`: LOCAL, CODIGO, PEGA).
+// Com mais de um local, fica o de pega (área de venda); depósito e reserva só quando é o único.
+export const localPorVinculoRub = (linhas) => {
+  const mapa = new Map()
+  const ehPega = l => String(l?.PEGA ?? '1') === '1'
+  for (const l of linhas || []) {
+    const codigo = texto(l?.CODIGO)
+    const local = codigoLocal(texto(l?.LOCAL))
+    if (!codigo || !local) continue
+    const atual = mapa.get(codigo)
+    if (!atual || (!atual.pega && ehPega(l))) mapa.set(codigo, { local, pega: ehPega(l) })
+  }
+  return new Map([...mapa].map(([codigo, v]) => [codigo, v.local]))
+}
+
+// Onde está cada código quando ele não aparece nas auditorias: primeiro o vínculo do RUB (oficial),
+// depois a planilha de validades. Map código → { local, origem: 'rub' | 'validades' }.
+export const locaisConhecidos = ({ vinculosRub = [], vencimentos = [] } = {}) => {
+  const mapa = new Map()
+  for (const [codigo, local] of localPorValidade(vencimentos)) mapa.set(codigo, { local, origem: 'validades' })
+  for (const [codigo, local] of localPorVinculoRub(vinculosRub)) mapa.set(codigo, { local, origem: 'rub' })
+  return mapa
+}
+
 // Itens com estoque e `limiar` dias ou mais sem venda.
 // Com a planilha de estoque total, entram todos os itens dela (também os que não aparecem nas auditorias).
-export const estoqueParado = (indice, vencimentos = [], { limiar = LIMIAR_PARADO_DIAS, total = null } = {}) => {
+export const estoqueParado = (indice, vencimentos = [], { limiar = LIMIAR_PARADO_DIAS, total = null, locais = null } = {}) => {
   const validades = validadePorCodigo(vencimentos)
   const fontes = total
     ? [...total.values()].filter(t => !ehInsumo(t)).map(t => ({ t, r: indice.itens.get(t.codigo) || null }))
@@ -312,7 +337,7 @@ export const estoqueParado = (indice, vencimentos = [], { limiar = LIMIAR_PARADO
     else if (diasSemVenda >= 90) diagnostico = `Sem venda há ${diasSemVenda} dias: suspender o pedido e avaliar saída do mix`
     else diagnostico = `Sem venda há ${diasSemVenda} dias: melhorar a exposição ou rebaixar`
     linhas.push({
-      ...base(r, t, v?.local),
+      ...base(r, t, locais?.get(codigo) || (v?.local ? { local: v.local, origem: 'validades' } : null)),
       tipo: 'parado',
       dias: diasSemVenda,
       validade: v?.validade || '',
@@ -351,7 +376,7 @@ export const agruparProblemas = ({ reincidentes = [], semEstoque = [], parados =
 
 // Busca de itens no índice e na planilha de estoque total (código exato primeiro, depois por nome).
 // Com a planilha, o estoque mostrado é o dela.
-export const buscarItens = (indice, termo, limite = 30, total = null) => {
+export const buscarItens = (indice, termo, limite = 30, total = null, locais = null) => {
   const t = texto(termo).toLowerCase()
   if (t.length < 2) return []
   const casa = (codigo, produto) => codigo.toLowerCase().includes(t) || produto.toLowerCase().includes(t)
@@ -363,7 +388,7 @@ export const buscarItens = (indice, termo, limite = 30, total = null) => {
     const e = total?.get(codigo) || null
     if (!r && !e) return
     vistos.add(codigo)
-    resultado.push({ ...base(r, e), noEstoqueTotal: Boolean(e) })
+    resultado.push({ ...base(r, e, locais?.get(codigo)), noEstoqueTotal: Boolean(e) })
   }
   incluir(texto(termo))
   for (const r of indice.itens.values()) {

@@ -4,20 +4,44 @@ import { analisarDadosEtiqueta, analisarDadosPresenca, analisarDadosRuptura, det
 const presenca = (codigo, situacao, extra = {}) => ({ 'Código': codigo, Produto: `P${codigo}`, 'Classe de Produto Raiz': '10 - DOCE', Local: 'G01A - G01A', Situação: situacao, 'Estoque atual': '5', ...extra })
 
 describe('processamento das planilhas', () => {
-  it('presença: normaliza, tira sem leitura e sem estoque e junta códigos repetidos', () => {
+  it('presença: normaliza, tira sem leitura e sem estoque e conta produto em cada local, como o RUB', () => {
     const linhas = [
       presenca('1', 'Com Prese Encerrada - Com Estoque'),
       presenca('2', 'Sem Prese Encerrada - Com Estoque'),
       presenca('3', 'Sem Prese Encerrada - Sem Estoque'),
-      presenca('2', 'Com Prese Encerrada - Com Estoque', { Local: 'G09B - G09B', 'Lido não pertence': 'Sim' })
+      presenca('2', 'Com Prese Encerrada - Com Estoque', { Local: 'G09B - G09B', 'Lido não pertence': 'Sim' }),
+      presenca('4', 'Sem Prese Encerrada - Com Estoque', { Local: 'G09B - G09B' }),
+      presenca('4', 'Sem Prese Encerrada - Com Estoque')
     ]
     const { dados, duplicados, redirecionar } = tratarLinhasPresenca(linhas)
     expect(redirecionar).toBeUndefined()
-    expect(dados.map(d => d['Código'])).toEqual(['1', '2'])
-    expect(duplicados).toBe(1)
+    expect(dados.map(d => `${d['Código']}@${d.Local.slice(0, 4)}`)).toEqual(['1@G01A', '2@G01A', '2@G09B', '4@G09B', '4@G01A'])
+    expect(duplicados).toBe(0)
     expect(dados[1]).toMatchObject({ _temPresenca: false, _lidoNaoPertence: false, _temEstoqueSituacao: true, Local: 'G01A - G01A' })
     const analise = analisarDadosPresenca(dados, 100)
-    expect(analise).toMatchObject({ itensPendentes: 1, totalItens: 100, parcialPercentual: 1 })
+    // O produto 4 pendente em dois locais conta 2 (o RUB soma as auditorias por local); são 2 produtos distintos.
+    expect(analise).toMatchObject({ itensPendentes: 3, produtosPendentes: 2, itensLidoNaoPertence: 1, totalItens: 100, parcialPercentual: 3, versaoContagem: 2 })
+  })
+
+  it('presença: linha repetida no mesmo local é juntada sem depender da ordem', () => {
+    const lido = presenca('5', 'Com Prese Encerrada - Com Estoque')
+    const pendente = presenca('5', 'Sem Prese Encerrada - Com Estoque')
+    for (const linhas of [[lido, pendente], [pendente, lido]]) {
+      const { dados, duplicados } = tratarLinhasPresenca(linhas)
+      expect(duplicados).toBe(1)
+      expect(analisarDadosPresenca(dados, 10).itensPendentes).toBe(1)
+    }
+  })
+
+  it('etiqueta: "não lido com estoque" é pendente mesmo que o estoque de agora seja zero', () => {
+    const { dados } = tratarLinhasEtiqueta([
+      presenca('1', 'Não lidos com estoque', { 'Estoque atual': '0' }),
+      presenca('2', 'Atualizado', { 'Estoque atual': '0' }),
+      presenca('3', 'Lido sem estoque', { 'Estoque atual': '4' }),
+      presenca('1', 'Não lidos com estoque', { Local: 'G09B - G09B' })
+    ])
+    const analise = analisarDadosEtiqueta(dados, 50)
+    expect(analise).toMatchObject({ itensPendentes: 2, produtosPendentes: 1, itensComEstoqueZero: 1, totalItens: 50, versaoContagem: 2 })
   })
 
   it('redireciona quando o tipo da planilha é outro', () => {

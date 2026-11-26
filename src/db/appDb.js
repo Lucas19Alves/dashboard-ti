@@ -84,3 +84,18 @@ db.version(9).stores({
   // Estoque das auditorias: "9.051,374 KG" era lido como 9,051 (ponto de milhar como decimal).
   await tx.table('itensAuditoria').toCollection().modify((r) => { corrigirEstoqueDosItens(r.dados) })
 })
+
+// Dados trazidos do RUB pelo coletor (src/rub): estado das coletas, divergências e as listas em JSON
+// (locais, vínculos, tarefas, coletores...). Um registro por chave. Não entra no backup: o RUB traz de novo.
+db.version(10).stores({
+  auditorias: '++id, data, tipo, status, [data+tipo]',
+  vencimentos: '++id, _validadeISO, _prazo, _setor, _fornecedor, _codigo',
+  planosAcao: '++id, auditoriaId, status',
+  config: 'chave',
+  naoVinculados: 'codigo, status',
+  itensAuditoria: 'auditoriaId',
+  estoqueTotal: 'codigo',
+  estoqueFotos: 'id',
+  estoqueFotoItens: 'id',
+  rub: 'chave'
+})

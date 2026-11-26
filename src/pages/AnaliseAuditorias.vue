@@ -1,6 +1,9 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import UiModal from '../components/ui/UiModal.vue'
+import UiListaItens from '../components/ui/UiListaItens.vue'
+import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/listaAuditorias'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { blocoBarras, blocoColunas, blocoDestaques, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
 import { useRelatorio } from '../composables/useRelatorio'
@@ -36,6 +39,7 @@ import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import MapaLoja from '../components/MapaLoja.vue'
 import AnaliseReincidencia from '../components/AnaliseReincidencia.vue'
 import AnaliseRupturaValor from '../components/AnaliseRupturaValor.vue'
+import DivergenciasRub from '../components/rub/DivergenciasRub.vue'
 import EvolucaoUsuarios from '../components/EvolucaoUsuarios.vue'
 import DuplasUsuarios from '../components/DuplasUsuarios.vue'
 
@@ -80,8 +84,21 @@ const passaFiltrosNaoTemporais = (a) => {
   return true
 }
 
-const auditoriasBase = computed(() => (Array.isArray(store.auditorias) ? store.auditorias.filter(Boolean) : []))
+const auditoriasBase = computed(() => (store.auditoriasValidas || []))
 const auditoriasFiltradas = computed(() => auditoriasBase.value.filter(a => dentroDoIntervalo(a, intervalo.value) && passaFiltrosNaoTemporais(a)))
+// Indicador clicado: abre as auditorias do período que formam o número.
+const kpiAberto = ref(null)
+const EXPLICACAO_KPI = {
+  Auditorias: 'Auditorias do período e dos filtros escolhidos.',
+  'Taxa na meta': 'Das auditorias fechadas do período, quantas terminaram dentro da meta.',
+  '% pendente médio': 'Média do % pendente das auditorias do período. A lista vem da maior para a menor.',
+  'Itens auditados': 'Soma do SKU das auditorias do período; os pendentes de cada uma estão na lista.'
+}
+const itensKpi = computed(() => {
+  const k = kpiAberto.value?.titulo
+  const lista = k === 'Taxa na meta' ? auditoriasFiltradas.value.filter(a => a.status === 'fechada') : auditoriasFiltradas.value
+  return linhasDoCartao(lista)
+})
 const auditoriasPeriodoAnterior = computed(() => (intervaloComparacao.value
   ? auditoriasBase.value.filter(a => dentroDoIntervalo(a, intervaloComparacao.value) && passaFiltrosNaoTemporais(a))
   : null))
@@ -153,7 +170,8 @@ const tipoConfig = {
 const getTipoConfig = tipo => tipoConfig[tipo] || { cor: 'bg-slate-100 text-slate-600', icone: 'fa-question' }
 
 // ---------- Abas ----------
-const aba = ref('visao')
+// ?aba=rub abre direto as divergências com o RUB (link do detalhe da auditoria).
+const aba = ref(useRoute().query.aba === 'rub' ? 'rub' : 'visao')
 const abas = computed(() => [
   { value: 'visao', label: 'Visão geral', icon: 'fas fa-chart-pie' },
   { value: 'setores', label: `Setores (${setores.value.length})`, icon: 'fas fa-store-alt' },
@@ -161,7 +179,8 @@ const abas = computed(() => [
   { value: 'mapa', label: 'Mapa da loja', icon: 'fas fa-map-location-dot' },
   { value: 'reincidencia', label: 'Reincidência', icon: 'fas fa-fire' },
   { value: 'ruptura', label: 'Ruptura em valor', icon: 'fas fa-sack-dollar' },
-  { value: 'auditorias', label: `Auditorias (${auditoriasFiltradas.value.length})`, icon: 'fas fa-table' }
+  { value: 'auditorias', label: `Auditorias (${auditoriasFiltradas.value.length})`, icon: 'fas fa-table' },
+  { value: 'rub', label: 'Divergências com o RUB', icon: 'fas fa-scale-balanced' }
 ])
 
 // ---------- Mapa do período ----------
@@ -553,7 +572,7 @@ const acoesCabecalho = computed(() => [
 
     <!-- KPIs com comparação ao período anterior -->
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <article v-for="k in kpis" :key="k.titulo" class="ui-card p-4">
+      <button v-for="k in kpis" :key="k.titulo" type="button" class="ui-card ui-card-hover p-4 text-left" :aria-label="`${k.titulo}: ${k.valor}. Ver as auditorias`" @click="kpiAberto = k">
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs font-semibold text-slate-500">{{ k.titulo }}</p>
           <i :class="[k.icone, 'text-xs', k.alerta ? 'text-amber-500' : 'text-slate-300']" aria-hidden="true"></i>
@@ -564,12 +583,21 @@ const acoesCabecalho = computed(() => [
           <i :class="k.delta > 0 ? 'fas fa-arrow-up' : k.delta < 0 ? 'fas fa-arrow-down' : 'fas fa-equals'" class="text-[0.5625rem]"></i>
           {{ k.delta === 0 ? 'igual' : k.formatoDelta(k.delta) }} vs anterior
         </p>
-      </article>
+        <span class="mt-2 flex items-center gap-1 text-[0.6875rem] font-semibold text-blue-700 opacity-70">Ver as auditorias<i class="fas fa-chevron-right text-[0.5625rem]" aria-hidden="true"></i></span>
+      </button>
     </div>
+    <UiModal v-if="kpiAberto" :title="kpiAberto.titulo" :subtitle="`${kpiAberto.valor} · ${kpiAberto.detalhe}`" width="max-w-6xl" @close="kpiAberto = null">
+      <div class="space-y-4">
+        <p class="text-sm text-slate-600">{{ EXPLICACAO_KPI[kpiAberto.titulo] }}</p>
+        <UiListaItens :itens="itensKpi" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :titulo="kpiAberto.titulo" :ordem-inicial="kpiAberto.titulo === '% pendente médio' ? { chave: 'percentual', direcao: 'desc' } : { chave: 'data', direcao: 'desc' }" clicavel @linha="l => { kpiAberto = null; router.push(`/auditoria/${l.id}`) }" />
+      </div>
+    </UiModal>
 
     <UiTabs v-model="aba" :items="abas" sticky />
 
-    <div v-if="!auditoriasFiltradas.length" class="ui-card px-6 py-14 text-center">
+    <DivergenciasRub v-if="aba === 'rub'" />
+
+    <div v-else-if="!auditoriasFiltradas.length" class="ui-card px-6 py-14 text-center">
       <i class="fas fa-magnifying-glass-chart text-3xl text-slate-300"></i>
       <p class="mt-3 font-semibold text-slate-700">Nenhuma auditoria encontrada</p>
       <p class="mt-1 text-sm text-slate-500">Ajuste o período ou os filtros.</p>

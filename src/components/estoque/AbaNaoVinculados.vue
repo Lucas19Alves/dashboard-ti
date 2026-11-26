@@ -11,6 +11,7 @@ import UiAcoes from '../ui/UiAcoes.vue'
 import { GRUPOS, usarAcoesDaAba } from '../../composables/useAcoes'
 import UiEmptyState from '../ui/UiEmptyState.vue'
 import UiModal from '../ui/UiModal.vue'
+import StatCard from '../ui/StatCard.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import UiTabela from '../ui/UiTabela.vue'
 import ImagemNaoVinculados from '../ImagemNaoVinculados.vue'
@@ -32,7 +33,7 @@ const importar = async () => {
   try {
     // A sugestão de local usa o histórico: espera os itens das auditorias chegarem.
     await auditoriasStore.aguardarItens()
-    const { total, resolvidos } = await store.importar(arquivo.value, auditoriasStore.auditorias)
+    const { total, resolvidos } = await store.importar(arquivo.value, auditoriasStore.auditoriasValidas)
     toast(`${total} itens sem local importados${resolvidos ? `; ${resolvidos} saíram da lista (já vinculados)` : ''}.`, 'success')
     mostrarUpload.value = false
     arquivo.value = null
@@ -55,11 +56,11 @@ const temAuditorias = computed(() => !auditoriasStore.itensCarregados || auditor
 const diasNaLista = i => Math.max(0, Math.round((new Date(hojeISO) - new Date(i.primeiroVisto)) / 86400000))
 
 const resumo = computed(() => [
-  { rotulo: 'Não vinculados', valor: pendentes.value.length, nota: `${pendentes.value.filter(i => i.primeiroVisto === hojeISO).length} recebidos hoje` },
-  { rotulo: 'Local pelo histórico', valor: pendentes.value.filter(i => i.sugestao?.confianca === 'alta').length, nota: 'lido ou vinculado antes num local' },
-  { rotulo: 'Sem local sugerido', valor: pendentes.value.filter(i => !i.sugestao?.local).length, nota: 'sem histórico nas auditorias' },
-  { rotulo: 'Na lista há 3+ dias', valor: pendentes.value.filter(i => diasNaLista(i) >= 3).length, nota: 'voltaram em várias importações' },
-  { rotulo: 'Saíram da lista hoje', valor: resolvidosHoje.value, nota: 'vinculados no sistema' }
+  { rotulo: 'Não vinculados', itens: pendentes.value, nota: `${pendentes.value.filter(i => i.primeiroVisto === hojeISO).length} recebidos hoje`, icone: 'fas fa-link-slash' },
+  { rotulo: 'Local pelo histórico', itens: pendentes.value.filter(i => i.sugestao?.confianca === 'alta'), nota: 'lido ou vinculado antes num local', icone: 'fas fa-location-dot' },
+  { rotulo: 'Sem local sugerido', itens: pendentes.value.filter(i => !i.sugestao?.local), nota: 'sem histórico nas auditorias', icone: 'fas fa-circle-question' },
+  { rotulo: 'Na lista há 3+ dias', itens: pendentes.value.filter(i => diasNaLista(i) >= 3), nota: 'voltaram em várias importações', icone: 'fas fa-clock-rotate-left' },
+  { rotulo: 'Saíram da lista hoje', itens: store.itens.filter(i => i.status === 'resolvido' && i.resolvidoEm === hojeISO), nota: 'vinculados no sistema', icone: 'fas fa-circle-check' }
 ])
 
 // --- Abas e filtros ---
@@ -112,7 +113,7 @@ const porLocal = computed(() => {
 // --- Ações ---
 const recalcular = async () => {
   await auditoriasStore.aguardarItens()
-  await store.atualizarSugestoes(auditoriasStore.auditorias)
+  await store.atualizarSugestoes(auditoriasStore.auditoriasValidas)
   toast('Sugestões recalculadas com as auditorias atuais.', 'success')
 }
 const limpar = async () => {
@@ -123,7 +124,7 @@ const limpar = async () => {
 
 // --- Histórico do item ---
 const itemHistorico = ref(null)
-const eventos = computed(() => (itemHistorico.value ? historicoDoCodigo(itemHistorico.value.codigo, auditoriasStore.auditorias) : []))
+const eventos = computed(() => (itemHistorico.value ? historicoDoCodigo(itemHistorico.value.codigo, auditoriasStore.auditoriasValidas) : []))
 
 // --- Exportar ---
 const imagem = ref(null)
@@ -254,11 +255,7 @@ const PRIORIDADE = { alta: 'Vende toda semana', media: 'Com estoque', baixa: 'Se
         </p>
 
         <section class="grid grid-cols-2 gap-3 md:grid-cols-5" aria-label="Resumo">
-          <div v-for="(r, i) in resumo" :key="r.rotulo" class="ui-card p-4" :class="i === 0 ? 'col-span-2 md:col-span-1 border-blue-200 bg-blue-50/60' : ''">
-            <p class="text-[0.8125rem] font-semibold text-slate-600">{{ r.rotulo }}</p>
-            <p class="mt-2 text-[2rem] font-semibold leading-none tabular-nums" :class="i === 0 ? 'text-blue-800' : 'text-slate-900'">{{ r.valor.toLocaleString('pt-BR') }}</p>
-            <p class="mt-2 text-xs text-slate-500">{{ r.nota }}</p>
-          </div>
+          <StatCard v-for="(r, i) in resumo" :key="r.rotulo" :class="i === 0 ? 'col-span-2 md:col-span-1' : ''" :title="r.rotulo" :value="r.itens.length.toLocaleString('pt-BR')" :description="r.nota" :icon="r.icone" :tone="i === 0 ? 'blue' : 'indigo'" :itens="r.itens" :colunas="COLUNAS_TABELA" :ordem-inicial="{ chave: 'estoque', direcao: 'desc' }" />
         </section>
 
         <UiTabs v-model="aba" :items="abas" />

@@ -2,7 +2,8 @@ import { ref } from 'vue'
 
 // Instalação como aplicativo (PWA): o navegador avisa quando é possível instalar.
 const podeInstalar = ref(false)
-const instalado = ref(typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches)
+// Já aberto como aplicativo: display-mode standalone (Android/desktop) ou navigator.standalone (iPhone/iPad).
+const instalado = ref(typeof window !== 'undefined' && Boolean(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone))
 let aviso = null
 
 if (typeof window !== 'undefined') {

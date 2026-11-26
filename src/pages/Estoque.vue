@@ -20,13 +20,14 @@ import AbaEstoqueTotal from '../components/estoque/AbaEstoqueTotal.vue'
 import AbaHistoricoEstoque from '../components/estoque/AbaHistoricoEstoque.vue'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import ImportarEstoqueTotal from '../components/estoque/ImportarEstoqueTotal.vue'
+import CartoesRubEstoque from '../components/rub/CartoesRubEstoque.vue'
 import { formatarData, formatarDataHora } from '../utils/data'
 
 const route = useRoute()
 const router = useRouter()
 const {
   carregando, indice, total, infoEstoqueTotal, reincidentes, semEstoque, parados, nuncaLidos, insumos, zeradosResolvidos,
-  naoVinculados, suspeitos, prioridades, problemasPorCodigo, resumo, limiarReincidencia, limiarParado
+  naoVinculados, suspeitos, prioridades, problemasPorCodigo, resumo, limiarReincidencia, limiarParado, locais
 } = useAnaliseEstoque()
 const mostrarImportar = ref(false)
 const fotosEstoque = computed(() => useEstoqueTotalStore().fotos)
@@ -85,6 +86,14 @@ const temBase = computed(() => indice.value.auditorias > 0)
 
 // --- Ficha do item ---
 const fichaCodigo = ref('')
+// ?item=codigo (busca rápida) abre a ficha; fechar tira o código do endereço.
+watch(() => route.query.item, v => { if (v) fichaCodigo.value = String(v) }, { immediate: true })
+watch(fichaCodigo, v => {
+  if (!v && route.query.item) {
+    const { item, ...query } = route.query
+    router.replace({ query })
+  }
+})
 const problemasDoCodigo = codigo => problemasPorCodigo.value.get(codigo) || []
 
 // --- Visão geral ---
@@ -144,7 +153,7 @@ const COLUNAS_GRUPO = [
 // Grupos que não são um local/setor/fornecedor de verdade (aparecem em itálico, com a explicação).
 const GRUPOS_ESPECIAIS = {
   [SEM_LOCAL]: 'Itens da lista de não vinculados sem local sugerido: não têm local vinculado no sistema.',
-  [LOCAL_NAO_IDENTIFICADO]: 'Itens que têm local no sistema, mas ele não aparece nas auditorias nem na planilha de validades (ex.: nunca lidos). Consulte o local no sistema.',
+  [LOCAL_NAO_IDENTIFICADO]: 'Itens que têm local no sistema, mas ele não aparece nas auditorias, nos vínculos do RUB nem na planilha de validades. A atualização pelo RUB traz os vínculos de cada local e resolve isso.',
   'Não informado': 'Itens sem esse dado nas planilhas.'
 }
 const irPara = (campo, chave, destino) => {
@@ -197,7 +206,7 @@ const imprimirConferencia = () => {
 
 // --- Consultar ---
 const termo = ref('')
-const resultados = computed(() => buscarItens(indice.value, termo.value, 30, total.value))
+const resultados = computed(() => buscarItens(indice.value, termo.value, 30, total.value, locais.value))
 const codigosNaoVinculados = computed(() => new Set(naoVinculados.value.map(i => i.codigo)))
 
 // --- Relatório geral ---
@@ -241,6 +250,7 @@ const relatorioGeral = () => abrirRelatorio({
 
     <!-- Visão geral -->
     <template v-if="aba === 'visao'">
+      <CartoesRubEstoque />
       <div v-if="!total" class="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
         <i class="fas fa-warehouse text-blue-600"></i>
         <p class="min-w-0 flex-1">Importe a planilha de <b>estoque total</b> da loja: as listas passam a usar o estoque e os dias sem venda dela, entram os itens que não aparecem nas auditorias e somem os que já zeraram.</p>

@@ -5,6 +5,7 @@ import { db } from '../db/appDb'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
 import { mesclarImportacao, tratarPlanilha } from '../utils/naoVinculados'
+import { configuracoes } from '../composables/useConfiguracoes'
 
 // Aleatório com semente: os mesmos dados a cada carga.
 let semente = 20261113
@@ -130,7 +131,9 @@ const criarAuditorias = async (store, hoje) => {
       const analise = tipo === 'Etiqueta' ? store.analisarDadosEtiqueta(dados, sku)
         : tipo === 'Ruptura' ? store.analisarDadosRuptura(dados, sku, { dataReferencia: data })
           : store.analisarDadosPresenca(dados, sku)
-      const nova = await store.addAuditoria({ sku, tipo, data, dados, analise, parcial: analise.parcialPercentual, total: analise.totalItens })
+      // Como se tivesse vindo do RUB (selo "do RUB" e índice oficial).
+      const rub = { auditorias: 12, encerradas: 12, pendentes: analise.itensPendentes, base: sku, percentual: analise.parcialPercentual, atualizadoEm: new Date().toISOString() }
+      const nova = await store.addAuditoria({ sku, tipo, data, dados, analise, parcial: analise.parcialPercentual, total: analise.totalItens, origem: 'rub', rub })
       if (semana < 0) await store.updateAuditoria(nova.id, { status: 'fechada' })
     }
   }
@@ -162,14 +165,78 @@ const criarNaoVinculados = async (hoje, auditorias) => {
   await db.naoVinculados.bulkPut(JSON.parse(JSON.stringify(itens)))
 }
 
+// O que a atualização pelo RUB guarda (tabela `rub`), no formato do RUB, para as telas do RUB terem
+// conteúdo: auditorias por local, listas, quadros, coletores, avisos e a última atualização.
+const LOJA_DEMO = '101'
+const criarRub = async (store, hoje) => {
+  const agora = new Date()
+  const auditorias = store.auditorias.filter(a => !a.cancelamento).sort((a, b) => String(a.data).localeCompare(String(b.data)))
+  const ultima = auditorias.at(-1)
+  const grupos = auditorias.map((a) => {
+    const programa = a.tipo === 'Etiqueta' ? 'etiqueta' : 'presenca'
+    const porLocal = a.analise?.porLocal || {}
+    const nomes = Object.keys(porLocal).filter(l => l !== 'Não especificado')
+    const aberta = a === ultima
+    const locais = nomes.map((local, i) => ({ id: `${a.id}${i}`, local, tipo: a.tipo, situacao: aberta && i % 3 === 0 ? 'Em andamento' : 'Encerrada', encerrada: !(aberta && i % 3 === 0), pendentes: porLocal[local].pendentes || 0, base: (porLocal[local].pendentes || 0) + (porLocal[local].lidos || 0), itens: 0 }))
+    // Aberta no RUB: o índice do RUB ainda muda (aparece como "Em andamento" nas divergências).
+    const pendentes = a.analise.itensPendentes + (aberta ? 3 : 0)
+    return { chave: `${programa}|${a.data}`, programa, dia: a.data, tipo: a.tipo, misto: false, tipos: { [a.tipo]: locais.length }, locais, pendentes, base: a.sku, percentual: Number(((pendentes / a.sku) * 100).toFixed(2)), encerrada: !aberta, ultimaLeitura: `${a.data} 11:40:00`, assinatura: 'demo' }
+  }).reverse()
+  const produto = (p, extra = {}) => ({ CODIGO: p.codigo, NOME: p.produto, ESTOQUE_DISPONIVEL: String(int(4, 90)), ESTOQUE_INDISPONIVEL: '0', DIAS_SEM_VENDA: int(0, 6), ULTIMA_VENDA: iso(somar(hoje, -int(0, 5))), ULTIMA_COMPRA: iso(somar(hoje, -int(3, 30))), T1_CODIGO: p.classe, T5_NOME: p.setor, T3_NOME: p.fornecedor, POSICAO: int(1, 3000), ...extra })
+  const sorteio = n => Array.from({ length: n }, () => um(catalogo))
+  const motivos = ['3: AVARIA', '3: AVARIA', '7: CONSUMO INTERNO', '5: VENCIMENTO', '5: VENCIMENTO', '9: FURTO IDENTIFICADO']
+  const listas = {
+    rupturaExposicao: sorteio(23).map(p => produto(p)),
+    estoqueNegativo: sorteio(9).map(p => produto(p, { ESTOQUE_DISPONIVEL: String(-int(1, 24)) })),
+    semVenda: sorteio(14).map(p => produto(p, { DIAS_SEM_VENDA: int(31, 140) })),
+    movimentacoes: Array.from({ length: 38 }, (_, i) => ({ ID_REQUISICAO_AVARIA: String(70100 + i), CODIGO: um(motivos), VIEW_COLUMN_TIPO: 'Perda', VIEW_COLUMN_SITUACAO: 'Encerrada', CUSTO: (rnd() * 180 + 4).toFixed(2), DATA_INICIO: iso(somar(hoje, -int(0, 29))), USERNAME: um(USUARIOS), LOCAL_ORIGEM: um(Object.values(SETORES).flat()) })),
+    tarefas: sorteio(17).map(p => ({ TAREFA_TIPO: 'Validade', TAREFA_SITUACAO: chance(0.7) ? 'Aberta' : 'Em execução', USUARIO_ATRIBUICAO: chance(0.6) ? um(USUARIOS) : '', DATA_CRIACAO: `${iso(somar(hoje, -int(0, 2)))} 0${int(6, 9)}:${int(10, 59)}`, PRODUTO_CODIGO: p.codigo, PRODUTO_NOME: p.produto, CLASSE: p.setor, ESTOQUE: String(int(1, 40)) })),
+    dispositivos: Array.from({ length: 14 }, (_, i) => ({ IDENTIFICACAO: `COLETOR ${String(i + 1).padStart(2, '0')}`, VIEW_COLUMN_STATUS: i < 6 ? 'Logado' : i < 13 ? 'Offline' : 'Bloqueado', NOME: i < 6 ? USUARIOS[i] : '', TIPO: 'TC21', VERSAO: '4.12.0', PATRIMONIO: String(880100 + i), T2_NOME: i === 13 ? 'Manutenção' : '' }))
+  }
+  const quadros = {
+    painel_validade: [
+      { CONFIRMADAS: 'Não confirmadas', SITUACAO: 'TOTAL - Vencidas', QUANTIDADE: '18' },
+      { CONFIRMADAS: 'Não confirmadas', SITUACAO: 'TOTAL - A vencer', QUANTIDADE: '96' },
+      { CONFIRMADAS: 'Confirmadas', SITUACAO: 'TOTAL - A vencer', QUANTIDADE: '41' }
+    ],
+    Produtos: [{ GRUPO: 'Local', DESCRICAO: 'TR - TROCA', VALOR: '12' }, { GRUPO: 'Local', DESCRICAO: 'RS - RESERVA', VALOR: '5' }]
+  }
+  const etapas = [
+    { id: 'auditorias', rotulo: 'Auditorias', status: 'concluido', detalhe: '2 de 2 dias' },
+    { id: 'validades', rotulo: 'Validades', status: 'concluido', detalhe: '' },
+    { id: 'estoque', rotulo: 'Estoque total', status: 'concluido', detalhe: '' },
+    { id: 'naoVinculados', rotulo: 'Não vinculados', status: 'concluido', detalhe: '' },
+    { id: 'alertas', rotulo: 'Alertas de estoque', status: 'concluido', detalhe: '' },
+    { id: 'perdas', rotulo: 'Perdas', status: 'semAcesso', detalhe: 'seu usuário do RUB não tem acesso' },
+    { id: 'coletores', rotulo: 'Coletores', status: 'concluido', detalhe: '' },
+    { id: 'tarefas', rotulo: 'Tarefas', status: 'concluido', detalhe: '' }
+  ]
+  const avisos = [{ tipo: 'acesso', titulo: 'Sem acesso a Movimentações internas (perdas)', detalhe: 'O usuário do RUB usado na atualização não abre essa tela. As perdas mostradas são da última vez em que vieram. Peça o acesso ao responsável ou atualize com outro usuário.', chave: 'acesso|perdas', em: agora.toISOString() }]
+  const registros = [
+    ['info', { loja: `${LOJA_DEMO} - LOJA DEMONSTRAÇÃO`, lojaNumero: Number(LOJA_DEMO), versaoRub: '8.3.1', origemRub: `http://l0${LOJA_DEMO}-rub01`, ultimaColeta: somar(agora, 0).toISOString(), ultimoResumo: agora.toISOString() }],
+    ['grupos', grupos], ['quadros', quadros], ['avisos', avisos],
+    ['ultimas', { estoque: agora.toISOString(), cadastros: agora.toISOString(), validades: agora.toISOString() }],
+    ['historico', [{ inicio: agora.toISOString(), etapas, fim: agora.toISOString() }]],
+    ['divergencias', [{ tipo: 'substituida', chave: grupos.at(-1).chave, titulo: `${grupos.at(-1).tipo} de ${grupos.at(-1).dia.split('-').reverse().join('/')}: planilha enviada à mão substituída pelo RUB`, detalhe: 'Antes: 41 pendentes, SKU 480. Agora (RUB): os números oficiais do RUB.', em: agora.toISOString() }]],
+    ...Object.entries(listas).map(([nome, linhas]) => [`lista:${nome}`, { linhas, em: agora.toISOString() }])
+  ]
+  await db.rub.bulkPut(registros.map(([chave, valor]) => ({ chave, valor: JSON.parse(JSON.stringify(valor)) })))
+}
+
 export const carregarDemo = async (pinia) => {
-  await Promise.all([db.auditorias.clear(), db.vencimentos.clear(), db.planosAcao.clear(), db.naoVinculados.clear(), db.itensAuditoria.clear()])
+  await Promise.all([db.auditorias.clear(), db.vencimentos.clear(), db.planosAcao.clear(), db.naoVinculados.clear(), db.itensAuditoria.clear(), db.rub.clear()])
   const store = useAuditoriasStore(pinia)
   store.auditorias = []
   const hoje = new Date()
   await criarAuditorias(store, hoje)
+  // Uma auditoria cancelada, para o histórico mostrar como fica.
+  const antiga = [...store.auditorias].sort((a, b) => String(a.data).localeCompare(String(b.data)))[2]
+  if (antiga) await store.cancelarAuditoria(antiga.id, 'Falta de equipe')
   await criarVencimentos(hoje)
   await criarNaoVinculados(hoje, store.auditorias)
+  await criarRub(store, hoje)
+  configuracoes.loja.numero = LOJA_DEMO
+  configuracoes.loja.configurado = true
   // Os avisos do processamento das planilhas não interessam na carga do demo.
   setTimeout(() => store.toasts.splice(0), 0)
 }

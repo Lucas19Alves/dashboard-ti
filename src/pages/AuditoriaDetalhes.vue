@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { codigoLocal } from '../utils/itemAuditoria'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import UploadAnaliseAuditoria from '../components/UploadAnaliseAuditoria.vue'
@@ -31,6 +32,7 @@ import { baixarCsv } from '../utils/csv'
 import { atualizarOrdenacaoDados, extrairEstoque, filtrarBuscaDados, getSetorItem, isPlaceholder, paginasVisiveisFn, sortDados, temPresencaConfirmada } from '../utils/detalheAuditoria'
 import { rotuloUsuario, separarUsuario } from '../utils/usuario'
 import { formatarData } from '../utils/data'
+import ModalCancelarAuditoria from '../components/ModalCancelarAuditoria.vue'
 
 const normalizar = (valor) => {
   if (valor == null) return ''
@@ -88,6 +90,12 @@ const store = useAuditoriasStore()
 const auditoria = computed(() => {
   return store.auditorias.find(a => a.id === parseInt(route.params.id))
 })
+
+// Cancelamento e dados do RUB (atualização automática)
+const mostrarCancelar = ref(false)
+const cancelamento = computed(() => auditoria.value?.cancelamento || null)
+const dataHoraBR = iso => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+const infoRub = computed(() => (auditoria.value?.origem === 'rub' ? auditoria.value.rub || null : null))
 
 const ehBackupRegional = computed(() => auditoria.value?.origem === 'backup-regional' || Boolean(auditoria.value?.analise?.regional))
 
@@ -190,7 +198,7 @@ const resumoNavegacao = computed(() => {
 
 const sinaisAuditoria = computed(() => analisarSinaisAuditoria(auditoria.value?.dados, auditoria.value?.data, {
   tipoAuditoria: auditoria.value?.tipo,
-  historico: store.auditorias.filter(item => item.id !== auditoria.value?.id)
+  historico: store.auditoriasValidas.filter(item => item.id !== auditoria.value?.id)
 }))
 
 // Colunas da tabela de registros de cada alerta (as extras dependem do tipo do alerta).
@@ -994,12 +1002,33 @@ const abrirItensDoLocal = ({ local, itens }) => {
   modalItensAberto.value = true
 }
 
+// ?local=PL02&item=123 (busca rápida): abre os itens do local, já filtrados pelo item.
+// Espera os itens da auditoria chegarem (carregamento em segundo plano).
+const buscaItensModal = ref('')
+watch(
+  () => [route.query.local, route.query.item, auditoria.value?.dados?.length],
+  ([local, item]) => {
+    if (!local || !auditoria.value?.dados?.length) return
+    const alvo = codigoLocal(String(local)).toUpperCase()
+    const itens = auditoria.value.dados.filter(i => codigoLocal(i?.['Local']).toUpperCase() === alvo)
+    if (!itens.length) return
+    abrirItensDoLocal({ local: alvo, itens })
+    buscaItensModal.value = item ? String(item) : ''
+  },
+  { immediate: true }
+)
+
 const fecharModalItens = () => {
   modalItensAberto.value = false
   itensModal.value = []
   tituloModalItens.value = ''
   filtroItens.value = ''
+  buscaItensModal.value = ''
   ordenacaoItens.value = { coluna: 'Código', direcao: 'asc' }
+  if (route.query.local || route.query.item) {
+    const { local, item, ...query } = route.query
+    router.replace({ query })
+  }
 }
 
 
@@ -1075,7 +1104,9 @@ const fecharRelatorio = () => {
 const acoesCabecalho = computed(() => [
   { id: 'aud-relatorio', rotulo: 'Relatório', detalhe: 'PDF ou imagem para o WhatsApp', icone: 'fas fa-file-alt', nivel: 'secundaria', grupo: GRUPOS.exportar, termos: 'pdf imprimir relatorio auditoria', executar: abrirRelatorio },
   { id: 'aud-atualizar', rotulo: 'Atualizar dados', detalhe: 'Substitui a planilha desta auditoria', icone: 'fas fa-upload', grupo: GRUPOS.dados, oculta: readOnly.value, termos: 'substituir planilha importar', executar: () => { skuSubstituir.value = String(auditoria.value?.sku || ''); mostrarUploadSubstituir.value = true } },
-  { id: 'aud-sku', rotulo: 'Editar SKU', icone: 'fas fa-pencil-alt', grupo: GRUPOS.dados, oculta: readOnly.value || editandoSku.value, termos: 'quantidade itens loja', executar: iniciarEdicaoSku }
+  { id: 'aud-sku', rotulo: 'Editar SKU', icone: 'fas fa-pencil-alt', grupo: GRUPOS.dados, oculta: readOnly.value || editandoSku.value, termos: 'quantidade itens loja', executar: iniciarEdicaoSku },
+  { id: 'aud-cancelar', rotulo: 'Cancelar auditoria', detalhe: 'Deixa de contar nos resultados', icone: 'fas fa-ban', grupo: GRUPOS.dados, oculta: Boolean(cancelamento.value), termos: 'cancelar anular descontar', executar: () => { mostrarCancelar.value = true } },
+  { id: 'aud-reativar', rotulo: 'Desfazer cancelamento', icone: 'fas fa-rotate-left', grupo: GRUPOS.dados, oculta: !cancelamento.value, termos: 'reativar cancelamento', executar: () => store.reativarAuditoria(auditoria.value.id) }
 ])
 </script>
 
@@ -1116,7 +1147,10 @@ const acoesCabecalho = computed(() => [
               </template>
             </span>
           </p>
-          <div v-if="statusBadge?.fechada" class="mt-3 inline-flex items-center gap-2">
+          <div v-if="cancelamento" class="mt-3 inline-flex items-center gap-2">
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700"><i class="fas fa-ban mr-1"></i>Cancelada • não conta nos resultados</span>
+          </div>
+          <div v-else-if="statusBadge?.fechada" class="mt-3 inline-flex items-center gap-2">
             <span
               :class="[
                 'px-3 py-1 rounded-full text-xs font-semibold',
@@ -1153,12 +1187,29 @@ const acoesCabecalho = computed(() => [
       </div>
     </div>
 
+    <div v-if="cancelamento" class="ui-container mt-4">
+      <div class="flex flex-col gap-3 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-800 ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between">
+        <p><i class="fas fa-ban mr-2 text-slate-500"></i>Auditoria <strong>cancelada</strong> em {{ dataHoraBR(cancelamento.em) }}<template v-if="cancelamento.motivo"> · {{ cancelamento.motivo }}</template>. Ela fica no histórico, mas não conta na meta, nas médias nem nas análises.</p>
+        <UiButton variant="secondary" size="sm" @click="store.reativarAuditoria(auditoria.id)"><i class="fas fa-rotate-left"></i>Desfazer cancelamento</UiButton>
+      </div>
+    </div>
+
+    <div v-if="infoRub" class="ui-container mt-4">
+      <div class="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900 ring-1 ring-blue-100">
+        <i class="fas fa-plug mr-2 text-blue-600"></i>
+        Atualizada pelo RUB em {{ dataHoraBR(infoRub.atualizadoEm) }}. Índice do RUB: <strong>{{ Number(infoRub.pendentes || 0).toLocaleString('pt-BR') }}</strong> pendentes de {{ Number(infoRub.base || 0).toLocaleString('pt-BR') }} ({{ Number(infoRub.percentual || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) }}%) em {{ infoRub.auditorias }} auditorias por local, {{ infoRub.encerradas }} encerradas.
+        <RouterLink to="/auditorias/analise?aba=rub" class="ml-1 font-semibold text-blue-700 underline">Conferir com o RUB</RouterLink>
+      </div>
+    </div>
+
     <div v-if="ehBackupRegional" class="ui-container mt-4">
       <div class="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900 ring-1 ring-blue-100">
         <i class="fas fa-building mr-2 text-blue-600"></i>
         Dados migrados do backup regional {{ auditoria.analise?.regional?.regiao || '' }}. Os registros desta auditoria representam lojas consolidadas.
       </div>
     </div>
+
+    <ModalCancelarAuditoria v-if="mostrarCancelar" :auditoria="auditoria" @close="mostrarCancelar = false" />
 
     <NavAbasAuditoria v-model="abaAtiva" :items="abasDetalhes" :resumo="resumoNavegacao" @relatorio="abrirRelatorio" />
 
@@ -1348,7 +1399,7 @@ const acoesCabecalho = computed(() => [
             <p class="text-xl font-bold" :class="resumoItensModal.perc > 3 ? 'text-red-700' : 'text-slate-800'">{{ resumoItensModal.perc.toFixed(1) }}%</p>
           </div>
         </div>
-        <UiListaItens :itens="itensModalLista" :colunas="colunasListaItens" :facetas="facetasListaItens" :titulo="tituloModalItens" :ordem-inicial="{ chave: 'status', direcao: 'desc' }" />
+        <UiListaItens :itens="itensModalLista" :colunas="colunasListaItens" :facetas="facetasListaItens" :titulo="tituloModalItens" :ordem-inicial="{ chave: 'status', direcao: 'desc' }" :busca-inicial="buscaItensModal" />
       </div>
     </UiModal>
 

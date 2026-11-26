@@ -40,7 +40,9 @@ export const montarAgendaSemana = (auditorias, tiposPorDia, referencia = new Dat
   for (const auditoria of auditorias || []) {
     const chave = `${String(auditoria?.data || '').slice(0, 10)}|${auditoria?.tipo}`
     const atual = indice.get(chave)
-    if (!atual || auditoria.id > atual.id) indice.set(chave, auditoria)
+    // A válida vale mais que a cancelada; entre iguais, a mais recente.
+    const melhor = !atual || (Boolean(atual.cancelamento) !== Boolean(auditoria.cancelamento) ? !auditoria.cancelamento : auditoria.id > atual.id)
+    if (melhor) indice.set(chave, auditoria)
   }
 
   const dias = []
@@ -57,7 +59,8 @@ export const montarAgendaSemana = (auditorias, tiposPorDia, referencia = new Dat
       itens: tipos.map(tipo => {
         const auditoria = indice.get(`${iso}|${tipo}`) || null
         let estado
-        if (auditoria) estado = auditoria.status === 'fechada' ? (dentroDaMeta(auditoria) ? 'meta' : 'foraMeta') : 'andamento'
+        if (auditoria?.cancelamento) estado = 'cancelada'
+        else if (auditoria) estado = auditoria.status === 'fechada' ? (dentroDaMeta(auditoria) ? 'meta' : 'foraMeta') : 'andamento'
         else estado = iso < hoje ? 'atrasada' : iso === hoje ? 'hoje' : 'futura'
         return { tipo, auditoria, estado }
       })
@@ -68,7 +71,7 @@ export const montarAgendaSemana = (auditorias, tiposPorDia, referencia = new Dat
 
 // Últimas N auditorias de um tipo, em ordem cronológica, para a série de evolução.
 export const serieEvolucao = (auditorias, tipo, limite = 10) => (auditorias || [])
-  .filter(a => a?.tipo === tipo && metricasAuditoria(a).total > 0)
+  .filter(a => a?.tipo === tipo && !a.cancelamento && metricasAuditoria(a).total > 0)
   .sort((a, b) => String(a.data).localeCompare(String(b.data)) || a.id - b.id)
   .slice(-limite)
   .map(a => ({ id: a.id, data: String(a.data).slice(0, 10), valor: metricasAuditoria(a).percentualPendente }))

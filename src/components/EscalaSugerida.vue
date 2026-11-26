@@ -25,7 +25,7 @@ const store = useAuditoriasStore()
 // Base histórica: as últimas auditorias com itens, de preferência do mesmo tipo (ritmos diferem por tipo).
 const BASES = [5, 10, 20]
 const base = ref(10)
-const comItens = computed(() => [...(store.auditorias || [])]
+const comItens = computed(() => [...(store.auditoriasValidas || [])]
   .filter(a => Array.isArray(a?.dados) && a.dados.length)
   .sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id))
 const mesmoTipo = computed(() => comItens.value.filter(a => a.tipo === props.auditoria?.tipo))

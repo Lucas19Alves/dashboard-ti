@@ -3,7 +3,8 @@ import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
-import { LIMIAR_PARADO_DIAS, LIMIAR_REINCIDENCIA_DIAS, estoqueParado, indexarEstoque, localPorValidade, reincidencias, semEstoqueNoSistema, validadePorCodigo } from '../utils/estoque'
+import { LIMIAR_PARADO_DIAS, LIMIAR_REINCIDENCIA_DIAS, estoqueParado, indexarEstoque, locaisConhecidos, reincidencias, semEstoqueNoSistema, validadePorCodigo } from '../utils/estoque'
+import { useRubStore } from '../stores/rubStore'
 import { cruzarEstoqueTotal, insumosNaPlanilha, mapaEstoqueTotal, nuncaLidosNaPlanilha } from '../utils/estoqueTotal'
 import { indexarHistorico, vinculosSuspeitos } from '../utils/naoVinculados'
 
@@ -29,23 +30,26 @@ const criarAnalise = () => {
   const vencimentos = useVencimentosStore()
   const naoVinculadosStore = useNaoVinculadosStore()
   const estoqueTotalStore = useEstoqueTotalStore()
+  const rub = useRubStore()
+  // Local de quem não aparece nas auditorias: vínculo do RUB (oficial) e, sem ele, a planilha de validades.
+  const locais = computed(() => locaisConhecidos({ vinculosRub: rub.lista('vinculos'), vencimentos: vencimentos.itens }))
 
-  const indice = computed(() => indexarEstoque(auditorias.auditorias))
-  const historico = computed(() => indexarHistorico(auditorias.auditorias))
+  const indice = computed(() => indexarEstoque(auditorias.auditoriasValidas))
+  const historico = computed(() => indexarHistorico(auditorias.auditoriasValidas))
   // Planilha de estoque total: quando existe, é a base das listas (só os itens dela, com o estoque dela).
   const total = computed(() => (estoqueTotalStore.itens.length ? mapaEstoqueTotal(estoqueTotalStore.itens) : null))
   const infoEstoqueTotal = computed(() => estoqueTotalStore.info)
 
-  const reincidentes = computed(() => reincidencias(indice.value, { limiar: limiarReincidencia.value, total: total.value }))
-  const semEstoque = computed(() => semEstoqueNoSistema(indice.value, { total: total.value }))
-  const parados = computed(() => estoqueParado(indice.value, vencimentos.itens, { limiar: limiarParado.value, total: total.value }))
+  const reincidentes = computed(() => reincidencias(indice.value, { limiar: limiarReincidencia.value, total: total.value, locais: locais.value }))
+  const semEstoque = computed(() => semEstoqueNoSistema(indice.value, { total: total.value, locais: locais.value }))
+  const parados = computed(() => estoqueParado(indice.value, vencimentos.itens, { limiar: limiarParado.value, total: total.value, locais: locais.value }))
   const naoVinculados = computed(() => naoVinculadosStore.itens.filter(i => i.status !== 'resolvido'))
   const suspeitos = computed(() => vinculosSuspeitos(null, { historico: historico.value }))
   // Insumos (setor OUTROS): ficam numa aba própria, fora das listas de problemas.
   const insumos = computed(() => insumosNaPlanilha({ total: total.value, indice: indice.value }))
   // Itens com estoque, comprados antes da última Presença, que nunca apareceram nas auditorias e não estão
   // na lista de não vinculados (sem os insumos e sem os que chegaram depois da última auditoria).
-  const nuncaLidos = computed(() => nuncaLidosNaPlanilha({ total: total.value, indice: indice.value, naoVinculados: naoVinculados.value, locais: localPorValidade(vencimentos.itens) }))
+  const nuncaLidos = computed(() => nuncaLidosNaPlanilha({ total: total.value, indice: indice.value, naoVinculados: naoVinculados.value, locais: locais.value }))
   // Zerados que a planilha mostra com estoque de novo (entrada lançada depois da auditoria).
   const zeradosResolvidos = computed(() => {
     if (!total.value) return 0
@@ -57,7 +61,7 @@ const criarAnalise = () => {
     .sort((a, b) => b.gravidade - a.gravidade || (b.dias || 0) - (a.dias || 0)))
 
   // Lista completa da planilha, cruzada com auditorias e validades.
-  const itensEstoque = computed(() => (total.value ? cruzarEstoqueTotal({ total: total.value, indice: indice.value, validades: validadePorCodigo(vencimentos.itens), naoVinculados: naoVinculados.value }) : []))
+  const itensEstoque = computed(() => (total.value ? cruzarEstoqueTotal({ total: total.value, indice: indice.value, validades: validadePorCodigo(vencimentos.itens), naoVinculados: naoVinculados.value, locais: locais.value }) : []))
   const problemasPorCodigo = computed(() => {
     const m = new Map()
     for (const l of [...reincidentes.value, ...semEstoque.value, ...parados.value, ...nuncaLidos.value]) m.set(l.codigo, [...(m.get(l.codigo) || []), l])
@@ -81,6 +85,6 @@ const criarAnalise = () => {
 
   return {
     carregando, indice, total, infoEstoqueTotal, reincidentes, semEstoque, parados, nuncaLidos, insumos, zeradosResolvidos,
-    naoVinculados, suspeitos, prioridades, itensEstoque, problemasPorCodigo, resumo, limiarReincidencia, limiarParado
+    naoVinculados, suspeitos, prioridades, itensEstoque, problemasPorCodigo, resumo, limiarReincidencia, limiarParado, locais
   }
 }

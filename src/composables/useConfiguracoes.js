@@ -6,7 +6,9 @@ const CHAVE = 'dashboard_ti_config'
 export const CONFIG_PADRAO = {
   auditoria: { inicio: '08:00', fim: '20:00', meta: 3 },
   relatorio: { orientacao: 'paisagem', empresa: '', unidade: '', emissor: '', assinaturas: 'Responsável, Liderança, Data' },
-  backup: { lembrete: true, dias: 1 }
+  backup: { lembrete: true, dias: 1 },
+  // Loja deste painel (primeiro acesso): número para o endereço do RUB (l0<número>-rub01).
+  loja: { numero: '', configurado: false }
 }
 const copiar = v => JSON.parse(JSON.stringify(v))
 

@@ -99,7 +99,7 @@ const int = v => (Number(v) || 0).toLocaleString('pt-BR')
 const imprimir = async () => {
   const a = props.auditoria
   const acoes = await listarAcoes(a.id).catch(() => [])
-  const anterior = auditoriaAnteriorDoTipo(a, store.auditorias)
+  const anterior = auditoriaAnteriorDoTipo(a, store.auditoriasValidas)
   const comparacao = anterior ? compararAuditorias(a, anterior) : null
   const usuarios = Object.entries(a.analise?.porUsuario || {})
     .map(([nome, d]) => ({ nome, leituras: (d.lidos || 0) + (d.comProblema || 0), comProblema: d.comProblema || 0 }))

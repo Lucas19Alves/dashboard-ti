@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Favorito de teste</title>
+<style>
+  body { font: 16px/1.6 Arial, sans-serif; color: #222; background: #f6f5fb; margin: 0; padding: 24px 16px; }
+  main { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #ddd8f0; border-radius: 12px; padding: 24px 28px; }
+  h1 { font-size: 22px; color: #3c2f7a; margin-top: 0; }
+  h2 { font-size: 17px; color: #3c2f7a; margin-top: 28px; }
+  .favorito { display: inline-block; background: #5b4a9e; color: #fff; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: bold; cursor: grab; }
+  textarea { width: 100%; height: 110px; font: 12px monospace; box-sizing: border-box; }
+  button { background: #5b4a9e; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+  li { margin: 4px 0; }
+  .nota { color: #555; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Favorito de teste: "Atualizar painel"</h1>
+<p>Este favorito <b>não lê nem altera dados</b>. Ele só confere se este computador permite o fluxo da opção A e mostra o resultado num quadro em cima do RUB.</p>
+
+<h2>1. Mostre a barra de favoritos</h2>
+<p>No Chrome ou no Edge, aperte <b>Ctrl + Shift + B</b> até aparecer a barra logo abaixo do endereço.</p>
+
+<h2>2. Crie o favorito (escolha um jeito)</h2>
+<p><b>Jeito A, arrastar:</b> segure o botão abaixo e arraste até a barra de favoritos.</p>
+<p><a class="favorito" href="javascript:(()=&gt;{const c=&quot;https://dashboard-ti-five.vercel.app/&quot;,u=document.getElementById(&quot;teste-favorito-painel&quot;);u&amp;&amp;u.remove();const m=window.open(c,&quot;_blank&quot;),o=document.createElement(&quot;div&quot;);o.id=&quot;teste-favorito-painel&quot;,o.style.cssText=&quot;position:fixed;top:16px;right:16px;z-index:2147483647;width:380px;background:#fff;color:#222;border:2px solid #5b4a9e;border-radius:10px;padding:14px 16px;font:14px/1.5 Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)&quot;;const d=document.createElement(&quot;div&quot;);d.textContent='Teste do favorito &quot;Atualizar painel&quot;',d.style.cssText=&quot;font-weight:bold;font-size:16px;color:#3c2f7a&quot;;const l=document.createElement(&quot;ul&quot;);l.style.cssText=&quot;margin:8px 0;padding-left:18px&quot;;const r=document.createElement(&quot;div&quot;);r.style.cssText=&quot;margin:6px 0 10px;font-weight:bold&quot;;const i=document.createElement(&quot;button&quot;);i.textContent=&quot;Fechar&quot;,i.style.cssText=&quot;background:#5b4a9e;color:#fff;border:0;border-radius:6px;padding:6px 14px;cursor:pointer&quot;,i.onclick=()=&gt;o.remove(),o.append(d,l,r,i),document.body.appendChild(o);const a=t=&gt;{const e=document.createElement(&quot;li&quot;),n=(s,p)=&gt;(e.textContent=(s?&quot;OK: &quot;:&quot;FALHOU: &quot;)+p,e.style.color=s?&quot;#1b6e2a&quot;:&quot;#b00020&quot;,s);return e.textContent=&quot;Verificando: &quot;+t,e.style.color=&quot;#666&quot;,l.appendChild(e),n};a(&quot;favorito&quot;)(!0,&quot;o computador permite rodar o favorito&quot;);const f=a(&quot;p\xE1gina do RUB&quot;),g=fetch(&quot;/rest/ping&quot;).then(t=&gt;t.json()).then(t=&gt;f(Array.isArray(t),Array.isArray(t)?&quot;esta p\xE1gina \xE9 do RUB (&quot;+location.host+&quot;)&quot;:&quot;esta p\xE1gina n\xE3o \xE9 do RUB&quot;),()=&gt;f(!1,&quot;esta p\xE1gina n\xE3o \xE9 do RUB (&quot;+location.host+&quot;)&quot;)),b=a(&quot;sess\xE3o logada (at\xE9 12 s)&quot;),h=new Promise(t=&gt;{const e=XMLHttpRequest.prototype,n=e.setRequestHeader,s=setTimeout(()=&gt;{e.setRequestHeader=n,t(b(!1,&quot;nenhuma sess\xE3o: fa\xE7a login no RUB e clique de novo&quot;))},12e3);e.setRequestHeader=function(p,R){return/^authorization$/i.test(p)&amp;&amp;R&amp;&amp;(e.setRequestHeader=n,clearTimeout(s),t(b(!0,&quot;sess\xE3o logada encontrada&quot;))),n.apply(this,arguments)}}),x=a(&quot;acesso ao painel na internet&quot;),y=new Promise(t=&gt;{const e=new Image;e.onload=()=&gt;t(x(!0,&quot;o painel na internet responde&quot;)),e.onerror=()=&gt;t(x(!1,&quot;n\xE3o alcan\xE7ou &quot;+c+&quot; (rede ou bloqueio)&quot;)),e.src=c+&quot;og-image.png?teste=&quot;+Date.now()}),v=a(&quot;abrir o painel em outra aba&quot;)(!!m,m?&quot;o navegador abriu o painel em outra aba&quot;:&quot;o navegador bloqueou a nova aba (liberar pop-ups para este endere\xE7o)&quot;);Promise.all([g,h,y]).then(t=&gt;{const e=t.every(Boolean)&amp;&amp;v;r.textContent=e?&quot;Tudo certo: este computador permite a op\xE7\xE3o A.&quot;:&quot;H\xE1 itens com falha: me mande uma foto deste quadro.&quot;,r.style.color=e?&quot;#1b6e2a&quot;:&quot;#b00020&quot;})})()" onclick="alert('Não clique aqui: arraste este botão até a barra de favoritos. Depois use-o com o RUB aberto.');return false">Atualizar painel (teste)</a></p>
+<p><b>Jeito B, colar:</b> se arrastar não funcionar:</p>
+<ol>
+  <li>Copie o texto abaixo (botão "Copiar").</li>
+  <li>Clique com o botão direito na barra de favoritos e escolha <b>Adicionar página…</b> (Chrome) ou <b>Adicionar favorito</b> (Edge).</li>
+  <li>Em <b>Nome</b>, escreva <i>Atualizar painel (teste)</i>. Em <b>URL</b>, cole o texto e salve.</li>
+</ol>
+<textarea id="codigo" readonly>javascript:(()=&gt;{const c=&quot;https://dashboard-ti-five.vercel.app/&quot;,u=document.getElementById(&quot;teste-favorito-painel&quot;);u&amp;&amp;u.remove();const m=window.open(c,&quot;_blank&quot;),o=document.createElement(&quot;div&quot;);o.id=&quot;teste-favorito-painel&quot;,o.style.cssText=&quot;position:fixed;top:16px;right:16px;z-index:2147483647;width:380px;background:#fff;color:#222;border:2px solid #5b4a9e;border-radius:10px;padding:14px 16px;font:14px/1.5 Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)&quot;;const d=document.createElement(&quot;div&quot;);d.textContent='Teste do favorito &quot;Atualizar painel&quot;',d.style.cssText=&quot;font-weight:bold;font-size:16px;color:#3c2f7a&quot;;const l=document.createElement(&quot;ul&quot;);l.style.cssText=&quot;margin:8px 0;padding-left:18px&quot;;const r=document.createElement(&quot;div&quot;);r.style.cssText=&quot;margin:6px 0 10px;font-weight:bold&quot;;const i=document.createElement(&quot;button&quot;);i.textContent=&quot;Fechar&quot;,i.style.cssText=&quot;background:#5b4a9e;color:#fff;border:0;border-radius:6px;padding:6px 14px;cursor:pointer&quot;,i.onclick=()=&gt;o.remove(),o.append(d,l,r,i),document.body.appendChild(o);const a=t=&gt;{const e=document.createElement(&quot;li&quot;),n=(s,p)=&gt;(e.textContent=(s?&quot;OK: &quot;:&quot;FALHOU: &quot;)+p,e.style.color=s?&quot;#1b6e2a&quot;:&quot;#b00020&quot;,s);return e.textContent=&quot;Verificando: &quot;+t,e.style.color=&quot;#666&quot;,l.appendChild(e),n};a(&quot;favorito&quot;)(!0,&quot;o computador permite rodar o favorito&quot;);const f=a(&quot;p\xE1gina do RUB&quot;),g=fetch(&quot;/rest/ping&quot;).then(t=&gt;t.json()).then(t=&gt;f(Array.isArray(t),Array.isArray(t)?&quot;esta p\xE1gina \xE9 do RUB (&quot;+location.host+&quot;)&quot;:&quot;esta p\xE1gina n\xE3o \xE9 do RUB&quot;),()=&gt;f(!1,&quot;esta p\xE1gina n\xE3o \xE9 do RUB (&quot;+location.host+&quot;)&quot;)),b=a(&quot;sess\xE3o logada (at\xE9 12 s)&quot;),h=new Promise(t=&gt;{const e=XMLHttpRequest.prototype,n=e.setRequestHeader,s=setTimeout(()=&gt;{e.setRequestHeader=n,t(b(!1,&quot;nenhuma sess\xE3o: fa\xE7a login no RUB e clique de novo&quot;))},12e3);e.setRequestHeader=function(p,R){return/^authorization$/i.test(p)&amp;&amp;R&amp;&amp;(e.setRequestHeader=n,clearTimeout(s),t(b(!0,&quot;sess\xE3o logada encontrada&quot;))),n.apply(this,arguments)}}),x=a(&quot;acesso ao painel na internet&quot;),y=new Promise(t=&gt;{const e=new Image;e.onload=()=&gt;t(x(!0,&quot;o painel na internet responde&quot;)),e.onerror=()=&gt;t(x(!1,&quot;n\xE3o alcan\xE7ou &quot;+c+&quot; (rede ou bloqueio)&quot;)),e.src=c+&quot;og-image.png?teste=&quot;+Date.now()}),v=a(&quot;abrir o painel em outra aba&quot;)(!!m,m?&quot;o navegador abriu o painel em outra aba&quot;:&quot;o navegador bloqueou a nova aba (liberar pop-ups para este endere\xE7o)&quot;);Promise.all([g,h,y]).then(t=&gt;{const e=t.every(Boolean)&amp;&amp;v;r.textContent=e?&quot;Tudo certo: este computador permite a op\xE7\xE3o A.&quot;:&quot;H\xE1 itens com falha: me mande uma foto deste quadro.&quot;,r.style.color=e?&quot;#1b6e2a&quot;:&quot;#b00020&quot;})})()</textarea>
+<p><button onclick="navigator.clipboard.writeText(document.getElementById('codigo').value).then(()=>this.textContent='Copiado!')">Copiar</button></p>
+
+<h2>3. Teste</h2>
+<ol>
+  <li>Abra o RUB e faça login normalmente.</li>
+  <li>Com a tela do RUB aberta, clique em <b>Atualizar painel (teste)</b> na barra de favoritos.</li>
+  <li>Um quadro aparece no canto da tela com 5 conferências. Em até 12 segundos ele mostra o resultado final.</li>
+</ol>
+<p class="nota">Se o navegador avisar que bloqueou um pop-up, isso já é uma resposta do teste: anote e libere pop-ups para o endereço do RUB. O teste também abre o painel numa aba nova, porque é o que a versão real fará.</p>
+<p class="nota">Se nada acontecer ao clicar no favorito, o computador bloqueia favoritos com comando. Nesse caso, seguimos pela opção B (arquivo) ou C (extensão).</p>
+</main>
+</body>
+</html>

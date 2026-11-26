@@ -368,10 +368,14 @@ const graficoAndamento = computed(() => {
         </div>
       </div>
 
-      <ComparativoAnterior :auditoria="auditoria" :historico="store.auditorias" />
+      <ComparativoAnterior :auditoria="auditoria" :historico="store.auditoriasValidas" />
 
       <div v-if="auditoria?.tipo === 'Etiqueta'" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-        <div class="bg-white rounded-xl p-5 shadow-sm flex flex-col gap-2">
+        <div
+          @click="abrirModalMetrica('lidos')"
+          class="bg-white rounded-xl p-5 shadow-sm cursor-pointer transition flex flex-col gap-2"
+          title="Ver os itens lidos"
+        >
           <div class="flex items-center justify-between">
             <p class="text-xs font-semibold text-slate-500">Atualizado</p>
             <i class="fas fa-sync-alt text-sm shrink-0 text-slate-400" aria-hidden="true"></i>

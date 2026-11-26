@@ -12,7 +12,8 @@ import {
   detectarTipoArquivo,
   detectarTipoDados,
   tratarLinhasEtiqueta,
-  tratarLinhasPresenca
+  tratarLinhasPresenca,
+  VERSAO_CONTAGEM
 } from '../utils/processamentoAuditoria'
 
 const STATUS_STORAGE_KEY = 'dashboard_ti_auditorias_status'
@@ -27,6 +28,14 @@ const carregarStatusLocal = () => {
     return {}
   }
 }
+
+// Campos opcionais do resumo: de onde veio (origem: 'rub'), o índice oficial do RUB (rub) e o
+// cancelamento ({ em, motivo }: a auditoria fica no histórico mas não conta em nenhum resultado).
+const camposExtras = a => ({
+  ...(a?.origem ? { origem: a.origem } : {}),
+  ...(a?.rub ? { rub: JSON.parse(JSON.stringify(a.rub)) } : {}),
+  ...(a?.cancelamento ? { cancelamento: { em: a.cancelamento.em, motivo: a.cancelamento.motivo || '' } } : {})
+})
 
 // `dados` e `analise` podem ter dezenas de milhares de linhas e sempre são
 // substituídos por inteiro. Marcá-los como raw evita proxies reativos profundos.
@@ -121,7 +130,7 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
       addToast('Arquivo detectado como Etiqueta. Ajustando interpretação.', 'info')
       return itensEtiqueta(linhas)
     }
-    if (r.duplicados > 0) addToast(`Itens com leitura em local errado agrupados: ${r.duplicados}`, 'info')
+    if (r.duplicados > 0) addToast(`Linhas repetidas do mesmo produto no mesmo local juntadas: ${r.duplicados}`, 'info')
     return r.dados
   }
   const itensEtiqueta = (linhas) => {
@@ -130,7 +139,7 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
       addToast('Arquivo detectado como Presença. Ajustando interpretação.', 'info')
       return itensPresenca(linhas)
     }
-    if (r.duplicados > 0) addToast(`Itens com Local descartados em favor de registros sem Local: ${r.duplicados}`, 'info')
+    if (r.duplicados > 0) addToast(`Linhas repetidas do mesmo produto no mesmo local juntadas: ${r.duplicados}`, 'info')
     return r.dados
   }
   const processarExcelPresenca = (file, opts = {}) => lerComAvisos(file, linhas => itensPresenca(linhas, opts))
@@ -181,7 +190,8 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
     analise: plano(a.analise),
     parcial: a.parcial || 0,
     total: a.total || 0,
-    metaAlcancada: a.metaAlcancada || false
+    metaAlcancada: a.metaAlcancada || false,
+    ...camposExtras(a)
   })
 
   // Recalcula setores e locais das rupturas a partir da presença anterior, sem mexer no % geral.
@@ -244,7 +254,31 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
       })
       await new Promise(resolve => setTimeout(resolve, 0))
     }
+    await recontarEtiquetasAgora()
     await recalcularRupturasAgora()
+  }
+
+  // Etiquetas salvas com a regra antiga (pendente só com "Estoque atual" > 0, o estoque da hora em que a
+  // planilha foi gerada) são recontadas pela Situação, como o RUB. Os itens guardados já trazem tudo o
+  // que é preciso; as que vieram do RUB também são buscadas de novo na próxima atualização.
+  const recontarEtiquetasAgora = async () => {
+    const alteradas = []
+    for (const auditoria of auditorias.value) {
+      if (auditoria.tipo !== 'Etiqueta' || !auditoria.analise || !Array.isArray(auditoria.dados) || !auditoria.dados.length) continue
+      if (auditoria.analise.versaoContagem === VERSAO_CONTAGEM) continue
+      const nova = analisarDadosEtiqueta(auditoria.dados, auditoria.sku || 0)
+      auditoria.analise = semReatividade({ ...auditoria.analise, ...nova, recontadaEm: new Date().toISOString() })
+      auditoria.parcial = nova.parcialPercentual
+      auditoria.total = nova.totalItens
+      auditoria.metaAlcancada = (nova.parcialPercentual || 0) <= 3.0
+      alteradas.push(auditoria)
+    }
+    if (!alteradas.length) return
+    try {
+      await db.auditorias.bulkPut(alteradas.map(resumoParaBanco))
+    } catch (e) {
+      console.error('Erro ao salvar etiquetas recontadas', e)
+    }
   }
 
   // Itens de uma auditoria já, sem esperar a fila (ex.: abrir o detalhe direto pelo link).
@@ -283,7 +317,8 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
           analise: semReatividade(r.analise || null),
           parcial: r.parcial || 0,
           total: r.total || 0,
-          metaAlcancada: r.metaAlcancada || false
+          metaAlcancada: r.metaAlcancada || false,
+          ...camposExtras(r)
         }
       })
       if (migrouStatus) await db.auditorias.bulkPut(registros)
@@ -309,7 +344,8 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
       total: auditoria.total || 0,
       metaAlcancada: auditoria.analise
         ? (auditoria.analise.parcialPercentual || 0) <= 3.0
-        : false
+        : false,
+      ...camposExtras(auditoria)
     }
     let id
     try {
@@ -380,9 +416,29 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
   }
 
 
+  // ---------- Cancelamento ----------
+  // Cancelada: fica no histórico (com o motivo), fechada, e sai de todos os resultados.
+  const cancelarAuditoria = async (id, motivo = '') => {
+    const auditoria = auditorias.value.find(a => a.id === id)
+    if (!auditoria) return
+    await updateAuditoria(id, { status: 'fechada', cancelamento: { em: new Date().toISOString(), motivo: String(motivo || '').trim() } })
+    registrarAlteracao('auditoria cancelada')
+    addToast(`Auditoria de ${auditoria.tipo} cancelada. Ela não conta mais nos resultados.`, 'info')
+  }
+  const reativarAuditoria = async (id) => {
+    const auditoria = auditorias.value.find(a => a.id === id)
+    if (!auditoria?.cancelamento) return
+    await updateAuditoria(id, { cancelamento: null })
+    registrarAlteracao('cancelamento desfeito')
+    addToast(`Cancelamento desfeito. A auditoria de ${auditoria.tipo} volta a contar nos resultados.`, 'success')
+  }
+
   // Computed
+  // Auditorias que contam nos resultados (todas menos as canceladas).
+  const auditoriasValidas = computed(() => auditorias.value.filter(a => a && !a.cancelamento))
+
   const auditoriasAtivas = computed(() => {
-    return auditorias.value.filter(a => a.status === 'em_andamento')
+    return auditoriasValidas.value.filter(a => a.status === 'em_andamento')
   })
 
   const auditoriasAgrupadas = computed(() => {
@@ -421,6 +477,9 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
     addAuditoria,
     updateAuditoria,
     deleteAuditoria,
+    cancelarAuditoria,
+    reativarAuditoria,
+    auditoriasValidas,
     auditoriasAtivas,
     auditoriasAgrupadas
   }

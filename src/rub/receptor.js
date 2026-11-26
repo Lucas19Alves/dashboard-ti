@@ -1,0 +1,297 @@
+import { lerPlanilha } from '../utils/planilha'
+import { configuracoes } from '../composables/useConfiguracoes'
+import { useAuditoriasStore } from '../stores/auditoriasStore'
+import { useVencimentosStore } from '../stores/vencimentosStore'
+import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
+import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
+import { useRubStore } from '../stores/rubStore'
+import { CANAL_PAINEL, MSG, PARAMETRO_RECEBER, VERSAO_PROTOCOLO, numeroDaLoja, origemRubValida } from './protocolo'
+import { agruparAuditoriasRub, configColeta, etapasDaColeta, planejarPedido } from './planejamento'
+import {
+  CAMPOS_ESPERADOS,
+  COLUNAS_ESPERADAS,
+  aplicarAuditoriaRub,
+  arquivoDaPlanilha,
+  camposFaltando,
+  colunasFaltando,
+  divergenciaEstoque
+} from './importacao'
+
+// Recebe o que o coletor (aba do RUB) manda e aplica no painel, um item por vez, mostrando o status
+// de cada parte (Auditorias, Validades, Estoque...). Só aceita mensagens da janela do RUB que abriu o
+// painel (window.opener) e de um endereço do RUB.
+
+const hora = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const SEM_SINAL_MS = 10 * 60 * 1000
+const AVISO_ESTOQUE = 'Estoque total diferente do quadro do RUB'
+const AVISO_ACESSO = 'Seu usuário do RUB não tem acesso a tudo'
+
+// `janela`: a aba do RUB; sem ela, a que abriu o painel (window.opener).
+export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
+  if (typeof window === 'undefined' || window.__receptorRub) return
+  window.__receptorRub = true
+
+  const rub = useRubStore(pinia)
+  const auditorias = useAuditoriasStore(pinia)
+  const vencimentos = useVencimentosStore(pinia)
+  const naoVinculados = useNaoVinculadosStore(pinia)
+  const estoque = useEstoqueTotalStore(pinia)
+
+  let fonte = null
+  let origem = ''
+  let grupos = []
+  let itens = []
+  let status = {}
+  let semAcessoResumo = []
+  let fila = []
+  let processando = false
+  let fimRecebido = false
+  let ciclo = null
+  let vigia = null
+
+  const responder = (msg) => {
+    try { fonte?.postMessage(msg, origem) } catch (e) { console.warn('Não foi possível responder ao RUB', e) }
+  }
+  const etapas = () => etapasDaColeta({ itens, status, semAcesso: semAcessoResumo })
+  const fracao = () => {
+    if (!itens.length) return 0.05
+    const feitos = itens.filter(i => ['concluido', 'semAcesso', 'falhou'].includes(status[i.chave])).length
+    return 0.05 + 0.9 * (feitos / itens.length)
+  }
+  const andamento = (texto) => {
+    const lista = etapas()
+    rub.atualizarColeta({ estado: 'recebendo', texto, fracao: fracao(), etapas: lista })
+    responder({ tipo: MSG.PROGRESSO, texto, fracao: fracao(), etapas: lista })
+  }
+  const marcar = (chave, valor, texto) => {
+    status = { ...status, [chave]: valor }
+    andamento(texto)
+  }
+  const vigiar = () => {
+    clearTimeout(vigia)
+    vigia = setTimeout(() => {
+      if (rub.coleta.estado === 'recebendo' || rub.coleta.estado === 'conectado') {
+        rub.atualizarColeta({ estado: 'erro', texto: 'A atualização parou no meio. Confira se a aba do RUB continua aberta e clique em "Atualizar agora" no quadro do RUB.' })
+      }
+    }, SEM_SINAL_MS)
+  }
+  const avisar = (titulo, detalhe, tipo = 'falha') => rub.registrarAviso({ tipo, titulo, detalhe })
+
+  const tirarParametro = () => {
+    const rota = router.currentRoute.value
+    if (rota.query?.[PARAMETRO_RECEBER] === undefined) return
+    const { [PARAMETRO_RECEBER]: _, ...query } = rota.query
+    router.replace({ path: rota.path, query, hash: rota.hash })
+  }
+
+  const lerArquivo = async (m, nome, esperadas) => {
+    const arquivo = arquivoDaPlanilha(m.bytes, nome)
+    const lida = await lerPlanilha(arquivo)
+    const faltam = colunasFaltando(lida.colunas, esperadas)
+    if (faltam.length) {
+      avisar(`A planilha "${m.item.rotulo}" do RUB mudou`, `Faltam as colunas ${faltam.join(', ')}. Nada foi importado dela para não gravar dado errado. O RUB pode ter sido atualizado.`, 'colunas')
+      return null
+    }
+    return { arquivo, linhas: lida.linhas }
+  }
+
+  // Aplica um item; devolve o status final dele.
+  const aplicar = async (m) => {
+    const item = m.item || {}
+    if (m.tipo === MSG.FALHA) {
+      if (m.motivo === 'acesso') {
+        ciclo.semAcesso.push(item.rotulo || item.chave)
+        return 'semAcesso'
+      }
+      ciclo.falhas.push(item.rotulo || item.chave)
+      avisar(`Não deu para buscar: ${item.rotulo || item.chave}`, m.mensagem || 'Erro no RUB.')
+      return 'falhou'
+    }
+    const vazio = m.tipo === MSG.DADOS && m.vazio
+
+    if (item.tipo === 'itens') {
+      const grupo = grupos.find(g => g.chave === item.grupo)
+      if (!grupo) return 'concluido'
+      if (vazio) { await rub.marcarAssinatura(grupo.chave, grupo.assinatura); return 'concluido' }
+      const lido = await lerArquivo(m, `rub-${grupo.tipo}-${grupo.dia}.xlsx`, COLUNAS_ESPERADAS[grupo.tipo])
+      if (!lido) return 'falhou'
+      const r = await aplicarAuditoriaRub({ store: auditorias, grupo, linhas: lido.linhas })
+      await rub.registrarDivergencias(r.divergencias, { substituirChaves: [grupo.chave] })
+      await rub.marcarAssinatura(grupo.chave, grupo.assinatura)
+      ciclo.auditorias++
+      if (r.criada) ciclo.criadas++
+      return 'concluido'
+    }
+    if (item.tipo === 'estoque') {
+      if (vazio) { avisar('O RUB não trouxe o estoque total', 'A planilha de produtos com estoque veio vazia. O estoque do painel não foi alterado.'); return 'falhou' }
+      const lido = await lerArquivo(m, 'rub-estoque-total.xlsx', COLUNAS_ESPERADAS.estoque)
+      if (!lido) return 'falhou'
+      const r = await estoque.importar(lido.arquivo)
+      const d = divergenciaEstoque(r.comEstoque, rub.quadros)
+      if (d) avisar(AVISO_ESTOQUE, d.detalhe, 'estoque')
+      else rub.dispensarAviso(`estoque|${AVISO_ESTOQUE}`)
+      await rub.marcarUltima('estoque')
+      return 'concluido'
+    }
+    if (item.tipo === 'naoVinculados') {
+      let linhas = []
+      if (!vazio) {
+        const lido = await lerArquivo(m, 'rub-nao-vinculados.xlsx', COLUNAS_ESPERADAS.naoVinculados)
+        if (!lido) return 'falhou'
+        linhas = lido.linhas
+      }
+      await naoVinculados.sincronizar(linhas, auditorias.auditoriasValidas)
+      return 'concluido'
+    }
+    if (item.tipo === 'validades') {
+      if (vazio) {
+        await vencimentos.limparVencimentos()
+      } else {
+        const lido = await lerArquivo(m, 'rub-validades.xlsx', COLUNAS_ESPERADAS.validades)
+        if (!lido) return 'falhou'
+        await vencimentos.processarExcelVencimentos(lido.arquivo)
+      }
+      await rub.marcarUltima('validades')
+      return 'concluido'
+    }
+    if (item.tipo === 'lista') {
+      const linhas = Array.isArray(m.linhas) ? m.linhas : []
+      const faltam = camposFaltando(linhas, CAMPOS_ESPERADOS[item.lista])
+      if (faltam.length) avisar(`A lista "${item.rotulo}" do RUB mudou`, `Faltam os campos ${faltam.join(', ')}. Alguns números do painel podem ficar incompletos.`, 'colunas')
+      await rub.salvarLista(item.lista, linhas)
+      if (item.lista === 'vinculos') { await rub.marcarUltima('cadastros'); await rub.marcarUltima('vinculosTodosLocais') }
+      return 'concluido'
+    }
+    return 'concluido'
+  }
+
+  const concluir = async () => {
+    const fim = new Date()
+    const lista = etapas()
+    const partes = [`Painel atualizado às ${hora(fim)}.`]
+    if (ciclo.auditorias) partes.push(`${ciclo.auditorias} ${ciclo.auditorias === 1 ? 'dia de auditoria atualizado' : 'dias de auditoria atualizados'}.`)
+    const semAcesso = [...semAcessoResumo, ...ciclo.semAcesso]
+    if (semAcesso.length) {
+      partes.push(`Sem acesso no RUB: ${semAcesso.join(', ')}.`)
+      avisar(AVISO_ACESSO, `O usuário que está logado no RUB não abre: ${semAcesso.join(', ')}. Esses dados não foram atualizados. Peça a um líder com acesso para entrar no RUB e clicar em "Atualizar painel", ou peça a liberação ao responsável pelo RUB.`, 'acesso')
+    } else {
+      rub.dispensarAviso(`acesso|${AVISO_ACESSO}`)
+    }
+    if (ciclo.falhas.length) partes.push(`${ciclo.falhas.length} ${ciclo.falhas.length === 1 ? 'item falhou' : 'itens falharam'} (veja os avisos na página inicial).`)
+    const texto = partes.join(' ')
+    await rub.concluirColeta({ ...ciclo, semAcesso, texto, etapas: lista })
+    rub.atualizarColeta({ estado: 'concluido', texto, fracao: 1, fim: fim.toISOString(), etapas: lista })
+    responder({ tipo: MSG.PROGRESSO, texto, fracao: 1, etapas: lista })
+    responder({ tipo: MSG.CONCLUIDO, texto })
+    clearTimeout(vigia)
+    // Outras abas do painel abertas neste computador recarregam os dados (ver main.js).
+    try { new BroadcastChannel(CANAL_PAINEL).postMessage({ tipo: 'rub-atualizado', em: fim.toISOString() }) } catch { /* navegador sem BroadcastChannel */ }
+  }
+
+  const processar = async () => {
+    if (processando) return
+    processando = true
+    try {
+      while (fila.length) {
+        const m = fila.shift()
+        const chave = m.item?.chave || m.chave
+        marcar(chave, 'andamento', `Aplicando no painel: ${m.item?.rotulo || chave}`)
+        let final
+        try {
+          final = await aplicar(m)
+        } catch (e) {
+          console.error('Erro ao aplicar dado do RUB', m.item, e)
+          ciclo.falhas.push(m.item?.rotulo || chave)
+          avisar(`Erro ao aplicar: ${m.item?.rotulo || chave}`, String(e?.message || e))
+          final = 'falhou'
+        }
+        marcar(chave, final, `${m.item?.rotulo || chave}: ${final === 'concluido' ? 'concluído' : final === 'semAcesso' ? 'sem acesso' : 'falhou'}`)
+      }
+    } finally {
+      processando = false
+    }
+    if (fimRecebido && !fila.length && ciclo) await concluir()
+  }
+
+  // A loja do painel é a do primeiro acesso; o RUB de outra loja é recusado.
+  const conferirLoja = (resumo) => {
+    const numero = numeroDaLoja(resumo.loja)
+    const configurada = String(configuracoes.loja?.numero || '').trim()
+    if (configurada && numero && numero !== configurada) {
+      return `Este painel está configurado para a loja ${configurada}, e o RUB aberto é da loja ${numero}. Abra o RUB da loja ${configurada}.`
+    }
+    if (numero && !configurada) configuracoes.loja.numero = numero
+    if (resumo.loja && !String(configuracoes.relatorio?.unidade || '').trim()) configuracoes.relatorio.unidade = resumo.loja
+    return null
+  }
+
+  const tratar = async (m) => {
+    vigiar()
+    if (m.tipo === MSG.OLA) {
+      responder({ tipo: MSG.PRONTO, versao: VERSAO_PROTOCOLO, config: configColeta() })
+      if (['ocioso', 'concluido', 'erro'].includes(rub.coleta.estado)) {
+        rub.atualizarColeta({ estado: 'conectado', texto: 'Conectado ao RUB. Lendo as auditorias…', fracao: 0.02, inicio: new Date().toISOString(), origem, etapas: [] })
+      }
+      tirarParametro()
+      return
+    }
+    if (m.tipo === MSG.RESUMO) {
+      if (m.versao !== VERSAO_PROTOCOLO) {
+        responder({ tipo: MSG.ERRO, mensagem: 'O painel foi atualizado. Recarregue a página do RUB e clique no favorito de novo.' })
+        rub.atualizarColeta({ estado: 'erro', texto: 'Versões diferentes do coletor e do painel. Recarregue a página do RUB e clique no favorito de novo.' })
+        return
+      }
+      grupos = agruparAuditoriasRub(m)
+      const recusa = conferirLoja(m) || await rub.registrarResumo(m, grupos)
+      if (recusa) {
+        responder({ tipo: MSG.ERRO, mensagem: recusa })
+        rub.atualizarColeta({ estado: 'erro', texto: recusa })
+        return
+      }
+      semAcessoResumo = Array.isArray(m.semAcesso) ? m.semAcesso : []
+      // Vínculos guardados no formato antigo (só locais de pega, sem PEGA): busca de novo já neste ciclo,
+      // agora com todos os locais ativos, para o Estoque achar o local de quem não aparece nas auditorias.
+      const vinculos = rub.lista('vinculos')
+      // Uma vez só (marca `vinculosTodosLocais`), para não repetir a cada ciclo se o coletor ainda for o antigo.
+      const vinculosAntigos = vinculos.length > 0 && !('PEGA' in vinculos[0]) && !rub.ultimas.vinculosTodosLocais
+      const ultimas = vinculosAntigos ? { ...rub.ultimas, cadastros: null } : rub.ultimas
+      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas } })
+      itens = pedido.itens
+      status = Object.fromEntries(itens.map(i => [i.chave, 'pendente']))
+      fila = []
+      fimRecebido = false
+      ciclo = { inicio: new Date().toISOString(), origem, loja: m.loja, itens: itens.length, auditorias: 0, criadas: 0, falhas: [], semAcesso: [] }
+      responder({ tipo: MSG.PEDIDO, itens })
+      andamento(`Buscando ${itens.length} itens no RUB…`)
+      return
+    }
+    if (m.tipo === MSG.BUSCANDO) {
+      if (ciclo && status[m.chave] === 'pendente') marcar(m.chave, 'andamento', `Buscando no RUB: ${itens.find(i => i.chave === m.chave)?.rotulo || m.chave}`)
+      return
+    }
+    if (m.tipo === MSG.ARQUIVO || m.tipo === MSG.DADOS || m.tipo === MSG.FALHA) {
+      if (!ciclo) return
+      fila.push(m)
+      processar()
+      return
+    }
+    if (m.tipo === MSG.FIM) {
+      fimRecebido = true
+      processar()
+    }
+  }
+
+  window.addEventListener('message', (ev) => {
+    const m = ev.data
+    if (!m || typeof m.tipo !== 'string' || !m.tipo.startsWith('rub:')) return
+    const rubJanela = janela || window.opener
+    if (!origemRubValida(ev.origin) || !rubJanela || ev.source !== rubJanela) return
+    fonte = ev.source
+    origem = ev.origin
+    tratar(m).catch((e) => {
+      console.error('Erro na atualização pelo RUB', e)
+      rub.atualizarColeta({ estado: 'erro', texto: String(e?.message || e) })
+      responder({ tipo: MSG.ERRO, mensagem: String(e?.message || e) })
+    })
+  })
+}

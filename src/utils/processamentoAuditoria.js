@@ -1,11 +1,15 @@
 import { lerPlanilha } from './planilha'
 import { numeroEstoque } from './itemAuditoria'
-import { deduplicarPorCodigo } from './deduplicar'
+import { deduplicarPorCodigoELocal } from './deduplicar'
 import { VERSAO_RUPTURA_PRESENCA, presencaBaseDaRuptura, setoresPelaPresenca } from './rupturaPresenca'
 
 // Leitura e análise das planilhas de auditoria (Presença, Ruptura e Etiqueta).
 // Funções puras: recebem as linhas da planilha (ou o arquivo) e devolvem os itens normalizados
 // e a análise. O store (stores/auditoriasStore.js) só guarda o resultado e mostra os avisos.
+
+// Regra de contagem das auditorias. 2 = como o RUB: produto em cada local (não mais um por código) e
+// Etiqueta pelo estoque da Situação (não pelo "Estoque atual" da hora em que a planilha foi gerada).
+export const VERSAO_CONTAGEM = 2
 
 // Função auxiliar para verificar se um valor é placeholder/dados faltantes
 export const isPlaceholder = (valor) => {
@@ -454,6 +458,8 @@ export const analisarDadosPresenca = (dados, sku = 0) => {
     itensComEstoqueZeroDetalhes: [],
     itensLidoNaoPertenceDetalhes: []
   }
+  // Pendentes contam produto em cada local (como o RUB); aqui, quantos produtos diferentes são.
+  const codigosPendentes = new Set()
 
   dados.forEach((item) => {
     // Usar valores normalizados do processamento
@@ -534,6 +540,7 @@ export const analisarDadosPresenca = (dados, sku = 0) => {
     if (!efetivamenteTemPresenca && temEstoque) {
       // ⏳ Sem Presença e Com Estoque (pela Situação): conta como pendente
       analise.itensPendentes++
+      codigosPendentes.add(String(item['Código'] ?? '').trim())
     }
 
     // Agrupar por USUÁRIO (ignora em branco)
@@ -606,7 +613,9 @@ export const analisarDadosPresenca = (dados, sku = 0) => {
     totalAuditaveis = analise.itensPendentes + lidosBase
   }
   const totalLidos = Math.max(0, totalAuditaveis - analise.itensPendentes)
-  
+
+  analise.versaoContagem = VERSAO_CONTAGEM
+  analise.produtosPendentes = codigosPendentes.size
   analise.totalItens = totalAuditaveis
   analise.totalLidos = totalLidos
   analise.itensLidosCorretamente = totalLidos
@@ -641,6 +650,15 @@ export const analisarDadosPresenca = (dados, sku = 0) => {
   return analise
 }
 
+// Etiqueta: se tinha estoque NA AUDITORIA vem da Situação ("Não lidos com estoque", "Lido sem estoque"...),
+// como na Presença. A coluna "Estoque atual" é o estoque de quando a planilha foi gerada e só vale
+// quando a Situação não diz nada.
+export const estoqueEtiquetaPelaSituacao = (st, item) => {
+  if (st.naoLidoEstoque || st.atualizado || st.desatualizado) return true
+  if (st.lidoSemEstoque || st.semEstoque) return false
+  return (item?._estoque || 0) > 0
+}
+
 export const analisarDadosEtiqueta = (dados, sku = 0) => {
   const analise = {
     totalItens: 0,
@@ -665,15 +683,16 @@ export const analisarDadosEtiqueta = (dados, sku = 0) => {
     itensLidoNaoPertenceDetalhes: []
   }
   let lidosRawEtiqueta = 0
+  const codigosPendentes = new Set()
   dados.forEach(item => {
     const st = statusEtiqueta(item)
-    const estoque = item._estoque || 0
+    const temEstoque = estoqueEtiquetaPelaSituacao(st, item)
     const efetivamenteTem = !!item._temPresenca || st.lidoNaoPertence
 
     // ❌ EXCLUI DO SKU (não contam no total auditável)
-    // Itens com estoque <= 0 ou lidos em local errado não entram na auditoria
-    if (estoque <= 0 || st.lidoNaoPertence) {
-      if (estoque <= 0 && st.lidoSemEstoque) {
+    // Sem estoque na auditoria (pela Situação) ou lidos em local errado não entram na auditoria
+    if (!temEstoque || st.lidoNaoPertence) {
+      if (st.lidoSemEstoque) {
         analise.itensComEstoqueZero++
         analise.itensComEstoqueZeroDetalhes.push({
           codigo: item['Código'],
@@ -729,6 +748,7 @@ export const analisarDadosEtiqueta = (dados, sku = 0) => {
     // Categorizar o item: contar Não lidos com estoque (pendentes) e Desatualizados da planilha
     if (st.naoLidoEstoque) {
       analise.itensPendentes++
+      codigosPendentes.add(String(item['Código'] ?? '').trim())
     } else if (st.desatualizado) {
       // Desatualizados lidos da planilha (usados para derivar Atualizados)
       analise.itensDesatualizados++
@@ -773,6 +793,8 @@ export const analisarDadosEtiqueta = (dados, sku = 0) => {
   const totalAuditaveis = sku > 0 ? sku : (lidosRawEtiqueta + analise.itensPendentes)
   const totalLidos = Math.max(0, totalAuditaveis - analise.itensPendentes)
   const itensAtualizados = Math.max(0, totalLidos - analise.itensDesatualizados)
+  analise.versaoContagem = VERSAO_CONTAGEM
+  analise.produtosPendentes = codigosPendentes.size
   analise.totalLidos = totalLidos
   analise.totalItens = totalAuditaveis
   analise.itensAtualizados = itensAtualizados
@@ -862,9 +884,8 @@ export const tratarLinhasPresenca = (linhas, opts = {}) => {
 
   const auditoriaDiaISO = paraDataISO(opts?.dataAuditoria)
   const ehRuptura = normalizarTexto(opts?.tipoAuditoria || '') === 'ruptura'
-  const dados = deduplicarPorCodigo(filtrados, (existente, item) => {
-    const locAtual = ((item['Local'] || '').toString().trim())
-    const locExistente = ((existente['Local'] || '').toString().trim())
+  // Um registro por produto em cada local, como o RUB. Só junta linha repetida no mesmo local.
+  const dados = deduplicarPorCodigoELocal(filtrados, (existente, item) => {
     const lidoNaoPertenceAtual = item._lidoNaoPertence
     const lidoNaoPertenceExistente = existente._lidoNaoPertence
 
@@ -876,9 +897,9 @@ export const tratarLinhasPresenca = (linhas, opts = {}) => {
       if (existenteNoDia && !atualNoDia) return false
     }
 
-    // 1: preferir o item sem "Lido não pertence"; 2: empatados nisso, preferir o sem Local.
-    if (lidoNaoPertenceExistente && !lidoNaoPertenceAtual) return true
-    return lidoNaoPertenceExistente === lidoNaoPertenceAtual && !locAtual && Boolean(locExistente)
+    // Preferir o item sem "Lido não pertence"; depois, o pendente (sem presença), sem depender da ordem.
+    if (lidoNaoPertenceExistente !== lidoNaoPertenceAtual) return lidoNaoPertenceExistente
+    return Boolean(existente._temPresenca && !item._temPresenca)
   })
   return { dados, duplicados: filtrados.length - dados.length }
 }
@@ -907,9 +928,7 @@ export const tratarLinhasEtiqueta = (linhas) => {
       return !(st.semEstoque && !st.lidoSemEstoque)
     })
 
-  const dados = deduplicarPorCodigo(filtrados, (existente, item) => {
-    const locAtual = ((item['Local'] || '').toString().trim())
-    const locExistente = ((existente['Local'] || '').toString().trim())
+  const dados = deduplicarPorCodigoELocal(filtrados, (existente, item) => {
     const statusAtual = statusEtiqueta(item)
     const statusExistente = statusEtiqueta(existente)
 
@@ -917,9 +936,7 @@ export const tratarLinhasEtiqueta = (linhas) => {
     if (statusExistente.lidoNaoPertence && !statusAtual.lidoNaoPertence) return true
     if (statusExistente.lidoNaoPertence !== statusAtual.lidoNaoPertence) return false
     // 2: entre equivalentes, preservar "Não lido(s) com estoque"
-    if (!statusExistente.naoLidoEstoque && statusAtual.naoLidoEstoque) return true
-    // 3: preferir o item sem Local
-    return statusExistente.naoLidoEstoque === statusAtual.naoLidoEstoque && !locAtual && Boolean(locExistente)
+    return !statusExistente.naoLidoEstoque && statusAtual.naoLidoEstoque
   })
   return { dados, duplicados: filtrados.length - dados.length }
 }

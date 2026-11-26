@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import UiTabela from './ui/UiTabela.vue'
+import StatCard from './ui/StatCard.vue'
 import { rupturaEmValor } from '../utils/historicoAuditorias'
 import { rotuloMes } from '../utils/analiseHistorica'
 import { formatarData } from '../utils/data'
@@ -88,26 +89,10 @@ const visao = ref('fornecedor')
       </div>
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div class="ui-card p-4">
-          <p class="text-xs font-semibold text-slate-500">Na última auditoria</p>
-          <p class="mt-1 text-2xl font-black text-red-700">{{ moeda(r.ultima?.valor) }}</p>
-          <p class="text-xs text-slate-500">{{ r.ultima ? `${br(r.ultima.data)} · ${r.ultima.itens.toLocaleString('pt-BR')} itens` : '' }}</p>
-        </div>
-        <div class="ui-card p-4">
-          <p class="text-xs font-semibold text-slate-500">Média por auditoria</p>
-          <p class="mt-1 text-2xl font-black text-slate-900">{{ moeda(r.media) }}</p>
-          <p class="text-xs text-slate-500">no período · {{ Math.round(r.itensMedia).toLocaleString('pt-BR') }} itens em média</p>
-        </div>
-        <div class="ui-card p-4">
-          <p class="text-xs font-semibold text-slate-500">Pior auditoria</p>
-          <p class="mt-1 text-2xl font-black text-slate-900">{{ moeda(r.pico?.valor) }}</p>
-          <p class="text-xs text-slate-500">{{ r.pico ? br(r.pico.data) : '' }}</p>
-        </div>
-        <div class="ui-card p-4">
-          <p class="text-xs font-semibold text-slate-500">Tendência mensal</p>
-          <p class="mt-1 text-2xl font-black" :class="rotuloTendencia[r.tendencia][1]"><i :class="['fas', rotuloTendencia[r.tendencia][2], 'mr-1 text-lg']"></i>{{ rotuloTendencia[r.tendencia][0] }}</p>
-          <p class="text-xs text-slate-500">média de cada mês</p>
-        </div>
+        <StatCard title="Na última auditoria" :value="moeda(r.ultima?.valor)" :description="r.ultima ? `${br(r.ultima.data)} · ${r.ultima.itens.toLocaleString('pt-BR')} itens` : ''" icon="fas fa-sack-dollar" tone="red" critical explicacao="Valor do estoque dos itens não achados na última auditoria (quantidade × custo). Os produtos que estavam em ruptura nela:" :itens="r.porProduto.filter(p => p.naUltima)" :colunas="COLUNAS_PRODUTOS" :ordem-inicial="{ chave: 'ultimoValor', direcao: 'desc' }" />
+        <StatCard title="Média por auditoria" :value="moeda(r.media)" :description="`no período · ${Math.round(r.itensMedia).toLocaleString('pt-BR')} itens em média`" icon="fas fa-scale-balanced" explicacao="Cada auditoria é uma foto; a média é a soma das fotos dividida pelo número de auditorias. As fotos do período:" :itens="r.auditorias" :colunas="COLUNAS_FOTOS" :ordem-inicial="{ chave: 'data', direcao: 'desc' }" />
+        <StatCard title="Pior auditoria" :value="moeda(r.pico?.valor)" :description="r.pico ? br(r.pico.data) : ''" icon="fas fa-arrow-up-wide-short" explicacao="A auditoria com maior valor em ruptura no período. Todas, da maior para a menor:" :itens="r.auditorias" :colunas="COLUNAS_FOTOS" :ordem-inicial="{ chave: 'valor', direcao: 'desc' }" />
+        <StatCard title="Tendência mensal" :value="rotuloTendencia[r.tendencia][0]" description="média de cada mês" icon="fas fa-chart-line" :tone="r.tendencia === 'subindo' ? 'red' : r.tendencia === 'caindo' ? 'green' : 'blue'" explicacao="Compara a média de ruptura em valor de cada mês. Os meses do período:" :itens="r.meses" :colunas="COLUNAS_MESES" :ordem-inicial="{ chave: 'chave', direcao: 'desc' }" />
       </div>
 
       <!-- Por mês -->

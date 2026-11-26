@@ -7,6 +7,7 @@ import { criarPreviaPlanilha } from '../utils/planilha'
 import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria, serieEvolucao } from '../utils/metricasAuditoria'
 import { itensParaMeta, resumirAuditorias, rotuloMes } from '../utils/analiseHistorica'
 import StatCard from '../components/ui/StatCard.vue'
+import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias } from '../utils/listaAuditorias'
 import UiModal from '../components/ui/UiModal.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
@@ -15,6 +16,8 @@ import UiTabs from '../components/ui/UiTabs.vue'
 import UiTabela from '../components/ui/UiTabela.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import UiMenu from '../components/ui/UiMenu.vue'
+import ModalCancelarAuditoria from '../components/ModalCancelarAuditoria.vue'
+import ColetoresRub from '../components/rub/ColetoresRub.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import { formatarData, formatarDataSemana } from '../utils/data'
 
@@ -26,7 +29,8 @@ const abasAuditoria = [
   { value: 'calendario', label: 'Calendário', icon: 'fas fa-calendar' },
   { value: 'Etiqueta', label: 'Etiqueta', icon: 'fas fa-tag' },
   { value: 'Presença', label: 'Presença', icon: 'fas fa-check-square' },
-  { value: 'Ruptura', label: 'Ruptura', icon: 'fas fa-exclamation-triangle' }
+  { value: 'Ruptura', label: 'Ruptura', icon: 'fas fa-exclamation-triangle' },
+  { value: 'coletores', label: 'Coletores', icon: 'fas fa-barcode' }
 ]
 const semanaOffset = ref(0) // 0 = atual, -1 = anterior, 1 = próxima
 
@@ -364,15 +368,15 @@ const auditoriasFiltradas = computed(() => {
 
 
 const totalAuditorias = computed(() => Array.isArray(store.auditorias) ? store.auditorias.length : 0)
-const auditoriasAbertas = computed(() =>
-  Array.isArray(store.auditorias) ? store.auditorias.filter(a => a && a.status !== 'fechada') : []
-)
-const auditoriasFechadas = computed(() =>
-  Array.isArray(store.auditorias) ? store.auditorias.filter(a => a && a.status === 'fechada') : []
-)
+// Canceladas ficam no histórico, mas não contam nos indicadores.
+const auditoriasAbertas = computed(() => (store.auditoriasValidas || []).filter(a => a.status !== 'fechada'))
+const auditoriasFechadas = computed(() => (store.auditoriasValidas || []).filter(a => a.status === 'fechada'))
 
 // Média do % pendente derivada do SKU atual (igual aos cards).
-const parcialMediaGeral = computed(() => resumirAuditorias(store.auditorias.filter(Boolean)).mediaPendente ?? 0)
+const parcialMediaGeral = computed(() => resumirAuditorias(store.auditoriasValidas || []).mediaPendente ?? 0)
+
+// Cancelamento (ver ModalCancelarAuditoria.vue)
+const auditoriaParaCancelar = ref(null)
 
 
 const excluirAuditoria = (id) => {
@@ -492,6 +496,8 @@ const auditoriasPorDiaTipo = computed(() => {
     if (!map[a.data][a.tipo]) map[a.data][a.tipo] = []
     map[a.data][a.tipo].push(a)
   })
+  // A válida aparece primeiro; a cancelada só quando é a única do dia e tipo.
+  for (const tipos of Object.values(map)) for (const lista of Object.values(tipos)) lista.sort((a, b) => Boolean(a.cancelamento) - Boolean(b.cancelamento) || b.id - a.id)
   return map
 })
 
@@ -607,7 +613,7 @@ const faltamParaMeta = a => itensParaMeta(a)
 
 // Histórico de um tipo na tabela padrão: busca, filtros (situação, meta, data, % pendente...), ordem,
 // agrupamento por mês e paginação.
-const linhasHistorico = computed(() => (abaAtiva.value === 'calendario' ? [] : store.auditorias.filter(a => a?.tipo === abaAtiva.value).map((a) => {
+const linhasHistorico = computed(() => (['calendario', 'coletores'].includes(abaAtiva.value) ? [] : store.auditorias.filter(a => a?.tipo === abaAtiva.value).map((a) => {
   const m = getMetricasCard(a)
   const data = String(a.data).slice(0, 10)
   return {
@@ -615,8 +621,8 @@ const linhasHistorico = computed(() => (abaAtiva.value === 'calendario' ? [] : s
     id: a.id,
     data,
     mes: rotuloMes(data.slice(0, 7)),
-    status: a.status === 'fechada' ? 'Fechada' : 'Em andamento',
-    meta: dentroDaMeta(a) ? 'Na meta' : 'Fora da meta',
+    status: a.cancelamento ? 'Cancelada' : a.status === 'fechada' ? 'Fechada' : 'Em andamento',
+    meta: a.cancelamento ? 'Não conta' : dentroDaMeta(a) ? 'Na meta' : 'Fora da meta',
     pendente: m.percentualPendente,
     conclusao: m.percentualConclusao,
     pendentes: m.pendentes,
@@ -642,8 +648,8 @@ const ATALHOS_HISTORICO = [
 ]
 
 const resumoTipo = computed(() => {
-  if (abaAtiva.value === 'calendario') return null
-  const doTipo = store.auditorias.filter(a => a.tipo === abaAtiva.value)
+  if (abaAtiva.value === 'calendario' || abaAtiva.value === 'coletores') return null
+  const doTipo = (store.auditoriasValidas || []).filter(a => a.tipo === abaAtiva.value)
   return { ...resumirAuditorias(doTipo), serie: serieEvolucao(doTipo, abaAtiva.value, 15) }
 })
 
@@ -654,7 +660,8 @@ const classesCardDia = (d) => {
   if (diaSelecionado.value && diaSelecionado.value.data === d.data) return 'bg-blue-100/70 shadow-md'
   const porData = (auditoriasPorDiaTipo.value || {})[d.data]
   if (!porData) return 'bg-slate-50 hover:bg-slate-100'
-  const lista = Object.values(porData).flat()
+  const lista = Object.values(porData).flat().filter(a => !a.cancelamento)
+  if (!lista.length) return 'bg-slate-50 hover:bg-slate-100'
   if (lista.some(a => a.status !== 'fechada')) return 'bg-blue-50 hover:bg-blue-100/70'
   if (lista.some(a => a.status === 'fechada' && !dentroDaMeta(a))) return 'bg-red-50 hover:bg-red-100/70'
   return 'bg-emerald-50 hover:bg-emerald-100/70'
@@ -668,6 +675,8 @@ const acoesCabecalho = [
 const acoesDaAuditoria = a => [
   { id: 'abrir', rotulo: 'Abrir painel', icone: 'fas fa-arrow-up-right-from-square', executar: () => router.push(`/auditoria/${a.id}`) },
   { id: 'fechar', rotulo: 'Fechar auditoria', icone: 'fas fa-lock', grupo: GRUPOS.dados, oculta: a.status === 'fechada', executar: () => fecharAuditoria(a.id) },
+  { id: 'cancelar', rotulo: 'Cancelar auditoria', icone: 'fas fa-ban', grupo: GRUPOS.dados, oculta: Boolean(a.cancelamento), executar: () => { auditoriaParaCancelar.value = a } },
+  { id: 'reativar', rotulo: 'Desfazer cancelamento', icone: 'fas fa-rotate-left', grupo: GRUPOS.dados, oculta: !a.cancelamento, executar: () => store.reativarAuditoria(a.id) },
   { id: 'excluir', rotulo: 'Excluir auditoria', icone: 'fas fa-trash', perigo: true, executar: () => excluirAuditoria(a.id) }
 ]
 </script>
@@ -681,10 +690,10 @@ const acoesDaAuditoria = a => [
       </UiPageHeader>
 
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard title="Auditorias ativas" :value="auditoriasAbertas.length" description="Em andamento no momento." icon="fas fa-play" tone="blue" />
-        <StatCard title="Auditorias fechadas" :value="auditoriasFechadas.length" description="Concluídas e disponíveis no histórico." icon="fas fa-lock" tone="green" />
-        <StatCard title="Total de auditorias" :value="totalAuditorias" description="Registradas no sistema." icon="fas fa-clipboard-list" tone="indigo" />
-        <StatCard title="Pendente médio" :value="`${parcialMediaGeral.toFixed(1)}%`" :description="`Média de todas as auditorias. Meta: até ${META}%.`" icon="fas fa-chart-line" :tone="parcialMediaGeral > META ? 'amber' : 'green'" />
+        <StatCard title="Auditorias ativas" :value="auditoriasAbertas.length" description="Em andamento no momento." icon="fas fa-play" tone="blue" :itens="linhasAuditorias(auditoriasAbertas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard title="Auditorias fechadas" :value="auditoriasFechadas.length" description="Concluídas e disponíveis no histórico." icon="fas fa-lock" tone="green" :itens="linhasAuditorias(auditoriasFechadas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard title="Total de auditorias" :value="totalAuditorias" description="Registradas no sistema." icon="fas fa-clipboard-list" tone="indigo" explicacao="Todas as auditorias registradas, inclusive as canceladas (que ficam no histórico, mas não contam nos resultados)." :itens="linhasAuditorias(store.auditorias)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard title="Pendente médio" :value="`${parcialMediaGeral.toFixed(1)}%`" :description="`Média de todas as auditorias. Meta: até ${META}%.`" icon="fas fa-chart-line" :tone="parcialMediaGeral > META ? 'amber' : 'green'" explicacao="Média do % pendente das auditorias válidas (as canceladas ficam de fora). Abaixo, o % de cada uma." :itens="linhasAuditorias(store.auditoriasValidas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ordem-inicial="{ chave: 'percentual', direcao: 'desc' }" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
       </div>
 
       <UiTabs v-model="abaAtiva" :items="abasAuditoria" />
@@ -699,6 +708,8 @@ const acoesDaAuditoria = a => [
         <UiButton variant="danger" size="sm" @click="confirmarExclusao"><i class="fas fa-trash"></i>Excluir</UiButton>
       </template>
     </UiModal>
+
+    <ModalCancelarAuditoria v-if="auditoriaParaCancelar" :auditoria="auditoriaParaCancelar" @close="auditoriaParaCancelar = null" />
 
     <UiModal v-if="mostrarModalFechamento" title="Fechar auditoria" subtitle="Ela sai das ativas e fica no histórico." width="max-w-md" @close="fecharModalFechamento">
       <div class="flex items-start gap-3">
@@ -789,15 +800,18 @@ const acoesDaAuditoria = a => [
                   @click.stop
                   class="px-3 py-1 rounded-full text-[0.6875rem] font-semibold no-underline shadow-sm ring-1 ring-black/5 flex items-center gap-1"
                   :class="[
-                    auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada'
-                      ? (dentroDaMeta(auditoriasPorDiaTipo[d.data][tipo][0]) ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')
-                      : 'bg-blue-100 text-blue-800'
+                    auditoriasPorDiaTipo[d.data][tipo][0].cancelamento
+                      ? 'bg-slate-100 text-slate-500 line-through'
+                      : auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada'
+                        ? (dentroDaMeta(auditoriasPorDiaTipo[d.data][tipo][0]) ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')
+                        : 'bg-blue-100 text-blue-800'
                   ]"
-                  :title="auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada' ? 'Fechada' : 'Em andamento'"
+                  :title="auditoriasPorDiaTipo[d.data][tipo][0].cancelamento ? `Cancelada: ${auditoriasPorDiaTipo[d.data][tipo][0].cancelamento.motivo}` : auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada' ? 'Fechada' : 'Em andamento'"
                 >
-                  <i class="fas fa-check-circle text-[0.625rem]" v-if="auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada'"></i>
+                  <i class="fas fa-ban text-[0.625rem]" v-if="auditoriasPorDiaTipo[d.data][tipo][0].cancelamento"></i>
+                  <i class="fas fa-check-circle text-[0.625rem]" v-else-if="auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada'"></i>
                   <i class="fas fa-play text-[0.625rem]" v-else></i>
-                  {{ tipo }} • {{ auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada' ? 'Fechada' : 'Aberta' }}
+                  {{ tipo }} • {{ auditoriasPorDiaTipo[d.data][tipo][0].cancelamento ? 'Cancelada' : auditoriasPorDiaTipo[d.data][tipo][0].status === 'fechada' ? 'Fechada' : 'Aberta' }}
                 </router-link>
                 <button
                   v-else-if="!auditoriasPorDiaTipo[d.data] && (tiposPlanejados[d.dayIndex] || []).includes(tipo)"
@@ -1066,7 +1080,7 @@ const acoesDaAuditoria = a => [
                     <i :class="[corTipo(auditoria.tipo).icone, 'text-[0.5625rem]']"></i>{{ auditoria.tipo }}
                   </span>
                   <p class="mt-2 text-lg font-bold text-slate-900">{{ formatarDataISO(String(auditoria.data).slice(0, 10)) }}</p>
-                  <p class="text-xs text-slate-500">#{{ auditoria.id }} · SKU {{ Number(auditoria.sku || 0).toLocaleString('pt-BR') }}</p>
+                  <p class="text-xs text-slate-500">#{{ auditoria.id }} · SKU {{ Number(auditoria.sku || 0).toLocaleString('pt-BR') }}<template v-if="auditoria.origem === 'rub'"> · <span class="font-semibold text-blue-700" title="Atualizada automaticamente pelo RUB">do RUB</span></template></p>
                 </div>
                 <!-- Anel de conclusão -->
                 <div class="relative size-16 shrink-0">
@@ -1110,6 +1124,9 @@ const acoesDaAuditoria = a => [
           </article>
         </div>
       </template>
+
+      <!-- ===== Coletores (pelo RUB) ===== -->
+      <ColetoresRub v-else-if="abaAtiva === 'coletores'" />
 
       <!-- ===== Histórico por tipo ===== -->
       <template v-else>

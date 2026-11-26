@@ -1,5 +1,6 @@
 <template>
-  <div class="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:top-20 sm:bottom-auto sm:w-[24rem]" aria-live="polite" aria-atomic="true">
+  <!-- No centro, logo abaixo da navbar (h-16), para não cobrir o conteúdo da lateral. -->
+  <div class="pointer-events-none fixed left-1/2 top-[4.75rem] z-[60] flex w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 flex-col items-center gap-2" aria-live="polite" aria-atomic="true">
     <transition-group name="toast">
       <div
         v-for="toast in store.toasts"
@@ -61,6 +62,6 @@ const estilos = {
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateY(8px) scale(0.98);
+  transform: translateY(-8px) scale(0.98);
 }
 </style>

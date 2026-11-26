@@ -13,6 +13,7 @@ import { useAuditoriasStore } from './stores/auditoriasStore'
 import { useVencimentosStore } from './stores/vencimentosStore'
 import { useNaoVinculadosStore } from './stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from './stores/estoqueTotalStore'
+import { useRubStore } from './stores/rubStore'
 
 // Uma aba aberta antes do deploy pode pedir um chunk cujo nome ja nao existe.
 window.addEventListener('vite:preloadError', event => {
@@ -43,11 +44,31 @@ demo.then(() => Promise.all([
   auditoriasStore.carregarAuditoriasPersistidas(),
   vencimentosStore.carregarVencimentosPersistidos(),
   useNaoVinculadosStore(pinia).carregar().catch(e => console.error('Erro ao carregar não vinculados', e)),
-  useEstoqueTotalStore(pinia).carregar().catch(e => console.error('Erro ao carregar o estoque total', e))
+  useEstoqueTotalStore(pinia).carregar().catch(e => console.error('Erro ao carregar o estoque total', e)),
+  useRubStore(pinia).carregar().catch(e => console.error('Erro ao carregar os dados do RUB', e))
 ])).finally(() => {
   app.mount('#app')
   iniciarBackupAutomatico()
+  // Aberto pelo favorito "Atualizar painel" (aba do RUB): passa a receber os dados do RUB.
+  // Só no `npm run dev`: com ?rubteste o painel também aceita estar num quadro dentro da página do RUB
+  // (para testar o fluxo inteiro num navegador que abre janelas novas na mesma aba).
+  const embutidoTeste = import.meta.env.DEV && window.parent !== window && new URLSearchParams(location.search).has('rubteste')
+  if (window.opener || embutidoTeste) import('./rub/receptor.js').then(m => m.iniciarReceptorRub({ pinia, router, janela: embutidoTeste ? window.parent : null })).catch(e => console.error('Erro ao iniciar a atualização pelo RUB', e))
 })
+
+// Outra aba do painel recebeu dados do RUB: recarrega o que está na memória desta aba.
+if (typeof BroadcastChannel !== 'undefined') {
+  new BroadcastChannel('painel-dados').onmessage = ({ data }) => {
+    if (data?.tipo !== 'rub-atualizado') return
+    Promise.all([
+      auditoriasStore.carregarAuditoriasPersistidas(),
+      vencimentosStore.carregarVencimentosPersistidos(),
+      useNaoVinculadosStore(pinia).carregar(),
+      useEstoqueTotalStore(pinia).carregar(),
+      useRubStore(pinia).carregar()
+    ]).catch(e => console.error('Erro ao recarregar os dados atualizados pelo RUB', e))
+  }
+}
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

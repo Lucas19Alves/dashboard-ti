@@ -69,6 +69,8 @@ const router = createRouter({
   routes,
   scrollBehavior(to, from, salvo) {
     if (salvo) return salvo
+    // Âncora de seção (ex.: /#atualizar-com-rub).
+    if (/^#[a-z][\w-]{0,60}$/i.test(to.hash || '')) return { el: to.hash, top: 80, behavior: 'smooth' }
     if (to.path === from.path) return false
     return { top: 0 }
   }
