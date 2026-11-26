@@ -1197,7 +1197,7 @@ const acoesCabecalho = computed(() => [
     <div v-if="infoRub" class="ui-container mt-4">
       <div class="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900 ring-1 ring-blue-100">
         <i class="fas fa-plug mr-2 text-blue-600"></i>
-        Atualizada pelo RUB em {{ dataHoraBR(infoRub.atualizadoEm) }}. Índice do RUB: <strong>{{ Number(infoRub.pendentes || 0).toLocaleString('pt-BR') }}</strong> pendentes de {{ Number(infoRub.base || 0).toLocaleString('pt-BR') }} ({{ Number(infoRub.percentual || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) }}%) em {{ infoRub.auditorias }} auditorias por local, {{ infoRub.encerradas }} encerradas.
+        Atualizada pelo RUB em {{ dataHoraBR(infoRub.atualizadoEm) }}. Índice do RUB: <strong>{{ Number(infoRub.pendentes || 0).toLocaleString('pt-BR') }}</strong> pendentes de {{ Number(infoRub.base || 0).toLocaleString('pt-BR') }} ({{ Number(infoRub.percentual || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) }}%) em {{ infoRub.auditorias }} auditorias por local, {{ infoRub.encerradas }} encerradas.<template v-if="auditoria.tipo === 'Ruptura'"> No RUB a ruptura é uma auditoria própria, só com os itens que sobraram da Presença; aqui ela continua a Presença, com o SKU dela ({{ Number(auditoria.sku || 0).toLocaleString('pt-BR') }}), por isso o % é outro.</template>
         <RouterLink to="/auditorias/analise?aba=rub" class="ml-1 font-semibold text-blue-700 underline">Conferir com o RUB</RouterLink>
       </div>
     </div>

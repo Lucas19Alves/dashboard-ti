@@ -19,7 +19,9 @@ export const conferenciaAuditorias = (grupos, auditorias) => (grupos || []).map(
   let situacao = 'Bate'
   if (!a) situacao = 'Falta no painel'
   else if (a.cancelamento) situacao = 'Cancelada no painel'
-  else if (m.pendentes !== g.pendentes || m.total !== g.base) {
+  // Ruptura: o painel usa o SKU da presença da semana (continuação); o RUB, só os itens que sobraram.
+  // Por isso, nela só os pendentes precisam bater.
+  else if (m.pendentes !== g.pendentes || (g.tipo !== 'Ruptura' && m.total !== g.base)) {
     // Auditoria aberta muda entre uma consulta e outra: só é divergência depois de encerrada.
     situacao = g.locais.every(l => l.encerrada) ? 'Diferente' : 'Em andamento'
   }

@@ -34,6 +34,15 @@ export const presencaBaseDaRuptura = (dataRuptura, auditorias = []) => {
     .sort((a, b) => dataISO(b.data).localeCompare(dataISO(a.data)) || (b.id || 0) - (a.id || 0))[0] || null
 }
 
+// SKU da ruptura: o da presença da mesma semana, porque a ruptura continua a presença (o % é sobre
+// tudo o que foi auditado). O RUB trata a ruptura como auditoria própria, com base só nos itens que
+// sobraram (ex.: 2.931); usar essa base daria um % de "auditoria nova" (ex.: 95%).
+export const skuDaRuptura = (dataRuptura, auditorias = [], reserva = 0) => {
+  const base = presencaBaseDaRuptura(dataRuptura, auditorias)
+  const sku = Number(base?.sku) || 0
+  return sku > 0 ? sku : Number(reserva) || 0
+}
+
 // Itens da ruptura sem local recebem o local em que estavam na presença.
 export const completarLocaisPelaPresenca = (dadosRuptura = [], dadosPresenca = []) => {
   const locais = new Map()

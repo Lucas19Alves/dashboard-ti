@@ -371,6 +371,17 @@ const totalAuditorias = computed(() => Array.isArray(store.auditorias) ? store.a
 // Canceladas ficam no histórico, mas não contam nos indicadores.
 const auditoriasAbertas = computed(() => (store.auditoriasValidas || []).filter(a => a.status !== 'fechada'))
 const auditoriasFechadas = computed(() => (store.auditoriasValidas || []).filter(a => a.status === 'fechada'))
+const auditoriasCanceladas = computed(() => (store.auditorias || []).filter(a => a?.cancelamento))
+// Cartão Canceladas: as auditorias com o motivo e a data do cancelamento.
+const linhasCanceladas = computed(() => linhasAuditorias(auditoriasCanceladas.value).map(l => {
+  const c = auditoriasCanceladas.value.find(a => a.id === l.id)?.cancelamento || {}
+  return { ...l, motivo: c.motivo || 'Sem motivo', canceladaEm: String(c.em || '').slice(0, 10) }
+}))
+const COLUNAS_CANCELADAS = [
+  ...COLUNAS_AUDITORIAS.filter(c => !['situacao', 'meta'].includes(c.chave)),
+  { chave: 'motivo', titulo: 'Motivo' },
+  { chave: 'canceladaEm', titulo: 'Cancelada em', formato: v => (v ? v.split('-').reverse().join('/') : '—') }
+]
 
 // Média do % pendente derivada do SKU atual (igual aos cards).
 const parcialMediaGeral = computed(() => resumirAuditorias(store.auditoriasValidas || []).mediaPendente ?? 0)
@@ -689,11 +700,13 @@ const acoesDaAuditoria = a => [
         </template>
       </UiPageHeader>
 
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard title="Auditorias ativas" :value="auditoriasAbertas.length" description="Em andamento no momento." icon="fas fa-play" tone="blue" :itens="linhasAuditorias(auditoriasAbertas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
-        <StatCard title="Auditorias fechadas" :value="auditoriasFechadas.length" description="Concluídas e disponíveis no histórico." icon="fas fa-lock" tone="green" :itens="linhasAuditorias(auditoriasFechadas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
-        <StatCard title="Total de auditorias" :value="totalAuditorias" description="Registradas no sistema." icon="fas fa-clipboard-list" tone="indigo" explicacao="Todas as auditorias registradas, inclusive as canceladas (que ficam no histórico, mas não contam nos resultados)." :itens="linhasAuditorias(store.auditorias)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
-        <StatCard title="Pendente médio" :value="`${parcialMediaGeral.toFixed(1)}%`" :description="`Média de todas as auditorias. Meta: até ${META}%.`" icon="fas fa-chart-line" :tone="parcialMediaGeral > META ? 'amber' : 'green'" explicacao="Média do % pendente das auditorias válidas (as canceladas ficam de fora). Abaixo, o % de cada uma." :itens="linhasAuditorias(store.auditoriasValidas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ordem-inicial="{ chave: 'percentual', direcao: 'desc' }" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+      <!-- Total = ativas + fechadas + canceladas; o pendente médio conta só as válidas. -->
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <StatCard title="Total de auditorias" :value="totalAuditorias" description="Ativas, fechadas e canceladas." icon="fas fa-clipboard-list" tone="indigo" explicacao="Todas as auditorias registradas: as ativas, as fechadas e as canceladas (que ficam no histórico, mas não contam nos resultados)." :itens="linhasAuditorias(store.auditorias)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard title="Ativas" :value="auditoriasAbertas.length" description="Em andamento no momento." icon="fas fa-play" tone="blue" :itens="linhasAuditorias(auditoriasAbertas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard title="Fechadas" :value="auditoriasFechadas.length" description="Concluídas; contam nos resultados." icon="fas fa-lock" tone="green" :itens="linhasAuditorias(auditoriasFechadas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard title="Canceladas" :value="auditoriasCanceladas.length" description="No histórico, fora dos resultados." icon="fas fa-ban" :tone="auditoriasCanceladas.length ? 'amber' : 'green'" explicacao="Auditorias canceladas, com o motivo. Não contam na meta, nas médias nem nas análises; dá para desfazer o cancelamento no menu de cada uma." :itens="linhasCanceladas" :colunas="COLUNAS_CANCELADAS" :facetas="[{ chave: 'tipo', titulo: 'Tipo' }, { chave: 'motivo', titulo: 'Motivo' }]" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
+        <StatCard class="col-span-2 md:col-span-1" title="Pendente médio" :value="`${parcialMediaGeral.toFixed(1)}%`" :description="`Média das válidas. Meta: até ${META}%.`" icon="fas fa-chart-line" :tone="parcialMediaGeral > META ? 'amber' : 'green'" explicacao="Média do % pendente das auditorias válidas (as canceladas ficam de fora). Abaixo, o % de cada uma." :itens="linhasAuditorias(store.auditoriasValidas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" :ordem-inicial="{ chave: 'percentual', direcao: 'desc' }" />
       </div>
 
       <UiTabs v-model="abaAtiva" :items="abasAuditoria" />

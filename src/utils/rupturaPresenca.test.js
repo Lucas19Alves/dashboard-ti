@@ -52,3 +52,13 @@ describe('ruptura como continuação da presença', () => {
     expect(presencaBaseDaRuptura('2026-10-20', auditorias)).toBeNull()
   })
 })
+
+describe('SKU da ruptura', () => {
+  it('usa o SKU da presença da mesma semana (continuação), não a base do RUB', async () => {
+    const { skuDaRuptura } = await import('./rupturaPresenca')
+    const presenca = { id: 1, tipo: 'Presença', data: '2026-11-24', sku: 10847, dados: [{ 'Código': '1' }] }
+    expect(skuDaRuptura('2026-11-25', [presenca], 2931)).toBe(10847)
+    // Sem presença na semana, fica a base que veio (do RUB).
+    expect(skuDaRuptura('2026-12-10', [presenca], 2931)).toBe(2931)
+  })
+})

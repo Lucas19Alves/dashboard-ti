@@ -4,7 +4,7 @@ import { ref, computed, toRaw, markRaw } from 'vue'
 import { db } from '../db/appDb'
 import { registrarAlteracao } from '../utils/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
-import { VERSAO_RUPTURA_PRESENCA, completarLocaisPelaPresenca, presencaBaseDaRuptura } from '../utils/rupturaPresenca'
+import { VERSAO_RUPTURA_PRESENCA, completarLocaisPelaPresenca, presencaBaseDaRuptura, skuDaRuptura } from '../utils/rupturaPresenca'
 import {
   analisarDadosEtiqueta,
   analisarDadosPresenca,
@@ -255,7 +255,36 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
       await new Promise(resolve => setTimeout(resolve, 0))
     }
     await recontarEtiquetasAgora()
+    await ajustarSkuRupturasRubAgora()
     await recalcularRupturasAgora()
+  }
+
+  // Rupturas trazidas do RUB antes da correção ficaram com o SKU do RUB (só os itens que sobraram da
+  // presença) e um % de "auditoria nova". Passam a usar o SKU da presença da semana, como a ruptura
+  // enviada à mão: o % volta a ser a continuação da presença.
+  const ajustarSkuRupturasRubAgora = async () => {
+    const validas = auditorias.value.filter(a => a && !a.cancelamento)
+    const alteradas = []
+    for (const auditoria of auditorias.value) {
+      if (auditoria.tipo !== 'Ruptura' || auditoria.origem !== 'rub' || !auditoria.analise || !Array.isArray(auditoria.dados)) continue
+      const baseRub = Number(auditoria.rub?.base) || 0
+      if (!baseRub || Number(auditoria.sku) !== baseRub) continue
+      const sku = skuDaRuptura(auditoria.data, validas, 0)
+      if (!sku || sku === Number(auditoria.sku)) continue
+      const nova = analisarDadosRuptura(auditoria.dados, sku, { dataReferencia: auditoria.data })
+      auditoria.sku = sku
+      auditoria.analise = semReatividade({ ...auditoria.analise, ...nova })
+      auditoria.parcial = nova.parcialPercentual
+      auditoria.total = nova.totalItens
+      auditoria.metaAlcancada = (nova.parcialPercentual || 0) <= 3.0
+      alteradas.push(auditoria)
+    }
+    if (!alteradas.length) return
+    try {
+      await db.auditorias.bulkPut(alteradas.map(resumoParaBanco))
+    } catch (e) {
+      console.error('Erro ao salvar o SKU das rupturas', e)
+    }
   }
 
   // Etiquetas salvas com a regra antiga (pendente só com "Estoque atual" > 0, o estoque da hora em que a

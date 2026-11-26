@@ -1,5 +1,5 @@
 import { tratarLinhasEtiqueta, tratarLinhasPresenca } from '../utils/processamentoAuditoria'
-import { completarLocaisPelaPresenca, presencaBaseDaRuptura } from '../utils/rupturaPresenca'
+import { completarLocaisPelaPresenca, presencaBaseDaRuptura, skuDaRuptura } from '../utils/rupturaPresenca'
 
 // Planilhas que chegam do RUB entram pelas mesmas regras do upload manual (Auditorias.vue e stores).
 // O RUB é a fonte verdadeira: quando o painel já tem a auditoria do mesmo dia e tipo, os dados do RUB
@@ -70,7 +70,7 @@ const pct = v => `${Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigi
 const dataBR = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 // Diferenças entre o painel e o RUB numa auditoria (para a lista de divergências).
-export const divergenciasDaAuditoria = ({ grupo, analise, anterior }) => {
+export const divergenciasDaAuditoria = ({ grupo, analise, anterior, sku = null }) => {
   const nome = `${grupo.tipo} de ${dataBR(grupo.dia)}`
   const lista = []
   if (grupo.misto) {
@@ -91,7 +91,7 @@ export const divergenciasDaAuditoria = ({ grupo, analise, anterior }) => {
       tipo: 'substituida',
       chave: grupo.chave,
       titulo: `${nome}: planilha enviada à mão substituída pelo RUB`,
-      detalhe: `Antes: ${antes === null ? 'sem análise' : `${antes.toLocaleString('pt-BR')} pendentes`}, SKU ${Number(anterior.sku || 0).toLocaleString('pt-BR')}. Agora (RUB): ${analise.itensPendentes.toLocaleString('pt-BR')} pendentes, SKU ${grupo.base.toLocaleString('pt-BR')}.`
+      detalhe: `Antes: ${antes === null ? 'sem análise' : `${antes.toLocaleString('pt-BR')} pendentes`}, SKU ${Number(anterior.sku || 0).toLocaleString('pt-BR')}. Agora (RUB): ${analise.itensPendentes.toLocaleString('pt-BR')} pendentes, SKU ${Number(sku || grupo.base).toLocaleString('pt-BR')}.`
     })
   }
   if (anterior && anterior.status === 'fechada' && !grupo.encerrada && !anterior.cancelamento) {
@@ -103,7 +103,8 @@ export const divergenciasDaAuditoria = ({ grupo, analise, anterior }) => {
 // Cria ou atualiza a auditoria do painel com a planilha do RUB. Devolve { auditoria, criada, divergencias }.
 export const aplicarAuditoriaRub = async ({ store, grupo, linhas, agora = new Date() }) => {
   const dados = await itensDaPlanilha({ linhas, tipo: grupo.tipo, dia: grupo.dia, auditorias: store.auditoriasValidas, aguardarItens: store.aguardarItens })
-  const sku = grupo.base
+  // Ruptura continua a presença: SKU da presença da semana (o RUB usa só os itens que sobraram).
+  const sku = grupo.tipo === 'Ruptura' ? skuDaRuptura(grupo.dia, store.auditoriasValidas, grupo.base) : grupo.base
   const analise = analisarItens(store, grupo.tipo, dados, sku, grupo.dia)
   const status = grupo.encerrada ? 'fechada' : 'em_andamento'
   const rub = {
@@ -120,7 +121,7 @@ export const aplicarAuditoriaRub = async ({ store, grupo, linhas, agora = new Da
     .filter(a => String(a.data).slice(0, 10) === grupo.dia && a.tipo === grupo.tipo)
     .sort((a, b) => b.id - a.id)
   const anterior = existentes[0] || null
-  const divergencias = divergenciasDaAuditoria({ grupo, analise, anterior })
+  const divergencias = divergenciasDaAuditoria({ grupo, analise, anterior, sku })
   if (existentes.length > 1) {
     divergencias.push({ tipo: 'duplicada', chave: grupo.chave, titulo: `${grupo.tipo} de ${dataBR(grupo.dia)}: ${existentes.length} auditorias no painel`, detalhe: `O RUB atualizou a mais recente (#${anterior.id}). Confira as outras (#${existentes.slice(1).map(a => a.id).join(', #')}) e exclua ou cancele as que sobraram.` })
   }

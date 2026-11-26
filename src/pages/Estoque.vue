@@ -21,6 +21,7 @@ import AbaHistoricoEstoque from '../components/estoque/AbaHistoricoEstoque.vue'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import ImportarEstoqueTotal from '../components/estoque/ImportarEstoqueTotal.vue'
 import CartoesRubEstoque from '../components/rub/CartoesRubEstoque.vue'
+import { useRubStore } from '../stores/rubStore'
 import { formatarData, formatarDataHora } from '../utils/data'
 
 const route = useRoute()
@@ -141,6 +142,12 @@ const CAMPOS = [{ valor: 'local', rotulo: 'Local' }, { valor: 'setor', rotulo: '
 const listasProblemas = () => ({ reincidentes: reincidentes.value, semEstoque: semEstoque.value, parados: parados.value, nuncaLidos: nuncaLidos.value, naoVinculados: naoVinculados.value, suspeitos: suspeitos.value })
 const grupos = computed(() => agruparProblemas(listasProblemas(), campoGrupo.value))
 const locaisTopo = computed(() => agruparProblemas(listasProblemas(), 'local').slice(0, 8))
+// Vínculos do RUB carregados (de onde vem o local de quem não aparece nas auditorias).
+const rubStore = useRubStore()
+const vinculosRub = computed(() => {
+  const linhas = rubStore.lista('vinculos')
+  return { linhas: linhas.length, produtos: new Set(linhas.map(l => String(l.CODIGO ?? '').trim()).filter(Boolean)).size, locais: new Set(linhas.map(l => l.LOCAL)).size, todosLocais: linhas.length > 0 && 'PEGA' in linhas[0], em: rubStore.listas.vinculos?.em || null }
+})
 const maiorGrupo = computed(() => Math.max(1, ...locaisTopo.value.map(g => g.total)))
 const COLUNAS_GRUPO = [
   { chave: 'reincidentes', rotulo: 'Reincidências', aba: 'reincidencias', cor: 'bg-red-500' },
@@ -309,6 +316,7 @@ const relatorioGeral = () => abrirRelatorio({
             </section>
             <section class="ui-card p-5 text-sm leading-relaxed text-slate-600">
               <h2 class="font-semibold text-slate-900">Base do cálculo</h2>
+              <p class="mt-1"><b class="text-slate-800">Vínculos do RUB:</b> <template v-if="vinculosRub.linhas">{{ int(vinculosRub.produtos) }} produtos em {{ int(vinculosRub.locais) }} locais{{ vinculosRub.todosLocais ? ' (todos os locais ativos)' : ' (só locais de venda: atualize pelo RUB)' }}, de {{ dataHora(vinculosRub.em) }}. É de onde vem o local de quem não aparece nas auditorias.</template><template v-else>ainda não vieram. Atualize pelo RUB para cada item ter o local em que está vinculado.</template></p>
               <p v-if="total" class="mt-1"><b class="text-slate-800">Estoque total:</b> {{ int(total.size) }} itens da planilha de {{ dataHora(infoEstoqueTotal?.importadoEm) }}. Só entram os itens dela, com o estoque e os dias sem venda dela.</p>
               <p class="mt-1">{{ indice.auditorias }} auditorias de Presença e Ruptura, de {{ br(indice.primeiraData) }} a {{ br(indice.ultimaData) }}. Leituras e local vêm dos itens que apareceram desde a última Presença ({{ br(indice.inicioCiclo) }}).</p>
               <p class="mt-2">"Lido não pertence" não conta como leitura: o local vinculado continuou vazio.</p>

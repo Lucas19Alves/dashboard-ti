@@ -242,7 +242,8 @@
       for (var i = 0; i < pegas.length; i++) {
         if (avisar) avisar('Vínculos do local ' + pegas[i].CODIGO + ' (' + (i + 1) + ' de ' + pegas.length + ')')
         var prods = await listar(p, 'listprod', { pai: pegas[i] })
-        prods.forEach(function (r) { out.push(Object.assign({ LOCAL: pegas[i].CODIGO, ID_LOCAL: pegas[i].ID_LOCAL, PEGA: pegas[i].PEGA }, r)) })
+        // O local vai por último: um campo do produto com o mesmo nome não pode trocar o local.
+        prods.forEach(function (r) { out.push(Object.assign({}, r, { LOCAL: pegas[i].CODIGO, ID_LOCAL: pegas[i].ID_LOCAL, PEGA: pegas[i].PEGA })) })
       }
       return out
     },
