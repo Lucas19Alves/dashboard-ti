@@ -3,10 +3,15 @@ import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
-import { LIMIAR_PARADO_DIAS, LIMIAR_REINCIDENCIA_DIAS, estoqueParado, indexarEstoque, locaisConhecidos, reincidencias, semEstoqueNoSistema, validadePorCodigo } from '../utils/estoque/problemasEstoque'
+import { LIMIAR_PARADO_DIAS, LIMIAR_REINCIDENCIA_DIAS, MINIMO_REINCIDENCIAS_RUB, reincidenciasDoRub, estoqueParado, indexarEstoque, locaisConhecidos, reincidencias, semEstoqueNoSistema, validadePorCodigo } from '../utils/estoque/problemasEstoque'
 import { useRubStore } from '../stores/rubStore'
-import { cruzarEstoqueTotal, insumosNaPlanilha, mapaEstoqueTotal, nuncaLidosNaPlanilha } from '../utils/estoque/estoqueTotal'
+import { useProdutos } from './useProdutos'
+import { cruzarEstoqueTotal, insumosNaPlanilha, nuncaLidosNaPlanilha } from '../utils/estoque/estoqueTotal'
 import { indexarHistorico, vinculosSuspeitos } from '../utils/estoque/naoVinculados'
+
+// Campos que a base única atualiza num item de outra lista.
+const CAMPOS_ATUAIS = ['estoque', 'unidade', 'diasSemVenda', 'ultimaVenda', 'ultimaCompra']
+const pick = p => (p ? Object.fromEntries(CAMPOS_ATUAIS.filter(c => p[c] !== undefined && p[c] !== null && p[c] !== '').map(c => [c, p[c]])) : {})
 
 // Limiares escolhidos na tela, lembrados neste navegador.
 const ler = (chave, padrao) => {
@@ -15,6 +20,9 @@ const ler = (chave, padrao) => {
 export const limiarReincidencia = ref(ler('dashboard_ti_estoque_limiar_reincidencia', LIMIAR_REINCIDENCIA_DIAS))
 export const limiarParado = ref(ler('dashboard_ti_estoque_limiar_parado', LIMIAR_PARADO_DIAS))
 watch(limiarReincidencia, v => { try { localStorage.setItem('dashboard_ti_estoque_limiar_reincidencia', String(v)) } catch {} })
+// Com a lista do RUB: a partir de quantas vezes pendente (o RUB usa "mais que 2").
+export const minimoReincidenciasRub = ref(ler('dashboard_ti_estoque_minimo_reincidencias_rub', MINIMO_REINCIDENCIAS_RUB))
+watch(minimoReincidenciasRub, v => { try { localStorage.setItem('dashboard_ti_estoque_minimo_reincidencias_rub', String(v)) } catch {} })
 watch(limiarParado, v => { try { localStorage.setItem('dashboard_ti_estoque_limiar_parado', String(v)) } catch {} })
 
 // Uma instância só para o app inteiro: Início, Estoque e Não vinculados usam os mesmos cálculos,
@@ -36,14 +44,22 @@ const criarAnalise = () => {
 
   const indice = computed(() => indexarEstoque(auditorias.auditoriasValidas))
   const historico = computed(() => indexarHistorico(auditorias.auditoriasValidas))
-  // Planilha de estoque total: quando existe, é a base das listas (só os itens dela, com o estoque dela).
-  const total = computed(() => (estoqueTotalStore.itens.length ? mapaEstoqueTotal(estoqueTotalStore.itens) : null))
+  // Estoque total: quando existe, é a base das listas (só os itens dele). Cada item vem da base única de
+  // produtos: estoque, vendas e compras mais recentes entre o estoque total e as listas do RUB, e dias sem
+  // venda calculados pela última venda.
+  const produtos = useProdutos()
+  const total = computed(() => produtos.doEstoque.value)
   const infoEstoqueTotal = computed(() => estoqueTotalStore.info)
 
-  const reincidentes = computed(() => reincidencias(indice.value, { limiar: limiarReincidencia.value, total: total.value, locais: locais.value }))
+  // Reincidências: a lista do RUB (mesmo número da tela do RUB) quando existe; senão, o cálculo das auditorias.
+  const reincidenciasPeloRub = computed(() => Boolean(rub.listas.reincidencias))
+  const reincidentes = computed(() => (reincidenciasPeloRub.value
+    ? reincidenciasDoRub(rub.lista('reincidencias'), { minimo: minimoReincidenciasRub.value, indice: indice.value, total: total.value, locais: locais.value })
+    : reincidencias(indice.value, { limiar: limiarReincidencia.value, total: total.value, locais: locais.value })))
   const semEstoque = computed(() => semEstoqueNoSistema(indice.value, { total: total.value, locais: locais.value }))
   const parados = computed(() => estoqueParado(indice.value, vencimentos.itens, { limiar: limiarParado.value, total: total.value, locais: locais.value }))
-  const naoVinculados = computed(() => naoVinculadosStore.itens.filter(i => i.status !== 'resolvido'))
+  // Não vinculados com estoque e vendas atualizados pela base única (a planilha deles é de um dia só).
+  const naoVinculados = computed(() => naoVinculadosStore.itens.filter(i => i.status !== 'resolvido').map(i => ({ ...i, ...pick(produtos.produto(i.codigo)) })))
   const suspeitos = computed(() => vinculosSuspeitos(null, { historico: historico.value }))
   // Insumos (setor OUTROS): ficam numa aba própria, fora das listas de problemas.
   const insumos = computed(() => insumosNaPlanilha({ total: total.value, indice: indice.value }))
@@ -85,6 +101,6 @@ const criarAnalise = () => {
 
   return {
     carregando, indice, total, infoEstoqueTotal, reincidentes, semEstoque, parados, nuncaLidos, insumos, zeradosResolvidos,
-    naoVinculados, suspeitos, prioridades, itensEstoque, problemasPorCodigo, resumo, limiarReincidencia, limiarParado, locais
+    naoVinculados, suspeitos, prioridades, itensEstoque, problemasPorCodigo, resumo, limiarReincidencia, minimoReincidenciasRub, reincidenciasPeloRub, limiarParado, locais
   }
 }

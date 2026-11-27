@@ -41,8 +41,16 @@ export const historicoNasFotos = (fotos, codigo) => {
 // ---------- Linha do tempo do item ----------
 // Eventos em ordem decrescente de data: { data, tipo, titulo, detalhe, tom, futuro? }.
 // tom: bom | ruim | alerta | neutro
-export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], naoVinculado = null, tarefas = [], hoje = hojeISO() } = {}) => {
+export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], naoVinculado = null, tarefas = [], produto = null, hoje = hojeISO() } = {}) => {
   const ev = []
+  // Entradas por local (RUB): o recebimento entra no trânsito e depois passa para a loja.
+  for (const l of produto?.locaisForaDaVenda || []) {
+    if (!l.ultimaEntrada) continue
+    const transito = /^TS\b|tr[aâ]nsito/i.test(l.local)
+    const qtd = l.quantidade > 0 ? ` Hoje há ${numero(l.quantidade, 3)}${l.unidade ? ` ${l.unidade.toLowerCase()}` : ''} lá.` : ' Já saiu de lá.'
+    if (/^LJ\b/i.test(l.local)) ev.push({ data: l.ultimaEntrada, tipo: 'entrada', titulo: 'Entrada na loja', detalhe: 'Última vez que entrou estoque disponível para venda.', tom: 'bom' })
+    else ev.push({ data: l.ultimaEntrada, tipo: 'transito', titulo: transito ? 'Recebido (entrou no trânsito)' : `Entrou em ${l.local.replace(/^[A-Z]{2} - /, '')}`, detalhe: (transito ? 'Mercadoria recebida, ainda não liberada para a loja.' : 'Estoque guardado fora da venda.') + qtd, tom: l.quantidade > 0 ? 'alerta' : 'neutro' })
+  }
   for (let k = 1; k < fotosItem.length; k++) {
     const a = fotosItem[k - 1]
     const b = fotosItem[k]
@@ -96,6 +104,7 @@ export const vendaDiaria = (fotosItem) => {
 export const diagnosticoDoItem = (ctx) => {
   const { t = null, r = null, fotosItem = [], validades = [], naoVinculado = null, faltaGondola = new Set(), negativo = new Set(), hoje = hojeISO() } = ctx || {}
   const codigo = t?.codigo || r?.codigo || naoVinculado?.codigo
+  const transito = num(t?.transito)
   const estoque = t ? num(t.estoque) : num(r?.estoque)
   const diasSemVenda = t?.diasSemVenda ?? r?.diasSemVenda ?? null
   const ultimaCompra = t?.ultimaCompra || r?.ultimaCompra || ''
@@ -104,6 +113,14 @@ export const diagnosticoDoItem = (ctx) => {
   const { venda } = vendaDiaria(fotosItem)
   const diasDesdeCompra = ultimaCompra && /^\d{4}-\d{2}-\d{2}/.test(ultimaCompra) ? diasEntre(ultimaCompra.slice(0, 10), hoje) : null
 
+  if (transito > 0) {
+    const dias = t.entradaTransito ? Math.max(0, diasEntre(t.entradaTransito, hoje)) : null
+    const quanto = `${numero(transito, 3)}${t.unidade ? ` ${String(t.unidade).toLowerCase()}` : ''}`
+    if (dias === null || dias >= 1) add('parado-no-transito', 'Recebido e parado no trânsito', `${quanto} em trânsito${dias !== null ? ` desde ${t.entradaTransito.split('-').reverse().join('/')} (${dias} dia(s))` : ''}: já chegou, mas não está disponível para venda.`, 'Conferir o recebimento e liberar para a loja.', estoque > 0 && !faltaGondola.has(codigo) ? 2 : 3)
+    else add('chegou-hoje', 'Chegou hoje (em trânsito)', `${quanto} recebidos hoje, ainda no trânsito.`, 'Liberar para a loja assim que conferir.', 1)
+  }
+  const outros = (t?.locaisForaDaVenda || []).filter(l => l.quantidade > 0 && !/^LJ\b|^TS\b|tr[aâ]nsito/i.test(l.local))
+  if (outros.length) add('fora-da-venda', 'Estoque fora da venda', outros.map(l => `${numero(l.quantidade, 3)} em ${l.local.replace(/^[A-Z]{2} - /, '')}`).join(', ') + '.', 'Dar destino: devolver a troca, liberar a reserva ou resolver o recall.', 1)
   if (negativo.has(codigo)) add('negativo', 'Estoque negativo no sistema', `O sistema mostra ${numero(estoque, 3)}.`, 'Conferir a contagem e ajustar no RUB.', 3)
   if (r?.situacao === 'lidoSemEstoque') add('gondola-sem-sistema', 'Na gôndola, mas o sistema diz zero', `Lido em ${r.ultimaLeitura?.split('-').reverse().join('/') || '—'} com estoque zerado${r.semEstoqueVezes > 1 ? ` (${r.semEstoqueVezes} auditorias seguidas)` : ''}.`, 'Lançar a nota de entrada ou ajustar o estoque.', 3)
   if (estoque > 0 && faltaGondola.has(codigo)) {
@@ -137,6 +154,7 @@ export const etapaDoItem = ({ t = null, r = null, faltaGondola = new Set(), naoV
   const codigo = t?.codigo || r?.codigo
   const estoque = t ? num(t.estoque) : num(r?.estoque)
   if (naoVinculado && naoVinculado.status !== 'resolvido') return { etapa: 'sem-local', rotulo: 'Sem local' }
+  if (!(estoque > 0) && num(t?.transito) > 0) return { etapa: 'transito', rotulo: 'Em trânsito (recebido)' }
   if (!(estoque > 0)) return { etapa: 'sem-estoque', rotulo: 'Sem estoque' }
   if (faltaGondola.has(codigo)) return { etapa: 'deposito', rotulo: 'No depósito' }
   if (r?.situacao === 'lido') return { etapa: 'gondola', rotulo: 'Na gôndola' }
@@ -186,21 +204,32 @@ export const previsaoVaiFaltar = (giro, { dias = 3 } = {}) => (giro || [])
   .filter(g => g.venda > 0 && g.cobertura !== null && g.cobertura <= dias && g.diasObservados >= 7)
   .map(g => ({ codigo: g.codigo, produto: g.produto, setor: g.setor, estoque: g.estoque, unidade: g.unidade, venda: g.venda, cobertura: g.cobertura, zeraEm: g.zeraEm }))
 
-// Vence antes de vender: validade × venda diária. vendas: Map código → venda por dia.
-export const previsaoVenceAntes = ({ validades = [], vendas = new Map(), custos = new Map(), hoje = hojeISO() } = {}) => {
-  const linhas = []
+// Vence antes de vender: validade mais próxima × venda diária, para itens que vendem.
+// vendas: Map código → venda por dia (das fotos). estoques: Map código → { estoque, unidade } do
+// estoque total, na mesma unidade da venda (a planilha de validades traz itens de peso em gramas).
+// Sem venda o item não entra aqui (é o alerta "vence e não vende"); validade só até `horizonte` dias.
+export const previsaoVenceAntes = ({ validades = [], vendas = new Map(), estoques = new Map(), custos = new Map(), hoje = hojeISO(), horizonte = 30 } = {}) => {
+  const proxima = new Map() // código → validade mais próxima ainda não vencida
   for (const v of validades) {
-    if (!v._validadeISO || v._validadeISO < hoje) continue
-    const estoque = num(v._estoque)
-    if (!(estoque > 0)) continue
-    const venda = vendas.get(String(v._codigo).trim())
-    if (venda === undefined || venda === null) continue
-    const dias = diasEntre(hoje, v._validadeISO)
-    const sobra = estoque - venda * dias
-    if (sobra < 1) continue
-    linhas.push({ codigo: String(v._codigo).trim(), produto: v._produto, setor: v._setor, validade: v._validadeISO, dias, estoque, venda, sobra: Math.round(sobra), valor: (custos.get(String(v._codigo).trim()) || 0) * sobra })
+    const codigo = String(v._codigo ?? '').trim()
+    if (!codigo || !v._validadeISO || v._validadeISO < hoje) continue
+    const atual = proxima.get(codigo)
+    if (!atual || v._validadeISO < atual._validadeISO) proxima.set(codigo, v)
   }
-  return linhas.sort((a, b) => a.dias - b.dias || b.sobra - a.sobra)
+  const linhas = []
+  for (const [codigo, v] of proxima) {
+    const venda = vendas.get(codigo)
+    if (!(venda > 0)) continue
+    const dias = diasEntre(hoje, v._validadeISO)
+    if (dias > horizonte) continue
+    const base = estoques.get(codigo)
+    const estoque = base ? num(base.estoque) : num(v._estoque)
+    if (!(estoque > 0)) continue
+    const sobra = estoque - venda * dias
+    if (sobra <= 0 || sobra < venda) continue // sobra menor que um dia de venda é ruído
+    linhas.push({ codigo, produto: v._produto, setor: v._setor, unidade: base?.unidade || '', validade: v._validadeISO, dias, estoque, venda, sobra, valor: (custos.get(codigo) || 0) * sobra })
+  }
+  return linhas.sort((a, b) => a.dias - b.dias || b.valor - a.valor)
 }
 
 // Perda do mês: ritmo das baixas do mês até hoje, projetado até o fim do mês, comparado com os 30 dias anteriores.

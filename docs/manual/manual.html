@@ -401,7 +401,7 @@
     <tr><th style="width:26%">Lista</th><th>O que é e o que fazer</th></tr>
     <tr><td>Falta na gôndola</td><td>Tem estoque no depósito e nada na área de venda: abastecer, começando pelo que mais vende.</td></tr>
     <tr><td>Estoque negativo</td><td>Saldo abaixo de zero no sistema: conferir e ajustar o estoque.</td></tr>
-    <tr><td>Reincidências</td><td>Itens com estoque que não são lidos há 14 dias ou mais. O diagnóstico diz se vende, se foi achado em outro local ou se o estoque provavelmente não existe.</td></tr>
+    <tr><td>Reincidências</td><td>Os mesmos itens da tela Reincidências do RUB: pendentes (não achados no local) em mais de 2 auditorias nos últimos 6 meses, então o número bate com o RUB. O diagnóstico diz se vende, se foi achado em outro local ou se o estoque provavelmente não existe.</td></tr>
     <tr><td>Estoque zerado</td><td>Lidos na gôndola com estoque zero no sistema: falta lançar a entrada ou ajustar.</td></tr>
     <tr><td>Parados</td><td>Com estoque e muitos dias sem venda, cruzados com a validade.</td></tr>
     <tr><td>Nunca lidos</td><td>Com estoque e que nunca apareceram numa auditoria.</td></tr>
@@ -418,7 +418,7 @@
   <div class="exemplo"><b>Exemplo · rotina de 15 minutos</b><br>
     1) Em <b>Onde agir</b>, ordene por local e veja o corredor com mais problemas. 2) Gere a <b>Lista de conferência</b> desse corredor. 3) Na loja, confira cada item: achou, abastece; não achou, avise para ajustar o estoque. 4) Na próxima Presença, os itens resolvidos saem das listas sozinhos.
   </div>
-  <p><b>Consultar item</b> abre a ficha do produto: onde ele está (sem local, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia, quantos dias o estoque dura e a <b>linha do tempo</b> com entradas, vendas, quedas de estoque, auditorias, validades e local.</p>
+  <p><b>Consultar item</b> abre a ficha do produto: onde ele está (sem local, em trânsito, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia, quantos dias o estoque dura e a <b>linha do tempo</b> com entradas, vendas, quedas de estoque, auditorias, validades e local.</p>
   <h2>Perdas</h2>
   <figure><img src="img/54-estoque-perdas.jpg" alt=""><figcaption>Estoque › Perdas: baixas por motivo (inclusive vencimento), produtos fora da venda e a lista das baixas.</figcaption></figure>
 </section>
@@ -428,6 +428,7 @@
   <p>No topo de Estoque, Vencimentos e Análise aparecem até três alertas sobre o que está para acontecer. Cada um diz o que fazer e em que se baseia; clique para ver os itens. Tudo é calculado neste navegador: nenhum dado sai dele.</p>
   <table>
     <tr><th style="width:26%">Alerta</th><th>Como é calculado e o que fazer</th></tr>
+    <tr><td>Parados no trânsito</td><td>Mercadoria recebida (entrou no local Trânsito do RUB) e ainda não liberada para a loja, com a data de entrada. Os sem estoque na loja aparecem em destaque: são vendas perdidas até liberar.</td></tr>
     <tr><td>Vai faltar em até 3 dias</td><td>Venda diária pela queda do estoque entre as fotos diárias; o estoque acaba antes de 3 dias. Confirmar pedido ou transferência.</td></tr>
     <tr><td>Vence antes de vender</td><td>Validade × venda diária: sobra estoque na data. Rebaixar ou expor na frente agora.</td></tr>
     <tr><td>Vence logo e não vende</td><td>Vence em até 3 dias e o estoque não cai: conferir na gôndola, a rebaixa sozinha pode não resolver.</td></tr>
@@ -438,6 +439,9 @@
   </table>
   <div class="exemplo"><b>Exemplo · a previsão confere a si mesma</b><br>
     Hoje o painel prevê que 8 itens vão faltar até sexta. Nas fotos dos dias seguintes ele confere: se o estoque zerou, acertou; se não zerou, errou; se chegou mercadoria no meio, a previsão é anulada. O alerta passa a mostrar “Acerto desta previsão: 75% em 40 conferidas (confiança alta)”.
+  </div>
+  <div class="exemplo"><b>Dados sempre atuais</b><br>
+    O mesmo produto chega ao painel por vários caminhos (estoque total, listas do RUB). O painel junta tudo e fica com o dado mais recente de cada campo. Por exemplo, os dias sem venda são calculados pela última venda: nenhuma lista fica com "—" quando a data é conhecida.
   </div>
   <p>As previsões melhoram com o tempo: cada atualização pelo RUB guarda uma foto do estoque por dia, e são essas fotos que mostram o que vendeu, o que entrou e o que sumiu.</p>
 </section>

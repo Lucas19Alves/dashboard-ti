@@ -35,7 +35,7 @@ const diagnosticos = computed(() => {
 })
 const mostrarTudo = ref(false)
 const eventos = computed(() => (mostrarTudo.value ? analise.value.linhaDoTempo : analise.value.linhaDoTempo.slice(0, 12)))
-const COR_ETAPA = { 'sem-local': 'bg-blue-50 text-blue-800', deposito: 'bg-amber-50 text-amber-800', 'nao-achado': 'bg-red-50 text-red-700', gondola: 'bg-emerald-50 text-emerald-700', estoque: 'bg-slate-100 text-slate-700', 'sem-estoque': 'bg-slate-100 text-slate-500' }
+const COR_ETAPA = { 'sem-local': 'bg-blue-50 text-blue-800', transito: 'bg-violet-50 text-violet-800', deposito: 'bg-amber-50 text-amber-800', 'nao-achado': 'bg-red-50 text-red-700', gondola: 'bg-emerald-50 text-emerald-700', estoque: 'bg-slate-100 text-slate-700', 'sem-estoque': 'bg-slate-100 text-slate-500' }
 const COR_EVENTO = { bom: 'bg-emerald-500', ruim: 'bg-red-500', alerta: 'bg-amber-500', neutro: 'bg-slate-400' }
 const GRAVIDADE = { 3: 'border-red-200 bg-red-50/60', 2: 'border-amber-200 bg-amber-50/60', 1: 'border-slate-200 bg-slate-50' }
 

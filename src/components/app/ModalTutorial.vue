@@ -151,7 +151,7 @@ const PASSOS = [
       ['Estoque da loja', 'Todos os itens da planilha com local, situação na última auditoria, validade e problemas. Filtre por situação, setor e local e exporte em CSV. As subabas Insumos e Histórico ficam aqui.'],
       ['Histórico', 'Cada planilha importada vira uma foto do estoque. Veja se os parados e o valor parado sobem ou descem, a projeção para as próximas 4 semanas e quantos dias o estoque de cada item dura. Planilhas de dias anteriores também podem ser importadas.'],
       ['Problemas', 'Uma subaba para cada lista: reincidências, falta na gôndola, estoque zerado, estoque negativo, parados, nunca lidos e não vinculados.'],
-      ['Reincidências', 'Itens com estoque que não são lidos há 14 dias ou mais (dá para mudar para 21, 30 ou 60). O diagnóstico diz se o item vende, se foi achado em outro local ou se o estoque provavelmente não existe.'],
+      ['Reincidências', 'Com a atualização pelo RUB, são os mesmos itens da tela Reincidências do RUB: pendentes (não achados no local) em mais de 2 auditorias nos últimos 6 meses, então o número bate com o RUB. Sem o RUB, o painel conta os itens com estoque sem leitura há 14 dias ou mais. O diagnóstico diz se o item vende, se foi achado em outro local ou se o estoque provavelmente não existe.'],
       ['Estoque zerado', 'Itens lidos na gôndola com estoque zerado no sistema: falta lançar a entrada ou ajustar.'],
       ['Parados', 'Itens com estoque e 30+ dias sem venda, cruzados com as validades.'],
       ['Nunca lidos', 'Itens com estoque, comprados antes da última Presença, que nunca apareceram em nenhuma auditoria. Os que chegaram depois da última auditoria ficam de fora (ainda não houve como ler); os sem local estão em Não vinculados; os que já foram auditados e saíram da Presença entram nas Reincidências.'],
@@ -160,7 +160,8 @@ const PASSOS = [
       ['Botões', 'Cada tela tem uma ação principal em destaque; as outras ficam em "⋯ Mais" (Dados, Exportar; Limpar sempre por último). Todas também aparecem na busca rápida (Ctrl+K), em "Nesta tela".'],
       ['Onde agir', 'Os problemas somados por local, setor ou fornecedor. Clique num número para ver os itens. Lista de conferência imprime os itens de cada local, na ordem dos corredores, para conferir na loja.'],
       ['Perdas', 'Todas as baixas dos últimos 30 dias no RUB, por motivo (inclusive vencimento), e os produtos em locais fora da venda (troca, reserva, trânsito...).'],
-      ['Consultar item', 'Busque um código ou nome para ver a ficha do produto: onde ele está (sem local, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia e a linha do tempo com entradas, vendas, quedas, auditorias e validades.']
+      ['Dados sempre atuais', 'O mesmo produto chega por vários caminhos (estoque total, listas do RUB). O painel junta tudo e fica com o dado mais recente de cada campo; os dias sem venda são calculados pela última venda.'],
+      ['Consultar item', 'Busque um código ou nome para ver a ficha do produto: onde ele está (sem local, em trânsito, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia e a linha do tempo com entradas, vendas, quedas, auditorias e validades.']
     ]
   },
   {
@@ -170,6 +171,7 @@ const PASSOS = [
     resumo: 'O painel avisa o que está para acontecer, sempre dizendo em que se baseia. Tudo é calculado neste navegador; nenhum dado sai dele.',
     itens: [
       ['De onde vem', 'Das fotos diárias do estoque (cada atualização pelo RUB guarda uma), das auditorias, das validades e das baixas do RUB. Quanto mais dias de fotos, melhores as previsões.'],
+      ['Parado no trânsito', 'Mercadoria recebida (entrou no local Trânsito do RUB) que ainda não foi liberada para a loja. O alerta mostra desde quando e destaca os que estão sem estoque na loja: são vendas perdidas até liberar.'],
       ['Vai faltar', 'Itens que vendem todo dia e cujo estoque acaba em até 3 dias. Confirme pedido ou transferência.'],
       ['Vence antes de vender', 'No ritmo atual de venda sobra estoque na data da validade. Rebaixe ou exponha na frente agora.'],
       ['Saiu sem venda', 'O estoque caiu sem venda e sem compra: perda, troca, ajuste ou furto que não aparece nas baixas.'],

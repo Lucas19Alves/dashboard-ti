@@ -1,4 +1,5 @@
 <script setup>
+import { GLOSSARIO, explicar } from '../utils/glossario'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useVencimentosStore } from '../stores/vencimentosStore'
@@ -498,9 +499,9 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
   
           <!-- Números do dia: um conjunto só, sem repetir número. Monitorados vai no subtítulo. -->
           <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard title="Vencidos" :value="resumo.vencidos" description="Retirar da venda hoje." icon="fas fa-triangle-exclamation" tone="red" :critical="resumo.vencidos > 0" explicacao="Tirar da venda e registrar a perda no RUB." :itens="store.itens.filter(i => i._prazo === 'vencidos')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
-            <StatCard title="Vencem hoje" :value="resumo.hoje" description="Rebaixar e expor na frente." icon="fas fa-sun" tone="amber" :itens="store.itens.filter(i => i._prazo === 'hoje')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
-            <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" description="Planejar rebaixa e giro." icon="fas fa-hourglass-half" tone="amber" :itens="store.itens.filter(i => i._prazo === 'ate3')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <StatCard title="Vencidos" :value="resumo.vencidos" :description="GLOSSARIO.vencidos.oQueE" icon="fas fa-triangle-exclamation" tone="red" :critical="resumo.vencidos > 0" :explicacao="`${explicar('vencidos')} Registre a perda no RUB.`" :itens="store.itens.filter(i => i._prazo === 'vencidos')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <StatCard title="Vencem hoje" :value="resumo.hoje" description="Último dia de validade: rebaixar e expor na frente." icon="fas fa-sun" tone="amber" :explicacao="explicar('vencemHoje')" :itens="store.itens.filter(i => i._prazo === 'hoje')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" :description="GLOSSARIO.vencemAte3.oQueE" icon="fas fa-hourglass-half" tone="amber" :explicacao="explicar('vencemAte3')" :itens="store.itens.filter(i => i._prazo === 'ate3')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
             <CartoesRubValidades />
           </div>
           <InsightsTela tela="vencimentos" />

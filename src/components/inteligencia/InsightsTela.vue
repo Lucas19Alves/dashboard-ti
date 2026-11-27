@@ -13,10 +13,11 @@ const router = useRouter()
 const { insights } = useInteligencia()
 const lista = computed(() => (insights.value[props.tela] || []).slice(0, 3))
 const aberto = ref(null)
+// A gravidade aparece só na cor do ícone (sem faixa colorida no card).
 const TOM = {
-  ruim: { borda: 'border-l-red-500', icone: 'text-red-600 bg-red-50' },
-  alerta: { borda: 'border-l-amber-500', icone: 'text-amber-600 bg-amber-50' },
-  neutro: { borda: 'border-l-blue-500', icone: 'text-blue-600 bg-blue-50' }
+  ruim: { icone: 'text-red-600 bg-red-50' },
+  alerta: { icone: 'text-amber-600 bg-amber-50' },
+  neutro: { icone: 'text-blue-600 bg-blue-50' }
 }
 const abrir = (i) => {
   if (i.lista) aberto.value = i
@@ -28,7 +29,7 @@ const abrir = (i) => {
   <section v-if="lista.length" aria-label="Previsões e alertas" class="space-y-2">
     <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Previsões e alertas</p>
     <div class="grid gap-3" :class="lista.length === 1 ? '' : lista.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'">
-      <button v-for="i in lista" :key="i.id" type="button" class="ui-card ui-card-hover flex items-start gap-3 border-l-4 p-4 text-left" :class="(TOM[i.tom] || TOM.neutro).borda" @click="abrir(i)">
+      <button v-for="i in lista" :key="i.id" type="button" class="ui-card ui-card-hover flex items-start gap-3 p-4 text-left" @click="abrir(i)">
         <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" :class="(TOM[i.tom] || TOM.neutro).icone"><i :class="i.icone" aria-hidden="true"></i></span>
         <span class="min-w-0">
           <span class="block text-sm font-semibold text-slate-900">{{ i.titulo }}</span>

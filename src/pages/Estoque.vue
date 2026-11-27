@@ -26,13 +26,14 @@ import StatCard from '../components/ui/StatCard.vue'
 import InsightsTela from '../components/inteligencia/InsightsTela.vue'
 import { useRubStore } from '../stores/rubStore'
 import { formatarData, formatarDataHora } from '../utils/data'
+import { GLOSSARIO, oQueE, explicar } from '../utils/glossario'
 import { inteiro, reais, reaisInteiros } from '../utils/formato'
 
 const route = useRoute()
 const router = useRouter()
 const {
   carregando, indice, total, infoEstoqueTotal, reincidentes, semEstoque, parados, nuncaLidos, insumos, zeradosResolvidos,
-  naoVinculados, suspeitos, prioridades, problemasPorCodigo, resumo, limiarReincidencia, limiarParado, locais
+  naoVinculados, suspeitos, prioridades, problemasPorCodigo, resumo, limiarReincidencia, minimoReincidenciasRub, reincidenciasPeloRub, limiarParado, locais
 } = useAnaliseEstoque()
 const mostrarImportar = ref(false)
 const fotosEstoque = computed(() => useEstoqueTotalStore().fotos)
@@ -112,24 +113,28 @@ const dataHora = iso => formatarDataHora(iso)
 const diasPlanilha = computed(() => (infoEstoqueTotal.value?.importadoEm ? Math.floor((Date.now() - Date.parse(infoEstoqueTotal.value.importadoEm)) / 86400000) : null))
 // Quatro cartões por tipo de ação. O número é de produtos distintos: o mesmo item em duas listas conta uma vez.
 // Ao clicar, abre a divisão (cada parte leva à sua lista em Problemas).
+// Como a reincidência é contada, em palavras (cartões e relatório).
+const criterioReincidencia = computed(() => (reincidenciasPeloRub.value
+  ? `Pendentes em mais de ${minimoReincidenciasRub.value - 1} auditorias nos últimos 6 meses, como no RUB.`
+  : `Sem leitura há ${limiarReincidencia.value}+ dias.`))
 const distintos = (...listas) => new Set(listas.flat().map(l => String(l?.codigo ?? ''))).size
 const cartoes = computed(() => [
-  { rotulo: 'Não achados', icone: 'fas fa-magnifying-glass', tom: 'red', explicacao: 'Itens com estoque que a loja não acha na área de venda.', partes: [
-    { aba: 'reincidencias', rotulo: 'Reincidências', itens: reincidentes.value, nota: `com estoque e sem leitura há ${limiarReincidencia.value}+ dias${resumo.value.custoReincidentes ? `, ${reaisInteiros(resumo.value.custoReincidentes)} em estoque` : ''}` },
-    ...(temFaltaGondola.value ? [{ aba: 'falta-gondola', rotulo: 'Falta na gôndola', itens: faltaGondola.value, nota: 'estoque só no depósito, nada na área de venda (RUB)' }] : [])
+  { rotulo: 'Não achados', chave: 'naoAchados', icone: 'fas fa-magnifying-glass', tom: 'red', partes: [
+    { aba: 'reincidencias', rotulo: 'Reincidências', itens: reincidentes.value, nota: `${oQueE('reincidencias')} ${criterioReincidencia.value}${resumo.value.custoReincidentes ? `; ${reaisInteiros(resumo.value.custoReincidentes)} em estoque` : ''}.` },
+    ...(temFaltaGondola.value ? [{ aba: 'falta-gondola', rotulo: 'Falta na gôndola', itens: faltaGondola.value, nota: oQueE('faltaGondola') }] : [])
   ] },
-  { rotulo: 'Saldo errado', icone: 'fas fa-scale-unbalanced', tom: 'amber', explicacao: 'O estoque do sistema não bate com o que a loja tem.', partes: [
-    { aba: 'sem-estoque', rotulo: 'Estoque zerado na gôndola', itens: semEstoque.value, nota: 'lidos na gôndola com estoque zerado no sistema' },
-    ...(temNegativo.value ? [{ aba: 'negativo', rotulo: 'Estoque negativo', itens: negativo.value, nota: 'saldo abaixo de zero no sistema (RUB)' }] : [])
+  { rotulo: 'Saldo errado', chave: 'saldoErrado', icone: 'fas fa-scale-unbalanced', tom: 'amber', partes: [
+    { aba: 'sem-estoque', rotulo: 'Estoque zerado na gôndola', itens: semEstoque.value, nota: oQueE('zerados') },
+    ...(temNegativo.value ? [{ aba: 'negativo', rotulo: 'Estoque negativo', itens: negativo.value, nota: oQueE('negativo') }] : [])
   ] },
-  { rotulo: 'Parados', icone: 'fas fa-hourglass-half', tom: 'indigo', explicacao: 'Itens com estoque que não vendem.', partes: [
-    { aba: 'parados', rotulo: 'Estoque parado', itens: parados.value, nota: `${limiarParado.value}+ dias sem venda com estoque` }
+  { rotulo: 'Parados', chave: 'parados', icone: 'fas fa-hourglass-half', tom: 'indigo', partes: [
+    { aba: 'parados', rotulo: 'Estoque parado', itens: parados.value, nota: `Têm estoque e estão há ${limiarParado.value}+ dias sem vender.` }
   ] },
-  { rotulo: 'Sem local', icone: 'fas fa-location-dot', tom: 'blue', explicacao: 'Itens fora da auditoria: sem local no sistema ou nunca lidos.', partes: [
-    { aba: 'nao-vinculados', rotulo: 'Não vinculados', itens: naoVinculados.value, nota: `sem local no sistema${suspeitos.value.length ? `, ${inteiro(suspeitos.value.length)} vínculos suspeitos` : ''}` },
-    ...(total.value ? [{ aba: 'nunca-lidos', rotulo: 'Nunca lidos', itens: nuncaLidos.value, nota: 'com estoque e nunca apareceram nas auditorias' }] : [])
+  { rotulo: 'Sem local', chave: 'semLocal', icone: 'fas fa-location-dot', tom: 'blue', partes: [
+    { aba: 'nao-vinculados', rotulo: 'Não vinculados', itens: naoVinculados.value, nota: `${oQueE('naoVinculados')}${suspeitos.value.length ? ` Mais ${inteiro(suspeitos.value.length)} com vínculo suspeito (lidos em outro local).` : ''}` },
+    ...(total.value ? [{ aba: 'nunca-lidos', rotulo: 'Nunca lidos', itens: nuncaLidos.value, nota: oQueE('nuncaLidos') }] : [])
   ] }
-].map(c => ({ ...c, valor: distintos(...c.partes.map(p => p.itens)), nota: c.partes.map(p => `${inteiro(p.itens.length)} ${p.rotulo.toLowerCase()}`).join(' · ') })))
+].map(c => ({ ...c, valor: distintos(...c.partes.map(p => p.itens)), descricao: oQueE(c.chave), explicacao: explicar(c.chave), contagem: c.partes.map(p => `${inteiro(p.itens.length)} ${p.rotulo.toLowerCase()}`).join(' · ') })))
 
 // --- Insumos (setor Outros): só consulta, fora das listas de problemas ---
 const COLUNAS_INSUMOS = [
@@ -251,16 +256,16 @@ const relatorioGeral = () => abrirRelatorio({
   contexto: [
     { rotulo: 'Auditorias de Presença e Ruptura', valor: `${indice.value.auditorias} (${br(indice.value.primeiraData)} a ${br(indice.value.ultimaData)})` },
     ...(total.value ? [{ rotulo: 'Estoque total', valor: `${inteiro(total.value.size)} itens, planilha de ${dataHora(infoEstoqueTotal.value?.importadoEm)}` }] : []),
-    { rotulo: 'Reincidência a partir de', valor: `${limiarReincidencia.value} dias` },
+    { rotulo: 'Reincidência', valor: criterioReincidencia.value },
     { rotulo: 'Parado a partir de', valor: `${limiarParado.value} dias sem venda` }
   ],
-  indicadores: cartoes.value.map(c => ({ rotulo: c.rotulo, valor: inteiro(c.valor), detalhe: c.nota, tom: c.valor ? 'alerta' : 'bom' })),
+  indicadores: cartoes.value.map(c => ({ rotulo: c.rotulo, valor: inteiro(c.valor), detalhe: `${c.descricao} (${c.contagem})`, tom: c.valor ? 'alerta' : 'bom' })),
   assinaturaPadrao: true,
   secoes: [
     { id: 'locais', titulo: 'Locais com mais problemas', descricao: 'Soma de reincidências, zerados, parados, fora das auditorias e não vinculados por local.', padrao: true, gerar: () => blocoBarras({ titulo: 'Problemas por local (até 15)', barras: agruparProblemas({ ...listasProblemas(), suspeitos: [] }, 'local').slice(0, 15).map(g => ({ rotulo: g.chave, valor: g.total })) }) },
-    { id: 'reincidencias', titulo: `Reincidências (${reincidentes.value.length})`, descricao: 'Itens com estoque e sem leitura na Presença/Ruptura, incluindo os que saíram da auditoria.', padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(reincidentes.value, l => `${l.dias} dias sem leitura${l.saiuDaAuditoria ? ', saiu da auditoria' : ''}`) }) || '<p class="nota">Nenhuma reincidência.</p>' },
-    { id: 'zerados', titulo: `Estoque zerado na gôndola (${semEstoque.value.length})`, descricao: 'Lidos com estoque zerado no sistema.', padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(semEstoque.value, l => `zerado em ${l.vezes} auditoria(s)`) }) || '<p class="nota">Nenhum item.</p>' },
-    { id: 'parados', titulo: `Estoque parado (${parados.value.length})`, descricao: 'Itens com estoque e muitos dias sem venda.', padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(parados.value, l => `${l.dias} dias sem venda`) }) || '<p class="nota">Nenhum item.</p>' },
+    { id: 'reincidencias', titulo: `Reincidências (${reincidentes.value.length})`, descricao: `${oQueE('reincidencias')} ${criterioReincidencia.value}`, padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(reincidentes.value, l => (l.origem === 'RUB' ? `pendente em ${l.vezes} auditorias (6 meses)` : `${l.dias} dias sem leitura${l.saiuDaAuditoria ? ', saiu da auditoria' : ''}`)) }) || '<p class="nota">Nenhuma reincidência.</p>' },
+    { id: 'zerados', titulo: `Estoque zerado na gôndola (${semEstoque.value.length})`, descricao: `${oQueE('zerados')} ${GLOSSARIO.zerados.oQueFazer}`, padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(semEstoque.value, l => `zerado em ${l.vezes} auditoria(s)`) }) || '<p class="nota">Nenhum item.</p>' },
+    { id: 'parados', titulo: `Estoque parado (${parados.value.length})`, descricao: `${oQueE('parados')} A partir de ${limiarParado.value} dias sem venda.`, padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(parados.value, l => `${l.dias} dias sem venda`) }) || '<p class="nota">Nenhum item.</p>' },
     ...(total.value ? [{ id: 'nunca-lidos', titulo: `Nunca lidos (${nuncaLidos.value.length})`, descricao: 'Itens com estoque, comprados antes da última Presença, que nunca apareceram nas auditorias e não estão na lista de não vinculados. Insumos ficam de fora.', padrao: true, gerar: () => blocoTabela({ colunas: COLS, linhas: linhasRel(nuncaLidos.value, l => (l.diasSemVenda === null ? 'sem venda registrada' : `sem venda há ${l.diasSemVenda} d`)) }) || '<p class="nota">Nenhum item.</p>' }] : [])
   ]
 })
@@ -295,11 +300,11 @@ const relatorioGeral = () => abrirRelatorio({
       <template v-else>
         <!-- 4 cartões por tipo de ação (painel e RUB juntos, sem repetir item); cada um abre a sua divisão. -->
         <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo">
-          <StatCard v-for="c in cartoes" :key="c.rotulo" :title="c.rotulo" :value="inteiro(c.valor)" :description="c.nota" :icon="c.icone" :tone="c.valor ? c.tom : 'green'" @abrir="abrirCartao(c)" />
+          <StatCard v-for="c in cartoes" :key="c.rotulo" :title="c.rotulo" :value="inteiro(c.valor)" :description="c.descricao" :icon="c.icone" :tone="c.valor ? c.tom : 'green'" @abrir="abrirCartao(c)" />
         </section>
         <InsightsTela tela="estoque" />
         <UiModal v-if="cartaoAberto" :title="cartaoAberto.rotulo" :subtitle="`${inteiro(cartaoAberto.valor)} produtos distintos`" width="max-w-lg" @close="cartaoAberto = null">
-          <p class="mb-3 text-sm text-slate-600">{{ cartaoAberto.explicacao }} Um item que está nas duas listas conta uma vez no total.</p>
+          <p class="mb-3 text-sm text-slate-600">{{ cartaoAberto.explicacao }} <span class="text-slate-500">Um item que está em duas listas conta uma vez no total.</span></p>
           <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200">
             <li v-for="p in cartaoAberto.partes" :key="p.aba">
               <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" @click="irParaParte(p)">
@@ -342,8 +347,12 @@ const relatorioGeral = () => abrirRelatorio({
     <!-- Reincidências -->
     <section v-else-if="aba === 'reincidencias'" class="space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
-        <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Itens com estoque que não são lidos nas auditorias de Presença ou Ruptura há {{ limiarReincidencia }} dias ou mais. Ou o produto não está no local (depósito, outro local), ou o estoque do sistema não existe.<template v-if="total"> Entram também os que têm estoque na planilha e saíram da auditoria (não estão na última Presença), qualquer que seja o tempo sem leitura.</template></p>
-        <label><span class="ui-label">Sem leitura há</span>
+        <p v-if="reincidenciasPeloRub" class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Os mesmos itens da tela <b>Reincidências</b> das auditorias de Presença do RUB: produtos ativos que ficaram pendentes (não foram achados no local) em mais de {{ minimoReincidenciasRub - 1 }} auditorias nos últimos 6 meses. Presença e Ruptura contam cada uma, então "mais de 2" quer dizer pendente em mais de uma semana. O painel completa cada item com o local, onde ele foi achado e o que fazer.</p>
+        <p v-else class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Itens com estoque que não são lidos nas auditorias de Presença ou Ruptura há {{ limiarReincidencia }} dias ou mais. Ou o produto não está no local (depósito, outro local), ou o estoque do sistema não existe.<template v-if="total"> Entram também os que têm estoque na planilha e saíram da auditoria (não estão na última Presença), qualquer que seja o tempo sem leitura.</template></p>
+        <label v-if="reincidenciasPeloRub"><span class="ui-label">Pendente em</span>
+          <select v-model.number="minimoReincidenciasRub" class="ui-input"><option :value="3">mais de 2 auditorias (como no RUB)</option><option :value="5">mais de 4 auditorias</option><option :value="9">mais de 8 auditorias</option></select>
+        </label>
+        <label v-else><span class="ui-label">Sem leitura há</span>
           <select v-model.number="limiarReincidencia" class="ui-input"><option :value="14">14+ dias</option><option :value="21">21+ dias</option><option :value="30">30+ dias</option><option :value="60">60+ dias</option></select>
         </label>
       </div>

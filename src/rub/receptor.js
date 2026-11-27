@@ -160,6 +160,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       if (faltam.length) avisar(`A lista "${item.rotulo}" do RUB mudou`, `Faltam os campos ${faltam.join(', ')}. Alguns números do painel podem ficar incompletos.`, 'colunas')
       await rub.salvarLista(item.lista, linhas)
       if (item.lista === 'vinculos') { await rub.marcarUltima('cadastros'); await rub.marcarUltima('vinculosTodosLocais') }
+      if (item.lista === 'foraDaVenda') await rub.marcarUltima('foraDaVenda')
       return 'concluido'
     }
     return 'concluido'

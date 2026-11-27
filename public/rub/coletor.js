@@ -250,6 +250,39 @@
     usuarios: async function (ctx) { var p = await abrir('CORE_OP_USUARIO'); return listar(p, p.raiz, { filtros: [filtro('STATUS', 2, 1, '1')], extras: ['ID_USUARIO'] }) },
     tarefas: async function (ctx) { var p = await abrir('CORE_TAREFA'); return listar(p, p.raiz, { filtros: [filtro('DATA_CRIACAO', 6, 3, dataBR(diasAtras(ctx.config.diasTarefas)))], extras: ['ID_TAREFA', 'TIPO', 'SITUACAO'], limite: 50000 }) },
     dispositivos: async function (ctx) { var p = await abrir('CORE_WEB_DISPOSITIVO'); return listar(p, p.raiz, { extras: ['STATUS'] }) },
+    // Reincidências da Presença (botão "Reincidências" da tela Auditorias de Presença): quantas vezes cada
+    // produto ativo e gerenciado ficou pendente nos últimos 6 meses. ACT_REINCIDENCIA só abre a consulta.
+    reincidencias: async function (ctx) {
+      var pres = ctx.progs.presenca || (ctx.progs.presenca = await abrir(PROGRAMAS_AUDITORIA.presenca))
+      var paginas = pres.start.filter(function (x) { return x.tipo === 'PAGE_DEF' }).map(function (x) { return x.pageDef.pageName })
+      var porPagina = function (v) { var o = {}; paginas.forEach(function (p) { o[p] = typeof v === 'function' ? v() : v }); return o }
+      var filtrosRaiz = (pres.start.find(function (x) { return x.tipo === 'FILTER_DATA' && x.uuid === 'ROOT' }) || {}).filterData || []
+      var fd = porPagina(function () { return [] }); fd[pres.raiz] = filtrosRaiz
+      var sel = {}; sel[pres.raiz] = []
+      var j = await req('program/' + pres.pid + '/' + pres.raiz + '/action/ACT_REINCIDENCIA', { data: {}, selectedRows: sel, orderData: porPagina(null), filterData: fd, dateFilter: porPagina(function () { return [] }) })
+      var pagina = j.find(function (x) { return x.tipo === 'PAGE_DEF' && x.pageDef && x.pageDef.pageName === 'pgListReincidencia' })
+      if (!pagina) throw ErroColeta('O RUB não abriu a lista de reincidências.')
+      var sub = { nome: 'reincidencias', pid: pagina.programId, start: j, raiz: 'pgListReincidencia' }
+      return listar(sub, 'pgListReincidencia', { filtros: [FILTRO_ATIVO(), filtro('GERENCIADO', 7, 1, '1')], todosCampos: true, limite: 50000 })
+    },
+    // Estoque fora da venda por produto (trânsito, troca, reserva, recall...): a lista de produtos com
+    // "estoque indisponível" e, para cada um, o saldo por local com a última entrada e saída. Só leitura.
+    foraDaVenda: async function (ctx, avisar) {
+      var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO'))
+      var prods = await listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('ESTOQUE_INDISPONIVEL', 2, 3, '0')], todosCampos: true, limite: 20000 })
+      var out = []
+      for (var i = 0; i < prods.length; i++) {
+        if (avisar && i % 25 === 0) avisar('Estoque fora da venda: produto ' + (i + 1) + ' de ' + prods.length)
+        try {
+          var locais = await listar(p, 'estoqueProduto', { pai: prods[i], todosCampos: true, limite: 50 })
+          locais.forEach(function (l) {
+            if (l.ID_LOCAL === undefined || l.ID_LOCAL === null) return // linha de total
+            out.push({ CODIGO: prods[i].CODIGO, LOCAL: l.NOME, ID_LOCAL: l.ID_LOCAL, QTD: l.QTD || null, QTDBLOQUEIO: l.QTDBLOQUEIO || null, ULTIMA_ENTRADA: l.ULTIMA_ENTRADA || null, ULTIMA_SAIDA: l.ULTIMA_SAIDA || null })
+          })
+        } catch (e) { if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e }
+      }
+      return out
+    },
     movimentacoes: async function (ctx) { var p = await abrir('AVARIA_OP_AVARIA'); return listar(p, p.raiz, { filtros: [filtro('DATA_INICIO', 4, 3, dataBR(diasAtras(ctx.config.diasMovimentacoes))), FILTRO_ATIVO()], extras: ['SITUACAO', 'TIPO'] }) }
   }
 

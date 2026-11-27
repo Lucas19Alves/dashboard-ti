@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agruparProblemas, estoqueParado, indexarEstoque, reincidencias, semEstoqueNoSistema } from './problemasEstoque'
+import { agruparProblemas, estoqueParado, indexarEstoque, reincidencias, semEstoqueNoSistema, reincidenciasDoRub } from './problemasEstoque'
 
 // Item já normalizado como sai do processamento da Presença.
 const item = (codigo, { local = 'G01A', lido = false, estoque = 10, dsv = 5, naoPertence = false, custo = '2,00' } = {}) => ({
@@ -138,5 +138,22 @@ describe('local de quem não aparece nas auditorias', () => {
     expect(locais.get('10')).toEqual({ local: 'G05A', origem: 'rub' })
     expect(locais.get('30')).toEqual({ local: 'G01A', origem: 'validades' })
     expect(locais.get('40')).toBeUndefined()
+  })
+})
+
+describe('reincidências do RUB', () => {
+  const linhas = [
+    { CODIGO: '1001', NOME: 'PNEU ARO 15', PRODUTO: '1001: PNEU ARO 15', U0_ID_PRODUTO: '36', ESTOQUE_DISPONIVEL: '1', CLASSE_PRODUTO: '5.4.1.1 - CARRO', CLASSE_RAIZ: '5 - BAZAR', ULTIMA_DATA: '2026-11-25', DIAS_SEM_VENDA: '757', ULTIMA_COMPRA: '2023-09-29 18:05:38' },
+    { CODIGO: '2', NOME: 'ARROZ', U0_ID_PRODUTO: '2', ESTOQUE_DISPONIVEL: '5', CLASSE_RAIZ: '1 - MERCEARIA', ULTIMA_DATA: '2026-11-25', DIAS_SEM_VENDA: '1' },
+    { CODIGO: '3', NOME: 'FEIJAO', U0_ID_PRODUTO: '4', ESTOQUE_DISPONIVEL: '8', CLASSE_RAIZ: '1 - MERCEARIA', ULTIMA_DATA: '2026-11-25', DIAS_SEM_VENDA: '2' }
+  ]
+  it('usa o corte do RUB (mais de 2) e a contagem dele', () => {
+    const r = reincidenciasDoRub(linhas)
+    expect(r.map(l => l.codigo).sort()).toEqual(['1001', '3'])
+    expect(r.find(l => l.codigo === '1001')).toMatchObject({ tipo: 'reincidencia', origem: 'RUB', vezes: 36, setor: 'BAZAR', estoque: 1, diasSemVenda: 757 })
+    expect(r.find(l => l.codigo === '3').diagnostico).toMatch(/Vende/)
+  })
+  it('o corte pode subir', () => {
+    expect(reincidenciasDoRub(linhas, { minimo: 9 }).map(l => l.codigo)).toEqual(['1001'])
   })
 })

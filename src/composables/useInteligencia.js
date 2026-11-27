@@ -6,13 +6,15 @@ import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { useAnaliseEstoque } from './useAnaliseEstoque'
 import { useListasRub } from './useListasRub'
+import { useProdutos } from './useProdutos'
 import { custosDoIndice, giroDosItens } from '../utils/estoque/historicoEstoque'
 import {
   anomaliaDePerdas, anomaliasDeSetor, conferirPrevisao, diagnosticoDoItem, etapaDoItem, historicoNasFotos, linhaDoTempo,
   perdasSemExplicacao, previsaoPerdaDoMes, previsaoProximaAuditoria, previsaoVaiFaltar, previsaoVenceAntes, taxaDeAcerto, textos
 } from '../utils/inteligencia/inteligencia'
 import { META_PENDENTE_PERCENTUAL } from '../utils/auditoria/metricasAuditoria'
-import { hojeISO, somarDias } from '../utils/data'
+import { diasEntre, formatarDataHora, hojeISO, somarDias } from '../utils/data'
+import { oQueE } from '../utils/glossario'
 
 // Inteligência do painel, uma instância para o app inteiro. Junta auditorias, fotos diárias do
 // estoque (as últimas 60), validades, não vinculados e listas do RUB e entrega:
@@ -39,6 +41,7 @@ const criar = () => {
   const estoqueStore = useEstoqueTotalStore()
   const estoque = useAnaliseEstoque()
   const rub = useListasRub()
+  const produtos = useProdutos()
 
   // ---------- Fotos recentes do estoque (carregadas quando o histórico muda) ----------
   const fotos = shallowRef([])
@@ -57,7 +60,8 @@ const criar = () => {
 
   // ---------- Previsões ----------
   const vaiFaltar = computed(() => previsaoVaiFaltar(giro.value, { dias: 3 }))
-  const venceAntes = computed(() => previsaoVenceAntes({ validades: vencimentos.itens, vendas: vendas.value, custos: custos.value, hoje: hojeISO() }))
+  const estoques = computed(() => new Map([...(estoque.total.value?.values() || [])].map(t => [t.codigo, { estoque: t.estoque, unidade: t.unidade }])))
+  const venceAntes = computed(() => previsaoVenceAntes({ validades: vencimentos.itens, vendas: vendas.value, estoques: estoques.value, custos: custos.value, hoje: hojeISO() }))
   const perdaDoMes = computed(() => previsaoPerdaDoMes(rub.baixas.value, hojeISO()))
   const proximaPresenca = computed(() => previsaoProximaAuditoria(auditorias.auditoriasValidas, { tipo: 'Presença', meta: META_PENDENTE_PERCENTUAL }))
   const semExplicacao = computed(() => perdasSemExplicacao({ fotos: fotos.value, custos: custos.value, desde: somarDias(hojeISO(), -30) }))
@@ -103,7 +107,8 @@ const criar = () => {
 
   // ---------- Ficha do item ----------
   const analiseDoItem = (codigo) => {
-    const t = estoque.total.value?.get(codigo) || null
+    // Estoque total ou, para quem não está nele (ex.: só em trânsito), a base única de produtos.
+    const t = estoque.total.value?.get(codigo) || produtos.produto(codigo)
     const r = estoque.indice.value.itens.get(codigo) || null
     const fotosItem = fotosDe(codigo)
     const validades = vencimentos.itens.filter(v => String(v._codigo).trim() === codigo)
@@ -113,7 +118,7 @@ const criar = () => {
     return {
       etapa: etapaDoItem(ctx),
       diagnosticos: diagnosticoDoItem(ctx),
-      linhaDoTempo: linhaDoTempo({ fotosItem, auditorias: r?.historico || [], validades, naoVinculado: nv, tarefas, hoje: hojeISO() }),
+      linhaDoTempo: linhaDoTempo({ fotosItem, auditorias: r?.historico || [], validades, naoVinculado: nv, tarefas, produto: t, hoje: hojeISO() }),
       fotos: fotosItem.length,
       giro: giro.value.find(g => g.codigo === codigo) || null
     }
@@ -129,6 +134,16 @@ const criar = () => {
     const r = {}
     // Estoque
     r.estoque = []
+    // Recebidos e parados no trânsito há 1+ dia (vem da leitura do saldo por local no RUB).
+    const hoje = hojeISO()
+    const noTransito = [...produtos.foraDaVenda.value.values()]
+      .filter(p => p.transito > 0 && (!p.entradaTransito || diasEntre(p.entradaTransito, hoje) >= 1))
+      .map(p => ({ codigo: p.codigo, produto: nomeDe(p.codigo), setor: produtos.produto(p.codigo)?.setor || '', quantidade: p.transito, unidade: p.unidade || '', desde: p.entradaTransito, dias: p.entradaTransito ? diasEntre(p.entradaTransito, hoje) : null, estoqueLoja: Number(produtos.produto(p.codigo)?.estoque) || 0 }))
+      .sort((a, b) => (b.dias ?? 0) - (a.dias ?? 0))
+    if (noTransito.length) {
+      const semNaLoja = noTransito.filter(p => !(p.estoqueLoja > 0)).length
+      r.estoque.push({ id: 'transito', tom: semNaLoja ? 'ruim' : 'alerta', icone: 'fas fa-truck-ramp-box', titulo: `${fmt(noTransito.length)} itens recebidos e parados no trânsito`, detalhe: `${oQueE('transito')}${semNaLoja ? ` ${fmt(semNaLoja)} deles estão sem estoque na loja: vendas perdidas até liberar.` : ''} Conferir o recebimento e liberar.`, evidencia: `Saldo por local no RUB, lido em ${formatarDataHora(rub.rub.listas.foraDaVenda?.em)}.`, lista: { titulo: 'Parados no trânsito', itens: noTransito, colunas: [...COL_PRODUTO, { chave: 'quantidade', titulo: 'No trânsito', tipo: 'numero', formato: (v, l) => `${fmt(v, 3)}${l.unidade ? ` ${l.unidade.toLowerCase()}` : ''}` }, { chave: 'desde', titulo: 'Desde', tipo: 'data' }, { chave: 'dias', titulo: 'Dias', tipo: 'numero' }, { chave: 'estoqueLoja', titulo: 'Na loja', tipo: 'numero', formato: v => fmt(v, 3) }] } })
+    }
     if (vaiFaltar.value.length) r.estoque.push({ id: 'vai-faltar', tom: 'alerta', icone: 'fas fa-hourglass-end', titulo: `${fmt(vaiFaltar.value.length)} itens vão faltar em até 3 dias`, detalhe: 'Vendem todo dia e o estoque acaba antes da próxima entrada esperada. Confirme pedido ou transferência.', evidencia: `Venda diária pela queda do estoque, ${baseFotos}. ${textoAcerto('vai-faltar')}`, lista: { titulo: 'Vão faltar em até 3 dias', itens: vaiFaltar.value, colunas: [...COL_PRODUTO, { chave: 'estoque', titulo: 'Estoque', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'venda', titulo: 'Vende/dia', tipo: 'numero', formato: v => fmt(v, 1) }, { chave: 'cobertura', titulo: 'Dura (dias)', tipo: 'numero', formato: v => fmt(v, 1) }] } })
     const perdaValor = semExplicacao.value.reduce((s, p) => s + p.valor, 0)
     if (semExplicacao.value.length) r.estoque.push({ id: 'sem-explicacao', tom: 'ruim', icone: 'fas fa-user-secret', titulo: `${perdaValor ? real(perdaValor) : `${fmt(semExplicacao.value.length)} itens`} saíram do estoque sem venda`, detalhe: 'Quedas de estoque sem venda e sem compra no período: perda, troca, ajuste ou furto que não aparecem nas baixas.', evidencia: `Últimos 30 dias, ${baseFotos}. Valor pelo custo das auditorias (${fmt(semExplicacao.value.filter(p => p.custoConhecido).length)} de ${fmt(semExplicacao.value.length)} itens com custo conhecido).`, lista: { titulo: 'Saíram sem venda (30 dias)', itens: semExplicacao.value.map(p => ({ ...p, produto: nomeDe(p.codigo) })), colunas: [...COL_PRODUTO, { chave: 'quantidade', titulo: 'Quantidade', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'vezes', titulo: 'Vezes', tipo: 'numero' }, { chave: 'valor', titulo: 'Valor', tipo: 'numero', formato: v => (v ? real(v) : '—') }, { chave: 'ultima', titulo: 'Última', tipo: 'data' }] } })
@@ -137,8 +152,8 @@ const criar = () => {
     else if (pm.confiavel) r.estoque.push({ id: 'perda-mes', tom: pm.projetado > pm.anteriores30 * 1.15 ? 'alerta' : 'neutro', icone: 'fas fa-trash-can', titulo: `Perdas devem fechar o mês em ~${real(pm.projetado)}`, detalhe: `Até hoje: ${real(pm.ate)} em ${fmt(pm.baixas)} baixas. Nos 30 dias antes do mês: ${real(pm.anteriores30)}.`, evidencia: `Ritmo de ${pm.diasPassados} de ${pm.diasNoMes} dias do mês, pelas baixas do RUB.`, to: { path: '/estoque', query: { aba: 'perdas' } } })
     // Vencimentos
     r.vencimentos = []
-    const sobra = venceAntes.value.reduce((s, p) => s + p.sobra, 0)
-    if (venceAntes.value.length) r.vencimentos.push({ id: 'vence-antes', tom: 'alerta', icone: 'fas fa-calendar-xmark', titulo: `${fmt(venceAntes.value.length)} itens vão vencer antes de vender`, detalhe: `No ritmo atual de venda sobram ~${fmt(sobra)} un. na data da validade. Rebaixar ou expor na frente agora.`, evidencia: `Validade × venda diária, ${baseFotos}. ${textoAcerto('vence-antes')}`, lista: { titulo: 'Vão vencer antes de vender', itens: venceAntes.value, colunas: [...COL_PRODUTO, { chave: 'validade', titulo: 'Validade', tipo: 'data' }, { chave: 'dias', titulo: 'Dias', tipo: 'numero' }, { chave: 'estoque', titulo: 'Estoque', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'venda', titulo: 'Vende/dia', tipo: 'numero', formato: v => fmt(v, 1) }, { chave: 'sobra', titulo: 'Sobra', tipo: 'numero' }] } })
+    const valorSobra = venceAntes.value.reduce((s, p) => s + p.valor, 0)
+    if (venceAntes.value.length) r.vencimentos.push({ id: 'vence-antes', tom: 'alerta', icone: 'fas fa-calendar-xmark', titulo: `${fmt(venceAntes.value.length)} itens vão vencer antes de vender`, detalhe: `Vendem, mas no ritmo atual não acabam até a validade (próximos 30 dias)${valorSobra ? `: ~${real(valorSobra)} devem sobrar` : ''}. Rebaixar ou expor na frente agora.`, evidencia: `Validade × venda diária, ${baseFotos}. ${textoAcerto('vence-antes')}`, lista: { titulo: 'Vão vencer antes de vender', itens: venceAntes.value, colunas: [...COL_PRODUTO, { chave: 'validade', titulo: 'Validade', tipo: 'data' }, { chave: 'dias', titulo: 'Dias', tipo: 'numero' }, { chave: 'estoque', titulo: 'Estoque', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'unidade', titulo: 'Un.' }, { chave: 'venda', titulo: 'Vende/dia', tipo: 'numero', formato: v => fmt(v, 1) }, { chave: 'sobra', titulo: 'Sobra', tipo: 'numero', formato: v => fmt(v, 1) }] } })
     const semGiro = vencimentos.itens.filter(v => v._prazo && ['hoje', 'ate3'].includes(v._prazo) && vendas.value.get(String(v._codigo).trim()) === 0)
     if (semGiro.length) r.vencimentos.push({ id: 'vence-sem-giro', tom: 'ruim', icone: 'fas fa-ban', titulo: `${fmt(semGiro.length)} itens vencem em até 3 dias e não estão vendendo`, detalhe: 'Sem queda de estoque nas últimas fotos: a rebaixa sozinha pode não resolver. Conferir na gôndola.', evidencia: baseFotos, lista: { titulo: 'Vencem logo e não vendem', itens: semGiro.map(v => ({ codigo: v._codigo, produto: v._produto, setor: v._setor, validade: v._validadeISO, estoque: v._estoque })), colunas: [...COL_PRODUTO, { chave: 'validade', titulo: 'Validade', tipo: 'data' }, { chave: 'estoque', titulo: 'Estoque', tipo: 'numero' }] } })
     // Auditorias / Análise

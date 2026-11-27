@@ -48,11 +48,12 @@ onMounted(() => { if (!store.itens.length) mostrarUpload.value = true })
 
 // --- Dados ---
 const hoje = hojeISO()
-const ativos = computed(() => store.itens.filter(i => i.status !== 'resolvido'))
+// Pendentes com estoque e vendas atualizados pela base única de produtos.
+const { suspeitos, naoVinculados: ativosAtualizados } = useAnaliseEstoque()
+const ativos = ativosAtualizados
 const resolvidosHoje = computed(() => store.itens.filter(i => i.status === 'resolvido' && i.resolvidoEm === hoje).length)
 const pendentes = ativos
 // Mesmo cálculo da aba Estoque (compartilhado, não refaz ao trocar de aba).
-const { suspeitos } = useAnaliseEstoque()
 const temAuditorias = computed(() => !auditoriasStore.itensCarregados || auditoriasStore.auditorias.some(a => a.dados?.length))
 const diasNaLista = i => Math.max(0, Math.round((new Date(hoje) - new Date(i.primeiroVisto)) / 86400000))
 

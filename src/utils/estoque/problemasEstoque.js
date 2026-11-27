@@ -441,3 +441,54 @@ export const listaConferencia = ({ reincidentes = [], semEstoque = [], parados =
   const semChave = k => [SEM_LOCAL, LOCAL_NAO_IDENTIFICADO, 'Não informado'].includes(k)
   return lista.sort((a, b) => semChave(a.chave) - semChave(b.chave) || (campo === 'local' ? natural(a.chave, b.chave) : b.itens.length - a.itens.length || natural(a.chave, b.chave)))
 }
+
+// ---------- Reincidências do RUB ----------
+// A tela "Reincidências" das auditorias de Presença do RUB conta, para cada produto ativo e gerenciado,
+// em quantas auditorias dos últimos 6 meses ele ficou pendente (Presença e Ruptura contam cada uma).
+// Por padrão o RUB mostra os que passam de 2 (pendentes em mais de uma semana). Quando essa lista
+// existe, ela define quem é reincidente no painel, para o número bater com o RUB; as auditorias do
+// painel só completam cada item (local, achado em outro lugar, diagnóstico).
+export const MINIMO_REINCIDENCIAS_RUB = 3
+export const linhaReincidenciaRub = (r) => ({
+  codigo: texto(r.CODIGO),
+  produto: texto(r.NOME) || texto(r.PRODUTO).replace(/^\d+:\s*/, ''),
+  vezes: Number(r.U0_ID_PRODUTO) || 0,
+  estoque: numeroOuNulo(r.ESTOQUE_DISPONIVEL) ?? 0,
+  classe: texto(r.CLASSE_PRODUTO).replace(/^[\d.]+\s*-\s*/, ''),
+  setor: texto(r.CLASSE_RAIZ).replace(/^\d+\s*-\s*/, '') || 'Não especificado',
+  ultimaData: texto(r.ULTIMA_DATA).slice(0, 10),
+  diasSemVenda: numeroOuNulo(r.DIAS_SEM_VENDA),
+  ultimaCompra: texto(r.ULTIMA_COMPRA).slice(0, 10)
+})
+export const reincidenciasDoRub = (linhasRub, { minimo = MINIMO_REINCIDENCIAS_RUB, indice = null, total = null, locais = null } = {}) => {
+  const linhas = []
+  for (const bruto of linhasRub || []) {
+    const rub = linhaReincidenciaRub(bruto)
+    if (!rub.codigo || rub.vezes < minimo) continue
+    const r = indice?.itens.get(rub.codigo) || null
+    const t = total?.get(rub.codigo) || null
+    const comoT = t || { ...rub, fornecedor: '', unidade: '' }
+    const nuncaLido = r ? !r.ultimaLeitura : false
+    const desde = r ? (r.ultimaLeitura || r.pendenteDesde || '') : ''
+    const dias = desde ? diasEntre(desde, indice?.ultimaData || rub.ultimaData) : null
+    const achado = r ? achadoEm(r, desde) : ''
+    const diasSemVenda = t ? t.diasSemVenda : rub.diasSemVenda
+    const vende = diasSemVenda !== null && diasSemVenda <= 7
+    linhas.push({
+      ...base(r, comoT, locais?.get(rub.codigo)),
+      ultimaData: rub.ultimaData || r?.ultimaData || '',
+      tipo: 'reincidencia',
+      origem: 'RUB',
+      vezes: rub.vezes,
+      dias,
+      nuncaLido,
+      desde,
+      auditoriasSemLeitura: rub.vezes,
+      valorEmFalta: r?.valorEmFalta || 0,
+      achadoEm: achado,
+      gravidade: 2 + (vende ? 2 : 0) + Math.min(3, Math.floor(rub.vezes / 4)) + ((r?.valorEmFalta || 0) > 0 ? 1 : 0) + (achado ? 1 : 0),
+      diagnostico: diagnosticoReincidencia({ nuncaLido, diasSemVenda, achado, dias: dias ?? 0 })
+    })
+  }
+  return linhas.sort((a, b) => b.gravidade - a.gravidade || b.vezes - a.vezes || b.valorEmFalta - a.valorEmFalta)
+}

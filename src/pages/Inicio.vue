@@ -20,6 +20,7 @@ import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useInteligencia } from '../composables/useInteligencia'
 import { useResumoSemana } from '../composables/useResumoSemana'
+import { explicar, oQueE } from '../utils/glossario'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import AtualizarComRub from '../components/rub/AtualizarComRub.vue'
@@ -97,19 +98,19 @@ const prioridades = computed(() => {
       : { tom: 'info', icone: 'fas fa-lock', titulo: `${a.tipo} de ${curtoBR(a.data)} está na meta`, detalhe: 'Pode ser fechada.', to: `/auditoria/${a.id}`, ordem: 6 })
   }
   const r = resumoVenc.value
-  if (r.vencidos) lista.push({ tom: 'urgente', icone: 'fas fa-ban', titulo: `Retirar ${plural(r.vencidos, 'item vencido', 'itens vencidos')}`, detalhe: 'Tirar da venda e registrar a perda.', to: { path: '/vencimentos', query: { prazo: 'vencidos' } }, ordem: 0 })
+  if (r.vencidos) lista.push({ tom: 'urgente', icone: 'fas fa-ban', titulo: `Retirar ${plural(r.vencidos, 'item vencido', 'itens vencidos')}`, detalhe: explicar('vencidos'), to: { path: '/vencimentos', query: { prazo: 'vencidos' } }, ordem: 0 })
   if (r.hoje) lista.push({ tom: 'atencao', icone: 'fas fa-tag', titulo: `Rebaixar ${plural(r.hoje, 'item que vence', 'itens que vencem')} hoje`, detalhe: 'Expor na frente e rebaixar.', to: { path: '/vencimentos', query: { prazo: 'hoje' } }, ordem: 2 })
   const e = estoque.resumo.value
-  if (e.reincidentes) lista.push({ tom: 'atencao', icone: 'fas fa-repeat', titulo: `${plural(e.reincidentes, 'item', 'itens')} com estoque sem leitura há ${estoque.limiarReincidencia.value}+ dias`, detalhe: 'Procurar, repor ou ajustar o estoque.', to: { path: '/estoque', query: { aba: 'reincidencias' } }, ordem: 3 })
-  if (e.semEstoque) lista.push({ tom: 'atencao', icone: 'fas fa-box-open', titulo: `${plural(e.semEstoque, 'item', 'itens')} na gôndola com estoque zerado`, detalhe: 'Lançar a entrada ou ajustar o estoque.', to: { path: '/estoque', query: { aba: 'sem-estoque' } }, ordem: 3 })
-  if (e.nuncaLidos) lista.push({ tom: 'info', icone: 'fas fa-eye-slash', titulo: `${plural(e.nuncaLidos, 'item', 'itens')} com estoque e nunca lidos`, detalhe: 'Comprados antes da última Presença e nunca apareceram nas auditorias.', to: { path: '/estoque', query: { aba: 'nunca-lidos' } }, ordem: 4 })
+  if (e.reincidentes) lista.push({ tom: 'atencao', icone: 'fas fa-repeat', titulo: estoque.reincidenciasPeloRub.value ? `${plural(e.reincidentes, 'reincidência', 'reincidências')} na Presença (como no RUB)` : `${plural(e.reincidentes, 'item', 'itens')} com estoque sem leitura há ${estoque.limiarReincidencia.value}+ dias`, detalhe: explicar('reincidencias'), to: { path: '/estoque', query: { aba: 'reincidencias' } }, ordem: 3 })
+  if (e.semEstoque) lista.push({ tom: 'atencao', icone: 'fas fa-box-open', titulo: `${plural(e.semEstoque, 'item', 'itens')} na gôndola com estoque zerado`, detalhe: explicar('zerados'), to: { path: '/estoque', query: { aba: 'sem-estoque' } }, ordem: 3 })
+  if (e.nuncaLidos) lista.push({ tom: 'info', icone: 'fas fa-eye-slash', titulo: `${plural(e.nuncaLidos, 'item', 'itens')} com estoque e nunca lidos`, detalhe: explicar('nuncaLidos'), to: { path: '/estoque', query: { aba: 'nunca-lidos' } }, ordem: 4 })
   const hoje = paraISOLocal(agora)
   const nvHoje = nvStore.itens.filter(i => i.status !== 'resolvido' && i.primeiroVisto === hoje).length
-  if (e.naoVinculados) lista.push({ tom: 'info', icone: 'fas fa-link-slash', titulo: `Vincular ${plural(e.naoVinculados, 'item sem local', 'itens sem local')}`, detalhe: nvHoje ? `${nvHoje} chegaram hoje.` : 'Ficam fora da auditoria até ter local.', to: { path: '/estoque', query: { aba: 'nao-vinculados' } }, ordem: 5 })
+  if (e.naoVinculados) lista.push({ tom: 'info', icone: 'fas fa-link-slash', titulo: `Vincular ${plural(e.naoVinculados, 'item sem local', 'itens sem local')}`, detalhe: `${oQueE('naoVinculados')}${nvHoje ? ` ${nvHoje} chegaram hoje.` : ''}`, to: { path: '/estoque', query: { aba: 'nao-vinculados' } }, ordem: 5 })
   const venceAntes = ia.venceAntes.value.length
-  if (venceAntes) lista.push({ tom: 'atencao', icone: 'fas fa-calendar-xmark', titulo: `Rebaixar ${plural(venceAntes, 'item que vai', 'itens que vão')} vencer antes de vender`, detalhe: 'Previsão pela venda diária: sobra estoque na data da validade.', to: '/vencimentos', ordem: 2.5 })
+  if (venceAntes) lista.push({ tom: 'atencao', icone: 'fas fa-calendar-xmark', titulo: `Rebaixar ${plural(venceAntes, 'item que vai', 'itens que vão')} vencer antes de vender`, detalhe: explicar('venceAntes'), to: '/vencimentos', ordem: 2.5 })
   const vaiFaltar = ia.vaiFaltar.value.length
-  if (vaiFaltar) lista.push({ tom: 'atencao', icone: 'fas fa-hourglass-end', titulo: `${plural(vaiFaltar, 'item vai', 'itens vão')} faltar em até 3 dias`, detalhe: 'Previsão pela venda diária. Confirmar pedido ou transferência.', to: '/estoque', ordem: 3.5 })
+  if (vaiFaltar) lista.push({ tom: 'atencao', icone: 'fas fa-hourglass-end', titulo: `${plural(vaiFaltar, 'item vai', 'itens vão')} faltar em até 3 dias`, detalhe: explicar('vaiFaltar'), to: '/estoque', ordem: 3.5 })
   const piores = ia.proximaPresenca.value.filter(s => s.acimaDaMeta)
   if (piores.length) lista.push({ tom: 'info', icone: 'fas fa-chart-line', titulo: `Reforçar ${piores.slice(0, 2).map(s => s.setor.replace(/^d+s*-s*/, '')).join(' e ')} na próxima Presença`, detalhe: `Previsão: ${plural(piores.length, 'setor deve', 'setores devem')} passar da meta.`, to: '/auditorias/analise', ordem: 5.5 })
   if (lembrarBackup.value) lista.push({ tom: 'info', icone: 'fas fa-download', titulo: 'Fazer backup', detalhe: `${estadoBackup.alteracoes.length} alterações desde o último backup.`, acao: handleExportarBackup, ordem: 7 })
@@ -117,9 +118,9 @@ const prioridades = computed(() => {
 })
 const mostrarTodasPrioridades = ref(false)
 const TONS = {
-  urgente: { faixa: 'bg-red-600', icone: 'text-red-600' },
-  atencao: { faixa: 'bg-amber-500', icone: 'text-amber-600' },
-  info: { faixa: 'bg-blue-600', icone: 'text-blue-600' }
+  urgente: { icone: 'text-red-600' },
+  atencao: { icone: 'text-amber-600' },
+  info: { icone: 'text-blue-600' }
 }
 
 // ---------- Backup e armazenamento ----------
@@ -179,7 +180,6 @@ const acoesCabecalho = computed(() => [
       <ul v-else class="grid divide-y divide-slate-100 md:grid-cols-2 md:divide-y-0 xl:grid-cols-3">
         <li v-for="(p, i) in (mostrarTodasPrioridades ? prioridades : prioridades.slice(0, 6))" :key="p.titulo" class="md:border-b md:border-slate-100" :class="i % 3 !== 2 ? 'xl:border-r' : ''">
           <component :is="p.to ? 'RouterLink' : 'button'" :to="p.to" type="button" class="group relative flex h-full w-full items-start gap-3 px-5 py-3.5 text-left transition hover:bg-slate-50" @click="p.acao && p.acao()">
-            <span class="absolute inset-y-3 left-0 w-1 rounded-r" :class="TONS[p.tom].faixa" aria-hidden="true"></span>
             <i :class="[p.icone, TONS[p.tom].icone, 'mt-0.5 w-4 text-center text-sm']" aria-hidden="true"></i>
             <span class="min-w-0 flex-1">
               <span class="block text-sm font-semibold text-slate-900 group-hover:text-blue-700">{{ p.titulo }}</span>

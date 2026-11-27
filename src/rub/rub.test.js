@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { enderecoRub, montarFavorito, numeroDaLoja, origemRubValida } from './protocolo'
 import { agruparAuditoriasRub, etapasDaColeta, numeroRub, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
-import { movimentacaoRub, perdasPorMotivo, quadroValidade, tarefasDeValidadeAbertas } from './extras'
+import { foraDaVendaPorProduto, movimentacaoRub, perdasPorMotivo, quadroValidade, quantidadeRub, tarefasDeValidadeAbertas } from './extras'
 import { aplicarAuditoriaRub, colunasFaltando, divergenciaEstoque, divergenciasDaAuditoria } from './importacao'
 import { mesclarImportacao, mesclarImportacaoDoDia } from '../utils/estoque/naoVinculados'
 import { presencaBaseDaRuptura } from '../utils/auditoria/rupturaPresenca'
@@ -198,5 +198,25 @@ describe('não vinculados e cancelamento', () => {
     const p1 = { id: 1, tipo: 'Presença', data: '2026-11-20', dados: [{}] }
     const p2 = { id: 2, tipo: 'Presença', data: '2026-11-24', dados: [{}], cancelamento: { em: 'x' } }
     expect(presencaBaseDaRuptura('2026-11-25', [p1, p2]).id).toBe(1)
+  })
+})
+
+describe('trânsito e fora da venda', () => {
+  it('lê a quantidade na unidade de venda', () => {
+    expect(quantidadeRub('PC (1): 12,000\nCX (12): 1,000')).toEqual({ valor: 12, unidade: 'PC' })
+    expect(quantidadeRub('GRAMAS (1): 402607,000\nKG (1.000): 402,607\nCX (20.000): 20,130')).toEqual({ valor: 402.607, unidade: 'KG' })
+    expect(quantidadeRub('CX (12): ,250')).toEqual({ valor: 0.25, unidade: 'CX' })
+    expect(quantidadeRub(null)).toEqual({ valor: 0, unidade: '' })
+    expect(quantidadeRub('300')).toEqual({ valor: 300, unidade: '' })
+  })
+  it('junta os locais de cada produto', () => {
+    const m = foraDaVendaPorProduto([
+      { CODIGO: '1', LOCAL: 'LJ - Loja', QTD: 'PC (1): 12,000', ULTIMA_ENTRADA: '2026-11-27 08:46:05', ULTIMA_SAIDA: '2026-11-12 18:15:42' },
+      { CODIGO: '1', LOCAL: 'TS - Transito', QTDBLOQUEIO: 'PC (1): 12,000\nCX (12): 1,000', ULTIMA_ENTRADA: '2026-11-26 12:51:34', ULTIMA_SAIDA: '2026-09-23 16:56:03' },
+      { CODIGO: '2', LOCAL: 'TR - Troca', QTDBLOQUEIO: 'UN (1): 3,000', ULTIMA_ENTRADA: '2026-11-12' }
+    ])
+    expect(m.get('1')).toMatchObject({ transito: 12, entradaTransito: '2026-11-26', foraDaVenda: 12, entradaLoja: '2026-11-27' })
+    expect(m.get('2')).toMatchObject({ transito: 0, foraDaVenda: 3 })
+    expect(m.get('2').locais[0]).toMatchObject({ local: 'TR - Troca', quantidade: 3, unidade: '' })
   })
 })

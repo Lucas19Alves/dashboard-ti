@@ -65,6 +65,18 @@ describe('previsões', () => {
     const r = previsaoVenceAntes({ validades: [{ _codigo: '1', _validadeISO: '2026-11-20', _estoque: 40 }, { _codigo: '2', _validadeISO: '2026-11-20', _estoque: 5 }], vendas: new Map([['1', 2], ['2', 2]]), hoje: '2026-11-10' })
     expect(r).toEqual([expect.objectContaining({ codigo: '1', sobra: 20, dias: 10 })])
   })
+  it('vence antes de vender: estoque na unidade da venda, validade mais próxima, só quem vende', () => {
+    const validades = [
+      { _codigo: '1', _validadeISO: '2026-11-15', _estoque: 402607 }, // peso: planilha em gramas
+      { _codigo: '1', _validadeISO: '2026-11-25', _estoque: 402607 }, // validade mais distante: ignora
+      { _codigo: '2', _validadeISO: '2026-11-15', _estoque: 50 }, // não vende: fica fora
+      { _codigo: '3', _validadeISO: '2027-03-01', _estoque: 50 } // além de 30 dias: fica fora
+    ]
+    const r = previsaoVenceAntes({ validades, vendas: new Map([['1', 10], ['2', 0], ['3', 1]]), estoques: new Map([['1', { estoque: 402.607, unidade: 'KG' }]]), hoje: '2026-11-10' })
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ codigo: '1', estoque: 402.607, unidade: 'KG', dias: 5 })
+    expect(r[0].sobra).toBeCloseTo(352.607)
+  })
   it('perda do mês projeta o ritmo', () => {
     const baixas = Array.from({ length: 10 }, (_, i) => ({ inicio: `2026-11-${String(i + 1).padStart(2, '0')}`, custo: 10 }))
     const r = previsaoPerdaDoMes(baixas, '2026-11-10')
@@ -98,5 +110,24 @@ describe('anomalias', () => {
     expect(anomaliasDeSetor(aud)[0]).toMatchObject({ setor: 'BAZAR' })
     const baixas = [{ inicio: '2026-11-28', custo: 900 }, { inicio: '2026-11-20', custo: 100 }, { inicio: '2026-11-13', custo: 120 }, { inicio: '2026-11-06', custo: 80 }]
     expect(anomaliaDePerdas(baixas, '2026-11-30')).toMatchObject({ atual: 900 })
+  })
+})
+
+describe('trânsito e recebimento', () => {
+  const t = { codigo: '1', estoque: 0, unidade: 'PC', transito: 12, entradaTransito: '2026-11-25', locaisForaDaVenda: [
+    { local: 'LJ - Loja', quantidade: 0, ultimaEntrada: '2026-11-20' },
+    { local: 'TS - Transito', quantidade: 12, unidade: 'PC', ultimaEntrada: '2026-11-25' },
+    { local: 'TR - Troca', quantidade: 3, unidade: '', ultimaEntrada: '2026-11-12' }
+  ] }
+  it('item recebido e parado no trânsito', () => {
+    expect(etapaDoItem({ t })).toEqual({ etapa: 'transito', rotulo: 'Em trânsito (recebido)' })
+    const d = diagnosticoDoItem({ t, hoje: '2026-11-27' })
+    expect(d[0]).toMatchObject({ regra: 'parado-no-transito', gravidade: 3 })
+    expect(d[0].detalhe).toContain('desde 25/11/2026 (2 dia(s))')
+    expect(d.map(x => x.regra)).toContain('fora-da-venda')
+  })
+  it('linha do tempo mostra o recebimento e a entrada na loja', () => {
+    const ev = linhaDoTempo({ produto: t, hoje: '2026-11-27' })
+    expect(ev.map(e => e.titulo)).toEqual(['Recebido (entrou no trânsito)', 'Entrada na loja', 'Entrou em Troca'])
   })
 })

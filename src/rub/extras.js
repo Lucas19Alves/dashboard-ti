@@ -127,3 +127,43 @@ export const coletorRub = d => ({
   patrimonio: texto(d.PATRIMONIO),
   bloqueio: texto(d.T2_NOME)
 })
+
+// ---------- Trânsito e estoque fora da venda (por produto) ----------
+// Quantidade do RUB em várias embalagens, uma por linha: "PC (1): 12,000\nCX (12): 1,000" ou
+// "GRAMAS (1): 402607,000\nKG (1.000): 402,607". Fica a unidade de venda: KG quando existe
+// (itens de peso), senão a de fator 1.
+const numeroBRTexto = t => {
+  const s = String(t ?? '').trim().replace(/\./g, '').replace(',', '.')
+  const n = Number(s.startsWith('.') ? `0${s}` : s.startsWith('-.') ? s.replace('-.', '-0.') : s)
+  return Number.isFinite(n) ? n : 0
+}
+export const quantidadeRub = (v) => {
+  const linhas = String(v ?? '').split('\n').map(l => l.match(/^\s*([^(:]+?)\s*\(([\d.,]+)\)\s*:\s*(-?[\d.,]*)\s*$/)).filter(Boolean)
+    .map(m => ({ unidade: m[1].trim().toUpperCase(), fator: numeroBRTexto(m[2]), valor: numeroBRTexto(m[3]) }))
+  // Às vezes vem só o número ("300"), sem embalagem.
+  if (!linhas.length) return { valor: /^\s*-?[\d.,]+\s*$/.test(String(v ?? '')) ? numeroBRTexto(v) : 0, unidade: '' }
+  const escolhida = linhas.find(l => l.unidade === 'KG') || linhas.find(l => l.fator === 1) || linhas[0]
+  return { valor: escolhida.valor, unidade: escolhida.unidade === 'UN' ? '' : escolhida.unidade }
+}
+const ehLoja = local => /^LJ\b/i.test(local)
+const ehTransito = local => /^TS\b|tr[aâ]nsito/i.test(local)
+// Linhas da coleta "foraDaVenda" → Map código → { locais, transito, entradaTransito, foraDaVenda, entradaLoja }.
+// A quantidade fora da venda vem em QTDBLOQUEIO; a da loja, em QTD.
+export const foraDaVendaPorProduto = (linhas) => {
+  const mapa = new Map()
+  for (const l of linhas || []) {
+    const codigo = texto(l.CODIGO)
+    const local = texto(l.LOCAL)
+    if (!codigo || !local) continue
+    const r = mapa.get(codigo) || { codigo, locais: [], transito: 0, entradaTransito: '', foraDaVenda: 0, entradaLoja: '', saidaLoja: '' }
+    const q = quantidadeRub(ehLoja(local) ? l.QTD : (l.QTDBLOQUEIO || l.QTD))
+    r.locais.push({ local, quantidade: q.valor, unidade: q.unidade, ultimaEntrada: dia(l.ULTIMA_ENTRADA), ultimaSaida: dia(l.ULTIMA_SAIDA) })
+    if (ehLoja(local)) { r.entradaLoja = dia(l.ULTIMA_ENTRADA); r.saidaLoja = dia(l.ULTIMA_SAIDA) } else {
+      r.foraDaVenda += q.valor
+      if (ehTransito(local)) { r.transito += q.valor; r.entradaTransito = dia(l.ULTIMA_ENTRADA) }
+    }
+    if (q.unidade) r.unidade = q.unidade
+    mapa.set(codigo, r)
+  }
+  return mapa
+}

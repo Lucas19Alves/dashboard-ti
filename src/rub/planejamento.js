@@ -102,21 +102,25 @@ export const agruparAuditoriasRub = (resumo) => {
 }
 
 // Listas em JSON pedidas em todo ciclo e as que só mudam no dia a dia (cadastros).
-export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'movimentacoes', 'tarefas', 'dispositivos']
+export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias', 'movimentacoes', 'tarefas', 'dispositivos']
 export const LISTAS_CADASTRO = ['locais', 'usuarios', 'vinculos']
 const ROTULOS_LISTA = {
   rupturaExposicao: 'Falta na gôndola com estoque no depósito',
   estoqueNegativo: 'Produtos com estoque negativo',
   semVenda: 'Itens sem venda',
+  reincidencias: 'Reincidências da Presença',
   movimentacoes: 'Movimentações internas (perdas)',
   tarefas: 'Tarefas dos últimos dias',
   dispositivos: 'Coletores',
   locais: 'Locais da loja',
   usuarios: 'Usuários ativos',
-  vinculos: 'Produtos vinculados a cada local'
+  vinculos: 'Produtos vinculados a cada local',
+  foraDaVenda: 'Trânsito e estoque fora da venda, por produto'
 }
 export const HORAS_ESTOQUE = 2
 export const HORAS_CADASTROS = 12
+// Lê o saldo por local de cada produto com estoque fora da venda (~800 produtos, ~1 min).
+export const HORAS_FORA_DA_VENDA = 6
 
 // Ainda vale o dado buscado em `quando`? Vence depois de `horas` ou na virada do dia.
 export const precisaAtualizar = (quando, horas, agora = new Date()) => {
@@ -140,6 +144,7 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date() } 
   itens.push({ chave: 'naoVinculados', tipo: 'naoVinculados', rotulo: 'Itens não vinculados' })
   itens.push({ chave: 'validades', tipo: 'validades', rotulo: 'Validades em risco (vencidas e a vencer)' })
   for (const lista of LISTAS_CICLO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
+  if (precisaAtualizar(ultimas.foraDaVenda, HORAS_FORA_DA_VENDA, agora)) itens.push({ chave: 'lista|foraDaVenda', tipo: 'lista', lista: 'foraDaVenda', rotulo: ROTULOS_LISTA.foraDaVenda })
   if (precisaAtualizar(ultimas.cadastros, HORAS_CADASTROS, agora)) {
     for (const lista of LISTAS_CADASTRO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
   }
@@ -155,8 +160,9 @@ export const CATEGORIAS_COLETA = [
   { id: 'validades', rotulo: 'Validades', de: i => i.tipo === 'validades' },
   { id: 'estoque', rotulo: 'Estoque total', de: i => i.tipo === 'estoque' },
   { id: 'naoVinculados', rotulo: 'Não vinculados', de: i => i.tipo === 'naoVinculados' },
-  { id: 'alertas', rotulo: 'Alertas de estoque', de: i => ['rupturaExposicao', 'estoqueNegativo', 'semVenda'].includes(i.lista) },
+  { id: 'alertas', rotulo: 'Alertas de estoque', de: i => ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias'].includes(i.lista) },
   { id: 'perdas', rotulo: 'Perdas', de: i => i.lista === 'movimentacoes' },
+  { id: 'foraDaVenda', rotulo: 'Trânsito e fora da venda', de: i => i.lista === 'foraDaVenda' },
   { id: 'coletores', rotulo: 'Coletores', de: i => i.lista === 'dispositivos' },
   { id: 'tarefas', rotulo: 'Tarefas', de: i => i.lista === 'tarefas' },
   { id: 'cadastros', rotulo: 'Locais, vínculos e usuários', de: i => ['locais', 'usuarios', 'vinculos'].includes(i.lista) }

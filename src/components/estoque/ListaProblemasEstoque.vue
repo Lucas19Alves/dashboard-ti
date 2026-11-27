@@ -27,7 +27,7 @@ const emit = defineEmits(['abrir'])
 // --- Texto de cada linha ---
 const br = iso => formatarData(iso, '—')
 const destaque = l => ({
-  reincidencia: l.saiuDaAuditoria ? `Saiu da auditoria, ${l.dias} dias sem leitura` : `${l.dias} dias sem leitura`,
+  reincidencia: l.origem === 'RUB' ? `Pendente em ${l.vezes} auditorias (6 meses)` : l.saiuDaAuditoria ? `Saiu da auditoria, ${l.dias} dias sem leitura` : `${l.dias} dias sem leitura`,
   semEstoque: l.vezes > 1 ? `Zerado em ${l.vezes} auditorias` : 'Zerado na última',
   parado: `${l.dias} dias sem venda`,
   nuncaLido: 'Nunca lido em auditoria'
@@ -36,7 +36,8 @@ const qtd = l => formatarQuantidade(l.estoque, l.unidade)
 const detalhe = (l) => {
   const partes = [`${qtd(l)} em estoque`]
   if (l.tipo === 'reincidencia') {
-    partes.push(l.nuncaLido ? 'nunca lido' : `lido pela última vez em ${br(l.ultimaLeitura)}`, l.saiuDaAuditoria ? `fora da auditoria desde ${br(l.ultimaData)}` : `${l.auditoriasSemLeitura} auditorias seguidas`)
+    if (l.origem === 'RUB') partes.push(l.ultimaLeitura ? `lido pela última vez em ${br(l.ultimaLeitura)}` : 'sem leitura nas auditorias do painel', `última auditoria em ${br(l.ultimaData)}`)
+    else partes.push(l.nuncaLido ? 'nunca lido' : `lido pela última vez em ${br(l.ultimaLeitura)}`, l.saiuDaAuditoria ? `fora da auditoria desde ${br(l.ultimaData)}` : `${l.auditoriasSemLeitura} auditorias seguidas`)
     if (l.diasSemVenda !== null) partes.push(`sem venda há ${l.diasSemVenda} d`)
     if (l.valorEmFalta) partes.push(`${reais(l.valorEmFalta)} em estoque não achado`)
   } else if (l.tipo === 'semEstoque') {
