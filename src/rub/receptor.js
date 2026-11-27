@@ -256,7 +256,9 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       // Uma vez só (marca `vinculosTodosLocais`), para não repetir a cada ciclo se o coletor ainda for o antigo.
       const vinculosAntigos = vinculos.length > 0 && !('PEGA' in vinculos[0]) && !rub.ultimas.vinculosTodosLocais
       const ultimas = vinculosAntigos ? { ...rub.ultimas, cadastros: null } : rub.ultimas
-      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas } })
+      // Lotes de validade: os produtos da lista de validades guardada (a deste ciclo chega depois).
+      const codigosValidade = [...new Set(vencimentos.itens.map(i => String(i._codigo ?? '').trim()).filter(Boolean))]
+      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade })
       itens = pedido.itens
       status = Object.fromEntries(itens.map(i => [i.chave, 'pendente']))
       fila = []

@@ -193,7 +193,7 @@ onMounted(() => {
     store.garantirItens(auditoria.value.id)
   }
   try {
-    if (route.query?.print === 'relatorio') {
+    if (route.query?.print === 'relatorio' || route.query?.imagem === '1') {
       modalRelatorioAberto.value = true
     }
   } catch {}
@@ -1174,6 +1174,7 @@ const acoesCabecalho = computed(() => [
       :auditoria="auditoria"
       :setores="setoresComAnalise"
       :locais="locaisComAnalise"
+      :salvar-ao-abrir="route.query.imagem === '1'"
       @close="fecharRelatorio"
     />
 

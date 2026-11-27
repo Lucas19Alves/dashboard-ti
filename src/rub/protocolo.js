@@ -14,7 +14,8 @@
 //   painel  → coletor  rub:concluido  resumo do ciclo (mostrado no quadro do coletor)
 //   painel  → coletor  rub:erro       coleta recusada (outra loja, versão do protocolo...)
 
-export const VERSAO_PROTOCOLO = 1
+// Igual ao PROTOCOLO de public/rub/coletor.js: sobe sempre que o coletor passa a entender pedidos novos.
+export const VERSAO_PROTOCOLO = 2
 export const CAMINHO_COLETOR = '/rub/coletor.js'
 export const NOME_JANELA_PAINEL = 'painel-rub'
 export const PARAMETRO_RECEBER = 'rub'

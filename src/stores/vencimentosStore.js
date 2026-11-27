@@ -3,18 +3,27 @@ import { ref, computed } from 'vue'
 import { db } from '../db/appDb'
 import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
+import { useRubStore } from './rubStore'
+import { lotesDeValidade } from '../rub/extras'
+import { aplicarLotes } from '../utils/estoque/lotesValidade'
 
 export const useVencimentosStore = defineStore('vencimentos', () => {
-  const itens = ref([])
-  const analise = ref(null)
+  // Linhas como vieram da planilha (é o que fica guardado).
+  const brutos = ref([])
+  // O que as telas usam: cada linha com a quantidade do seu lote, quando o RUB trouxe os lotes
+  // (a planilha traz o estoque inteiro do produto em cada validade).
+  const rub = useRubStore()
+  const lotes = computed(() => lotesDeValidade(rub.lista('validadeLotes')))
+  const itens = computed(() => aplicarLotes(brutos.value, lotes.value))
+  const analise = computed(() => (brutos.value.length ? analisar(itens.value) : null))
 
   const parseDateBR = (valor) => {
     if (!valor) return null
-    if (valor instanceof Date) return valor
-    if (typeof valor === 'number') {
-      const excelEpoch = new Date(Math.round((valor - 25569) * 86400 * 1000))
-      return excelEpoch
-    }
+    // A planilha entrega a data como meia-noite no horário universal: o dia vem das partes UTC
+    // (lido no fuso de Brasília, voltaria para o dia anterior).
+    const doDiaUTC = d => (isNaN(d.getTime()) ? null : new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
+    if (valor instanceof Date) return doDiaUTC(valor)
+    if (typeof valor === 'number') return doDiaUTC(new Date(Math.round((valor - 25569) * 86400 * 1000)))
     const str = String(valor).trim()
     const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
     if (m) {
@@ -68,13 +77,19 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
   const carregarVencimentosPersistidos = async () => {
     try {
       const registros = await db.vencimentos.toArray()
-      itens.value = registros.map(r => ({
-        ...r,
-        _validadeDate: r._validadeDate ? new Date(r._validadeDate) : null,
-        _revalidacaoDate: r._revalidacaoDate ? new Date(r._revalidacaoDate) : null,
-        _ultimaCompraDate: r._ultimaCompraDate ? new Date(r._ultimaCompraDate) : null
-      }))
-      analise.value = analisar(itens.value)
+      // Prazo recalculado para hoje (o guardado é do dia da importação).
+      brutos.value = registros.map((r) => {
+        const validade = r._validadeDate ? new Date(r._validadeDate) : null
+        const dias = diffDias(validade)
+        return {
+          ...r,
+          _validadeDate: validade,
+          _revalidacaoDate: r._revalidacaoDate ? new Date(r._revalidacaoDate) : null,
+          _ultimaCompraDate: r._ultimaCompraDate ? new Date(r._ultimaCompraDate) : null,
+          _diasParaVencer: dias,
+          _prazo: classificarPrazo(dias)
+        }
+      })
     } catch (e) {
       console.error('Erro ao carregar vencimentos do IndexedDB', e)
     }
@@ -118,8 +133,7 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
       }
     })
 
-    itens.value = resultado
-    analise.value = analisar(resultado)
+    brutos.value = resultado
     try {
       await db.vencimentos.clear()
       const ids = await db.vencimentos.bulkAdd(resultado, { allKeys: true })
@@ -176,8 +190,7 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
   })
 
   const limparVencimentos = async () => {
-    itens.value = []
-    analise.value = null
+    brutos.value = []
     try {
       await db.vencimentos.clear()
       registrarAlteracao('vencimentos apagados')

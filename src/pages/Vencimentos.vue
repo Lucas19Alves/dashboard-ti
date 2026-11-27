@@ -206,7 +206,7 @@ const colunasListaVenc = [
   { chave: '_local', titulo: 'Local' },
   { chave: '_validadeISO', titulo: 'Validade', valor: i => formatarDataBR(i._validadeISO) },
   { chave: '_diasParaVencer', titulo: 'Dias', alinhamento: 'right' },
-  { chave: '_estoque', titulo: 'Estoque', alinhamento: 'right' },
+  { chave: '_estoque', titulo: 'Qtd. da validade', alinhamento: 'right' },
   { chave: 'prazo', titulo: 'Status', alinhamento: 'center', valor: i => prazoBadgeLabel(i._prazo), badge: v => coresPrazo[Object.keys(coresPrazo).find(k => prazoBadgeLabel(k) === v)] || coresPrazo.futuro }
 ]
 const facetasListaVenc = [
@@ -295,7 +295,8 @@ const colunasExplorar = [
   { chave: '_local', titulo: 'Local', tipo: 'categoria', rapido: true },
   { chave: '_validadeISO', titulo: 'Validade', tipo: 'data' },
   { chave: '_diasParaVencer', titulo: 'Dias', tipo: 'numero' },
-  { chave: '_estoque', titulo: 'Estoque', tipo: 'numero' },
+  { chave: '_estoque', titulo: 'Qtd. da validade', tipo: 'numero' },
+  { chave: '_estoqueProduto', titulo: 'Estoque do produto', tipo: 'numero', oculta: true },
   { chave: '_prazo', titulo: 'Status', tipo: 'categoria', valor: i => ROTULO_PRAZO[i._prazo] || i._prazo, badge: v => COR_PRAZO[v] || COR_PRAZO.Futuro },
   { chave: '_usuario', titulo: 'Usuário', tipo: 'categoria', oculta: true },
   { chave: '_situacao', titulo: 'Situação na planilha', tipo: 'categoria', oculta: true },
@@ -342,7 +343,7 @@ const colunasRelatorio = [
   { chave: '_codigo', titulo: 'Código' }, { chave: '_produto', titulo: 'Produto' }, { chave: '_setor', titulo: 'Setor' },
   { chave: '_fornecedor', titulo: 'Fornecedor' }, { chave: '_local', titulo: 'Local' },
   { chave: '_validadeISO', titulo: 'Validade', valor: i => formatarDataBR(i._validadeISO) },
-  { chave: '_diasParaVencer', titulo: 'Dias', alinhamento: 'right' }, { chave: '_estoque', titulo: 'Estoque', alinhamento: 'right' },
+  { chave: '_diasParaVencer', titulo: 'Dias', alinhamento: 'right' }, { chave: '_estoque', titulo: 'Qtd. da validade', alinhamento: 'right' },
   { chave: '_prazo', titulo: 'Situação', valor: i => prazoBadgeLabel(i._prazo) }
 ]
 // Relatório geral de validades para a liderança.

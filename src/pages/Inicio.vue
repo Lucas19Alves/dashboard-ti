@@ -25,6 +25,8 @@ import UiAcoes from '../components/ui/UiAcoes.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import AtualizarComRub from '../components/rub/AtualizarComRub.vue'
 import AvisosRub from '../components/rub/AvisosRub.vue'
+import ImagemVencimentos from '../components/vencimentos/ImagemVencimentos.vue'
+import ImagemNaoVinculados from '../components/estoque/ImagemNaoVinculados.vue'
 
 const router = useRouter()
 const auditoriasStore = useAuditoriasStore()
@@ -72,6 +74,23 @@ const evolucao = computed(() => ['Etiqueta', 'Presença', 'Ruptura'].map(tipo =>
     naMeta: atual ? atual.valor <= META_PENDENTE_PERCENTUAL : null
   }
 }))
+
+// ---------- Cartões do dia: última auditoria, validades, não vinculados e reincidências ----------
+// Pequenos, com a imagem para o WhatsApp onde ela existe (a mesma de cada tela).
+const ultimaAuditoria = computed(() => [...auditorias.value].sort((a, b) => String(b.data).localeCompare(String(a.data)) || (b.id || 0) - (a.id || 0))[0] || null)
+const metricasUltima = computed(() => (ultimaAuditoria.value ? metricasAuditoria(ultimaAuditoria.value) : null))
+const salvarImagemAuditoria = () => { if (ultimaAuditoria.value) router.push({ path: `/auditoria/${ultimaAuditoria.value.id}`, query: { imagem: '1' } }) }
+const RANK_PRAZO = { vencidos: 0, hoje: 1, ate3: 2 }
+const setoresVenc = computed(() => Object.entries(resumoVenc.value.porSetor || {}).map(([nome, s]) => ({ nome, total: s.total, vencidos: s.vencidos || 0, hoje: s.hoje || 0, ate3: s.ate3 || 0 })))
+const urgentesVenc = computed(() => vencStore.itens.filter(i => i._prazo in RANK_PRAZO).sort((a, b) => RANK_PRAZO[a._prazo] - RANK_PRAZO[b._prazo] || (a._diasParaVencer ?? 9999) - (b._diasParaVencer ?? 9999)).slice(0, 10))
+const imagemVenc = ref(null)
+const imagemNv = ref(null)
+// alvo: o componente da imagem (no template o Vue já entrega o componente, não a ref).
+const salvarComponente = async (alvo) => {
+  try { await alvo?.salvar() } catch (e) { auditoriasStore.addToast(`Não foi possível gerar a imagem: ${e?.message || e}`, 'error') }
+}
+const nvPendentes = computed(() => estoque.naoVinculados.value)
+const nvHojeCartao = computed(() => nvPendentes.value.filter(i => i.primeiroVisto === paraISOLocal(agora)).length)
 
 // ---------- Prioridades do dia ----------
 // Uma lista curta do que fazer agora, juntando auditorias, validades, estoque e backup.
@@ -166,6 +185,51 @@ const acoesCabecalho = computed(() => [
     <!-- RUB: avisos só quando há; a atualização numa linha (o passo a passo abre em "Como atualizar") -->
     <AvisosRub />
     <AtualizarComRub />
+
+    <!-- Cartões do dia -->
+    <section aria-label="Resumo do dia" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <article class="ui-card flex flex-col p-4">
+        <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i class="fas fa-clipboard-check" aria-hidden="true"></i>Última auditoria</p>
+        <template v-if="ultimaAuditoria">
+          <RouterLink :to="`/auditoria/${ultimaAuditoria.id}`" class="mt-2 block hover:text-blue-700">
+            <span class="block text-sm font-semibold text-slate-900">{{ ultimaAuditoria.tipo }} · {{ curtoBR(ultimaAuditoria.data) }}</span>
+            <span class="mt-1 block text-2xl font-semibold tabular-nums" :class="metricasUltima.percentualPendente <= META_PENDENTE_PERCENTUAL ? 'text-emerald-700' : 'text-red-700'">{{ metricasUltima.percentualPendente.toFixed(1).replace('.', ',') }}% <span class="text-xs font-medium text-slate-500">pendente</span></span>
+            <span class="block text-xs text-slate-500">{{ metricasUltima.percentualPendente <= META_PENDENTE_PERCENTUAL ? 'Dentro da meta' : 'Fora da meta' }} de {{ META_PENDENTE_PERCENTUAL }}% · {{ ultimaAuditoria.status === 'fechada' ? 'fechada' : 'em andamento' }}</span>
+          </RouterLink>
+          <button type="button" class="ui-btn-secondary mt-auto self-start py-1.5 text-xs" @click="salvarImagemAuditoria"><i class="fas fa-image"></i>Salvar imagem</button>
+        </template>
+        <p v-else class="mt-2 text-sm text-slate-500">Nenhuma auditoria ainda.</p>
+      </article>
+
+      <article class="ui-card flex flex-col p-4">
+        <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i class="fas fa-calendar-xmark" aria-hidden="true"></i>Validades</p>
+        <RouterLink to="/vencimentos" class="mt-2 grid grid-cols-3 gap-2 hover:opacity-80">
+          <span><span class="block text-2xl font-semibold tabular-nums" :class="resumoVenc.vencidos ? 'text-red-700' : 'text-slate-900'">{{ resumoVenc.vencidos.toLocaleString('pt-BR') }}</span><span class="block text-xs text-slate-500">vencidos</span></span>
+          <span><span class="block text-2xl font-semibold tabular-nums" :class="resumoVenc.hoje ? 'text-amber-700' : 'text-slate-900'">{{ resumoVenc.hoje.toLocaleString('pt-BR') }}</span><span class="block text-xs text-slate-500">vencem hoje</span></span>
+          <span><span class="block text-2xl font-semibold tabular-nums text-slate-900">{{ resumoVenc.ate3.toLocaleString('pt-BR') }}</span><span class="block text-xs text-slate-500">em até 3 dias</span></span>
+        </RouterLink>
+        <p class="mt-1 text-xs text-slate-500">Vencidos saem da venda hoje; os próximos, rebaixar e expor na frente.</p>
+        <button type="button" class="ui-btn-secondary mt-3 self-start py-1.5 text-xs" :disabled="!resumoVenc.total || imagemVenc?.gerando" @click="salvarComponente(imagemVenc)"><i :class="imagemVenc?.gerando ? 'fas fa-spinner fa-spin' : 'fas fa-image'"></i>Salvar imagem</button>
+      </article>
+
+      <article class="ui-card flex flex-col p-4">
+        <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i class="fas fa-link-slash" aria-hidden="true"></i>Não vinculados</p>
+        <RouterLink :to="{ path: '/estoque', query: { aba: 'nao-vinculados' } }" class="mt-2 block hover:opacity-80">
+          <span class="block text-2xl font-semibold tabular-nums" :class="nvPendentes.length ? 'text-amber-700' : 'text-emerald-700'">{{ nvPendentes.length.toLocaleString('pt-BR') }}</span>
+          <span class="block text-xs text-slate-500">{{ oQueE('naoVinculados') }}<template v-if="nvHojeCartao"> {{ nvHojeCartao }} chegaram hoje.</template></span>
+        </RouterLink>
+        <button type="button" class="ui-btn-secondary mt-auto self-start py-1.5 text-xs" :disabled="!nvPendentes.length || imagemNv?.gerando" @click="salvarComponente(imagemNv)"><i :class="imagemNv?.gerando ? 'fas fa-spinner fa-spin' : 'fas fa-image'"></i>Salvar imagem</button>
+      </article>
+
+      <RouterLink :to="{ path: '/estoque', query: { aba: 'reincidencias' } }" class="ui-card ui-card-hover flex flex-col p-4">
+        <span class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i class="fas fa-repeat" aria-hidden="true"></i>Reincidências</span>
+        <span class="mt-2 block text-2xl font-semibold tabular-nums" :class="estoque.resumo.value.reincidentes ? 'text-red-700' : 'text-emerald-700'">{{ estoque.resumo.value.reincidentes.toLocaleString('pt-BR') }}</span>
+        <span class="block text-xs text-slate-500">{{ oQueE('reincidencias') }} {{ estoque.reincidenciasPeloRub.value ? `Pendentes em mais de ${estoque.minimoReincidenciasRub.value - 1} auditorias em 6 meses, como no RUB.` : `Sem leitura há ${estoque.limiarReincidencia.value}+ dias.` }}</span>
+        <span class="mt-auto pt-3 text-xs font-semibold text-blue-700">Ver a lista <i class="fas fa-chevron-right text-[0.625rem]" aria-hidden="true"></i></span>
+      </RouterLink>
+    </section>
+    <ImagemVencimentos ref="imagemVenc" :resumo="resumoVenc" :setores="setoresVenc" :urgentes="urgentesVenc" />
+    <ImagemNaoVinculados ref="imagemNv" :itens="nvPendentes" />
 
     <!-- Prioridades do dia -->
     <section class="ui-card overflow-hidden" aria-labelledby="titulo-prioridades">

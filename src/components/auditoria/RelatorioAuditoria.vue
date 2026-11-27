@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { toPng } from 'html-to-image'
 import UiModal from '../ui/UiModal.vue'
 import { itensParaMeta } from '../../utils/auditoria/analiseHistorica'
@@ -20,7 +20,8 @@ import { inteiro } from '../../utils/formato'
 const props = defineProps({
   auditoria: { type: Object, required: true },
   setores: { type: Array, default: () => [] }, // setoresComAnalise da página
-  locais: { type: Array, default: () => [] } // locaisComAnalise da página
+  locais: { type: Array, default: () => [] }, // locaisComAnalise da página
+  salvarAoAbrir: { type: Boolean, default: false } // atalho do Início: já baixa a imagem
 })
 const emit = defineEmits(['close'])
 const META = META_PENDENTE_PERCENTUAL
@@ -91,6 +92,9 @@ const salvarImagem = async () => {
     gerandoImagem.value = false
   }
 }
+
+// Vindo do botão "Salvar imagem" do Início: baixa a imagem assim que o relatório aparece.
+onMounted(() => { if (props.salvarAoAbrir) setTimeout(() => { salvarImagem().catch(() => {}) }, 400) })
 
 // ---------- Relatório A4 (seletor de conteúdo) ----------
 const store = useAuditoriasStore()

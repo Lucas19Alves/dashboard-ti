@@ -223,11 +223,12 @@ export const previsaoVenceAntes = ({ validades = [], vendas = new Map(), estoque
     const dias = diasEntre(hoje, v._validadeISO)
     if (dias > horizonte) continue
     const base = estoques.get(codigo)
-    const estoque = base ? num(base.estoque) : num(v._estoque)
+    // Com o lote conhecido (RUB), só a quantidade daquela validade; senão, o estoque do produto.
+    const estoque = v._qtdLoteConhecida ? num(v._estoque) : base ? num(base.estoque) : num(v._estoque)
     if (!(estoque > 0)) continue
     const sobra = estoque - venda * dias
     if (sobra <= 0 || sobra < venda) continue // sobra menor que um dia de venda é ruído
-    linhas.push({ codigo, produto: v._produto, setor: v._setor, unidade: base?.unidade || '', validade: v._validadeISO, dias, estoque, venda, sobra, valor: (custos.get(codigo) || 0) * sobra })
+    linhas.push({ codigo, produto: v._produto, setor: v._setor, unidade: (v._qtdLoteConhecida && v._unidadeLote) || base?.unidade || '', loteConhecido: Boolean(v._qtdLoteConhecida), validade: v._validadeISO, dias, estoque, venda, sobra, valor: (custos.get(codigo) || 0) * sobra })
   }
   return linhas.sort((a, b) => a.dias - b.dias || b.valor - a.valor)
 }

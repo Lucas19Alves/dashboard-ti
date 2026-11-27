@@ -5,12 +5,19 @@
    O painel decide o que buscar; aqui só se busca e se entrega por postMessage. */
 (function () {
   'use strict'
-  var PROTOCOLO = 1
+  // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
+  var PROTOCOLO = 2
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
-  // Clicou no botão de atalho de novo nesta mesma aba: reaproveita o coletor que já está rodando.
-  if (window.__coletorRUB) { window.__coletorRUB.reativar(); return }
+  // Clicou no botão de atalho de novo nesta mesma aba: reaproveita o coletor que já está rodando se for
+  // desta versão; um de versão anterior é parado e substituído por este. Os anteriores à versão 2 não
+  // sabem parar: aí é preciso recarregar a página do RUB.
+  if (window.__coletorRUB) {
+    if (window.__coletorRUB.versao === PROTOCOLO) { window.__coletorRUB.reativar(); return }
+    if (window.__coletorRUB.parar) window.__coletorRUB.parar()
+    else { alert('O painel foi atualizado. Recarregue esta página do RUB (F5) e clique no botão de atalho de novo.'); return }
+  }
 
   var estado = {
     token: null,
@@ -265,6 +272,26 @@
       var sub = { nome: 'reincidencias', pid: pagina.programId, start: j, raiz: 'pgListReincidencia' }
       return listar(sub, 'pgListReincidencia', { filtros: [FILTRO_ATIVO(), filtro('GERENCIADO', 7, 1, '1')], todosCampos: true, limite: 50000 })
     },
+    // Validade por lote: para cada produto da lista de validades (códigos enviados pelo painel), o
+    // detalhe "prodValidade" do RUB, com a quantidade de cada validade. Só leitura.
+    validadeLotes: async function (ctx, avisar, item) {
+      var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO'))
+      var codigos = (item && item.codigos) || []
+      var out = []
+      for (var i = 0; i < codigos.length; i++) {
+        if (avisar && i % 20 === 0) avisar('Validade por lote: produto ' + (i + 1) + ' de ' + codigos.length)
+        try {
+          var achados = await listar(p, p.raiz, { filtros: [filtro('CODIGO', 1, 1, String(codigos[i]))], todosCampos: true, limite: 20 })
+          var prod = achados.find(function (x) { return String(x.CODIGO) === String(codigos[i]) })
+          if (!prod) continue
+          var lotes = await listar(p, 'prodValidade', { pai: prod, todosCampos: true, limite: 500 })
+          lotes.forEach(function (l) {
+            out.push({ CODIGO: String(codigos[i]), DATA_VALIDADE: l.DATA_VALIDADE || null, QTD_VALIDADE: l.QTD_VALIDADE || null, DATA_ENTRADA: l.DATA_ENTRADA || null, LOCAL: l.T1_NOME || null })
+          })
+        } catch (e) { if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e }
+      }
+      return out
+    },
     // Estoque fora da venda por produto (trânsito, troca, reserva, recall...): a lista de produtos com
     // "estoque indisponível" e, para cada um, o saldo por local com a última entrada e saída. Só leitura.
     foraDaVenda: async function (ctx, avisar) {
@@ -291,7 +318,7 @@
     if (item.tipo === 'estoque') return { arquivo: await planilhaProdutos(ctx, [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')]) }
     if (item.tipo === 'naoVinculados') return { arquivo: await planilhaProdutos(ctx, [filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_NAO_VINCULADOS'), FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')]) }
     if (item.tipo === 'validades') return { arquivo: await relatorioValidade(ctx) }
-    if (item.tipo === 'lista' && LISTAS[item.lista]) return { linhas: await LISTAS[item.lista](ctx, avisar) }
+    if (item.tipo === 'lista' && LISTAS[item.lista]) return { linhas: await LISTAS[item.lista](ctx, avisar, item) }
     throw ErroColeta('Pedido desconhecido: ' + (item.lista || item.tipo))
   }
 
@@ -341,7 +368,7 @@
   }
 
   async function ciclo () {
-    if (estado.rodando) return
+    if (estado.rodando || estado.substituido) return
     estado.rodando = true
     estado.parado = false
     clearTimeout(estado.timer)
@@ -359,6 +386,7 @@
       var pedido = await pedidoChegou
       var itens = pedido.itens || []
       for (var i = 0; i < itens.length; i++) {
+        if (estado.substituido) return
         var item = itens[i]
         var base = 0.05 + 0.85 * (i / Math.max(1, itens.length))
         mostrar(item.rotulo || 'Buscando no RUB…', base)
@@ -505,7 +533,12 @@
   // Confere se esta página é mesmo o RUB antes de começar.
   fetch('/rest/ping').then(function (r) { return r.json() }).then(function (j) {
     if (!Array.isArray(j)) throw new Error()
-    window.__coletorRUB = { reativar: function () { if (window.__painelRUB && !window.__painelRUB.closed) estado.alvo = window.__painelRUB; estado.parado = false; ciclo() } }
+    window.__coletorRUB = {
+      versao: PROTOCOLO,
+      reativar: function () { if (window.__painelRUB && !window.__painelRUB.closed) estado.alvo = window.__painelRUB; estado.parado = false; ciclo() },
+      // Um coletor mais novo assumiu: para de vez e some da tela.
+      parar: function () { estado.substituido = true; estado.parado = true; clearTimeout(estado.timer); var c = document.getElementById('coletor-rub-painel'); if (c) c.remove() }
+    }
     estado.alvo = window.__painelRUB || null
     if (!estado.alvo) mostrar('O navegador bloqueou a janela do painel. Clique em "Abrir painel".', null, 'erro')
     else ciclo()

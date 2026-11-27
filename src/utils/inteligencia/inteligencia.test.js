@@ -131,3 +131,11 @@ describe('trânsito e recebimento', () => {
     expect(ev.map(e => e.titulo)).toEqual(['Recebido (entrou no trânsito)', 'Entrada na loja', 'Entrou em Troca'])
   })
 })
+
+describe('vence antes de vender com lote conhecido', () => {
+  it('usa só a quantidade da validade, não o estoque inteiro', () => {
+    const validades = [{ _codigo: '1', _validadeISO: '2026-11-29', _estoque: 175, _estoqueProduto: 17663, _qtdLoteConhecida: true }]
+    const r = previsaoVenceAntes({ validades, vendas: new Map([['1', 145]]), estoques: new Map([['1', { estoque: 17663, unidade: '' }]]), hoje: '2026-11-27' })
+    expect(r).toEqual([]) // 175 un. vendendo 145/dia acabam antes de 2 dias
+  })
+})

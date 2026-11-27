@@ -115,7 +115,8 @@ const ROTULOS_LISTA = {
   locais: 'Locais da loja',
   usuarios: 'Usuários ativos',
   vinculos: 'Produtos vinculados a cada local',
-  foraDaVenda: 'Trânsito e estoque fora da venda, por produto'
+  foraDaVenda: 'Trânsito e estoque fora da venda, por produto',
+  validadeLotes: 'Quantidade de cada validade (lotes)'
 }
 export const HORAS_ESTOQUE = 2
 export const HORAS_CADASTROS = 12
@@ -131,7 +132,8 @@ export const precisaAtualizar = (quando, horas, agora = new Date()) => {
 }
 
 // O que pedir neste ciclo. estado = { assinaturas: {chave: assinatura}, ultimas: {estoque, cadastros} }
-export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date() } = {}) => {
+// codigosValidade: produtos da lista de validades guardada; o coletor lê os lotes de cada um.
+export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [] } = {}) => {
   const assinaturas = estado.assinaturas || {}
   const ultimas = estado.ultimas || {}
   // Mais antigo primeiro: a ruptura usa os locais da presença anterior.
@@ -143,6 +145,7 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date() } 
   if (precisaAtualizar(ultimas.estoque, HORAS_ESTOQUE, agora)) itens.push({ chave: 'estoque', tipo: 'estoque', rotulo: 'Estoque total da loja' })
   itens.push({ chave: 'naoVinculados', tipo: 'naoVinculados', rotulo: 'Itens não vinculados' })
   itens.push({ chave: 'validades', tipo: 'validades', rotulo: 'Validades em risco (vencidas e a vencer)' })
+  if (codigosValidade.length) itens.push({ chave: 'lista|validadeLotes', tipo: 'lista', lista: 'validadeLotes', rotulo: ROTULOS_LISTA.validadeLotes, codigos: codigosValidade.slice(0, 3000) })
   for (const lista of LISTAS_CICLO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
   if (precisaAtualizar(ultimas.foraDaVenda, HORAS_FORA_DA_VENDA, agora)) itens.push({ chave: 'lista|foraDaVenda', tipo: 'lista', lista: 'foraDaVenda', rotulo: ROTULOS_LISTA.foraDaVenda })
   if (precisaAtualizar(ultimas.cadastros, HORAS_CADASTROS, agora)) {
@@ -157,7 +160,7 @@ export const configColeta = () => ({ ...CONFIG_COLETA })
 // Agrupa os itens do pedido no que a pessoa entende (Auditorias, Validades, Estoque...).
 export const CATEGORIAS_COLETA = [
   { id: 'auditorias', rotulo: 'Auditorias', de: i => i.tipo === 'itens' },
-  { id: 'validades', rotulo: 'Validades', de: i => i.tipo === 'validades' },
+  { id: 'validades', rotulo: 'Validades', de: i => i.tipo === 'validades' || i.lista === 'validadeLotes' },
   { id: 'estoque', rotulo: 'Estoque total', de: i => i.tipo === 'estoque' },
   { id: 'naoVinculados', rotulo: 'Não vinculados', de: i => i.tipo === 'naoVinculados' },
   { id: 'alertas', rotulo: 'Alertas de estoque', de: i => ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias'].includes(i.lista) },

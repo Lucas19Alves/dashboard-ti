@@ -116,6 +116,8 @@ Gerencia o ciclo de vida dos produtos na prateleira com base na data de validade
   - `Até 3 dias`: Alerta crítico de vencimento próximo.
   - `Futuro`: Vencimento controlado.
 - **Extração de Quantidade**: Algoritmo especializado em limpar strings complexas de estoque (ex: "### 09:51:41 25,502 KG") para obter o valor numérico puro.
+- **Datas da planilha**: chegam como meia-noite no horário universal; o dia é lido pelas partes UTC (lido no fuso de Brasília, voltaria um dia). Ao abrir o painel, os prazos são recalculados para o dia atual.
+- **Quantidade de cada validade** (`utils/estoque/lotesValidade.js`): a planilha de validades traz o estoque inteiro do produto em cada linha. A atualização pelo RUB lê, para cada produto da lista, o detalhe de lotes (`prodValidade`: quantidade por data de validade) e cada linha passa a mostrar só a quantidade daquela validade (`_estoque`; o estoque inteiro fica em `_estoqueProduto`). O store guarda as linhas como vieram e entrega as telas já com o lote (`itens` é calculado).
 
 ### 4.3 Persistência de Dados (`appDb.js`)
 Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
@@ -206,7 +208,7 @@ A aba **Estoque** reúne os problemas de estoque calculados a partir das auditor
 ### 4.11 Início
 - **O que fazer agora**: lista única do que está pendente, do mais urgente para o menos: vencidos a retirar, auditorias abertas fora da meta (quantos itens faltam), auditoria do dia não criada, itens que vão vencer antes de vender, reincidências, itens que vão faltar em até 3 dias, estoque zerado, setores que devem passar da meta na próxima Presença, não vinculados e backup.
 - **Resumo da semana** (em "Mais" e no Ctrl+K): relatório dos últimos 7 dias contra os 7 anteriores (`composables/useResumoSemana.js`, contas em `utils/inteligencia/resumoSemana.js`): auditorias por tipo, perdas por motivo, validades, estoque, previsões com a taxa de acerto e a previsão da próxima Presença por setor.
-- Sem cartões de números: cada assunto tem a sua tela (Vencimentos, Estoque, Auditorias, Análise). O backup fica em Configurações › Backup e dados; o lembrete aparece em "O que fazer agora". A atualização pelo RUB ocupa uma linha (o passo a passo abre em "Como atualizar").
+- **Quatro cartões pequenos**: última auditoria (% pendente, meta e "Salvar imagem", que abre o relatório dela com `?imagem=1` e baixa a mesma imagem quadrada), validades (vencidos, hoje, até 3 dias e "Salvar imagem" com `ImagemVencimentos`), não vinculados ("Salvar imagem" com `ImagemNaoVinculados`) e reincidências (mesmo número do Estoque, que segue o RUB). O resto de cada assunto fica na tela dele (Vencimentos, Estoque, Auditorias, Análise). O backup fica em Configurações › Backup e dados; o lembrete aparece em "O que fazer agora". A atualização pelo RUB ocupa uma linha (o passo a passo abre em "Como atualizar").
 
 ### 4.12 Botões e ações (`components/ui/UiAcoes.vue`, `UiMenu.vue`, `composables/useAcoes.js`)
 Todas as telas seguem o mesmo padrão de ações, sem tirar nenhuma função:
@@ -246,6 +248,7 @@ O painel se preenche sozinho com os dados do RUB (endereço `http://l0<número d
 - **Andamento**: um quadro no canto da tela mostra cada parte (ex.: "Validades: concluído · Auditorias: pendente").
 - **Avisos**: usuário do RUB sem acesso a alguma tela, parte que falhou, RUB que mudou de formato (coluna esperada que sumiu) e estoque do painel diferente do quadro "Em estoque" do RUB (mais de 1%). Cada aviso some ao dispensar ou quando o problema some.
 - **Divergências**: por dia de auditoria, o % do RUB e o do painel ("Bate", "Diferente", "Em andamento" quando o RUB ainda está aberto, "Falta no painel", "Cancelada no painel").
+- **Versão do coletor**: `PROTOCOLO` (`public/rub/coletor.js`) e `VERSAO_PROTOCOLO` (`rub/protocolo.js`) sobem juntos sempre que o coletor passa a entender pedidos novos; o painel recusa coletor de outra versão. Clicar no botão de atalho numa aba do RUB que já tem um coletor de versão anterior para o antigo e põe o novo no lugar (coletores anteriores à versão 2 pedem para recarregar a página do RUB).
 - **Loja**: o número da loja vem do primeiro acesso (ou de Configurações › Auditorias). Dados de outra loja são recusados.
 
 ### 4.15 Primeiro acesso (`components/app/PrimeiroAcesso.vue`)

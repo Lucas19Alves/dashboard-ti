@@ -140,8 +140,13 @@ const numeroBRTexto = t => {
 export const quantidadeRub = (v) => {
   const linhas = String(v ?? '').split('\n').map(l => l.match(/^\s*([^(:]+?)\s*\(([\d.,]+)\)\s*:\s*(-?[\d.,]*)\s*$/)).filter(Boolean)
     .map(m => ({ unidade: m[1].trim().toUpperCase(), fator: numeroBRTexto(m[2]), valor: numeroBRTexto(m[3]) }))
-  // Às vezes vem só o número ("300"), sem embalagem.
-  if (!linhas.length) return { valor: /^\s*-?[\d.,]+\s*$/.test(String(v ?? '')) ? numeroBRTexto(v) : 0, unidade: '' }
+  // Às vezes vem só o número ("300") ou número e unidade ("151,018 KG"), sem embalagem.
+  if (!linhas.length) {
+    const m = String(v ?? '').trim().match(/^(-?[\d.,]+)\s*([A-Za-zÀ-ú]+)?$/)
+    if (!m) return { valor: 0, unidade: '' }
+    const unidade = (m[2] || '').toUpperCase()
+    return { valor: numeroBRTexto(m[1]), unidade: unidade === 'UN' ? '' : unidade }
+  }
   const escolhida = linhas.find(l => l.unidade === 'KG') || linhas.find(l => l.fator === 1) || linhas[0]
   return { valor: escolhida.valor, unidade: escolhida.unidade === 'UN' ? '' : escolhida.unidade }
 }
@@ -165,5 +170,24 @@ export const foraDaVendaPorProduto = (linhas) => {
     if (q.unidade) r.unidade = q.unidade
     mapa.set(codigo, r)
   }
+  return mapa
+}
+
+// ---------- Validade por lote ----------
+// Detalhe "prodValidade" do produto no RUB: uma linha por lote, com a quantidade daquela validade
+// (QTD_VALIDADE: "175" ou "151,018 KG"). Lotes sem data de validade (entradas sem validade
+// registrada) ficam de fora. → Map código → [{ validade, quantidade, unidade, entrada, local }]
+export const lotesDeValidade = (linhas) => {
+  const mapa = new Map()
+  for (const l of linhas || []) {
+    const codigo = texto(l.CODIGO)
+    const validade = dia(l.DATA_VALIDADE)
+    if (!codigo || !/^\d{4}-\d{2}-\d{2}$/.test(validade)) continue
+    const q = quantidadeRub(l.QTD_VALIDADE)
+    const lista = mapa.get(codigo) || []
+    lista.push({ validade, quantidade: q.valor, unidade: q.unidade, entrada: dia(l.DATA_ENTRADA), local: texto(l.LOCAL) })
+    mapa.set(codigo, lista)
+  }
+  for (const lista of mapa.values()) lista.sort((a, b) => a.validade.localeCompare(b.validade))
   return mapa
 }

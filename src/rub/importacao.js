@@ -29,7 +29,8 @@ export const CAMPOS_ESPERADOS = {
   dispositivos: ['IDENTIFICACAO', 'VIEW_COLUMN_STATUS'],
   movimentacoes: ['CODIGO', 'CUSTO', 'VIEW_COLUMN_SITUACAO', 'DATA_INICIO'],
   foraDaVenda: ['CODIGO', 'LOCAL', 'ULTIMA_ENTRADA'],
-  reincidencias: ['CODIGO', 'U0_ID_PRODUTO', 'ESTOQUE_DISPONIVEL']
+  reincidencias: ['CODIGO', 'U0_ID_PRODUTO', 'ESTOQUE_DISPONIVEL'],
+  validadeLotes: ['CODIGO', 'DATA_VALIDADE', 'QTD_VALIDADE']
 }
 const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
 export const colunasFaltando = (colunas, esperadas) => {
