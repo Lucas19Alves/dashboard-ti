@@ -169,6 +169,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
   }
 
   const concluir = async () => {
+    rub.limparAvisosResolvidos()
     const fim = new Date()
     const lista = etapas()
     const partes = [`Painel atualizado às ${hora(fim)}.`]

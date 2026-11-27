@@ -104,7 +104,7 @@ export const agruparAuditoriasRub = (resumo) => {
 // Listas em JSON pedidas em todo ciclo e as que só mudam no dia a dia (cadastros).
 export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias', 'movimentacoes', 'tarefas', 'dispositivos']
 export const LISTAS_CADASTRO = ['locais', 'usuarios', 'vinculos']
-const ROTULOS_LISTA = {
+export const ROTULOS_LISTA = {
   rupturaExposicao: 'Falta na gôndola com estoque no depósito',
   estoqueNegativo: 'Produtos com estoque negativo',
   semVenda: 'Itens sem venda',
@@ -198,4 +198,19 @@ export const etapasDaColeta = ({ itens = [], status = {}, semAcesso = [] } = {})
   }
   for (const parte of semAcesso) etapas.push({ id: `sem-acesso|${parte}`, rotulo: parte, status: 'semAcesso', detalhe: 'seu usuário do RUB não tem acesso' })
   return etapas
+}
+
+// ---------- Avisos de falha já resolvidos ----------
+// Um aviso "Não deu para buscar: <lista>" fica velho quando essa lista foi trazida com sucesso depois
+// dele (mesmo que ela não rode em todo ciclo, como a de trânsito a cada 6 h). Devolve as chaves desses
+// avisos. listas: { nome: { linhas, em } } guardadas pelo painel.
+export const avisosResolvidos = (avisos = [], listas = {}) => {
+  const listaDoRotulo = new Map(Object.entries(ROTULOS_LISTA).map(([nome, rotulo]) => [rotulo, nome]))
+  return avisos.filter((a) => {
+    if (a.tipo !== 'falha') return false
+    const rotulo = String(a.titulo || '').replace(/^(Não deu para buscar|Erro ao aplicar):\s*/, '')
+    const nome = listaDoRotulo.get(rotulo)
+    const em = nome && listas[nome]?.em
+    return Boolean(em && a.em && em > a.em)
+  }).map(a => a.chave)
 }

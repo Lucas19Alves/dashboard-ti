@@ -220,3 +220,16 @@ describe('trânsito e fora da venda', () => {
     expect(m.get('2').locais[0]).toMatchObject({ local: 'TR - Troca', quantidade: 3, unidade: '' })
   })
 })
+
+describe('avisos de falha já resolvidos', () => {
+  it('somem quando a mesma lista foi trazida depois do aviso', async () => {
+    const { avisosResolvidos } = await import('./planejamento')
+    const avisos = [
+      { chave: 'falha|Não deu para buscar: Trânsito e estoque fora da venda, por produto', tipo: 'falha', titulo: 'Não deu para buscar: Trânsito e estoque fora da venda, por produto', em: '2026-11-27T15:43:00Z' },
+      { chave: 'falha|Não deu para buscar: Reincidências da Presença', tipo: 'falha', titulo: 'Não deu para buscar: Reincidências da Presença', em: '2026-11-27T15:43:00Z' },
+      { chave: 'acesso|x', tipo: 'acesso', titulo: 'x', em: '2026-11-27T10:00:00Z' }
+    ]
+    const listas = { foraDaVenda: { em: '2026-11-27T16:38:00Z' }, reincidencias: { em: '2026-11-27T15:00:00Z' } }
+    expect(avisosResolvidos(avisos, listas)).toEqual(['falha|Não deu para buscar: Trânsito e estoque fora da venda, por produto'])
+  })
+})

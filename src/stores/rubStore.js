@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { db } from '../db/appDb'
 import { numeroDaLoja } from '../rub/protocolo'
+import { avisosResolvidos } from '../rub/planejamento'
 
 // Estado da integração com o RUB (src/rub): quando foi a última coleta, o que já foi importado
 // (assinatura de cada dia de auditoria), as listas em JSON, os quadros oficiais e as divergências.
@@ -40,6 +41,7 @@ export const useRubStore = defineStore('rub', () => {
     const l = {}
     for (const [chave, valor] of porChave) if (chave.startsWith('lista:')) l[chave.slice(6)] = valor
     listas.value = l
+    limparAvisosResolvidos()
   }
 
   // Resumo de um ciclo: loja, versão do RUB, auditorias agrupadas por dia e quadros do Dashboard.
@@ -85,6 +87,13 @@ export const useRubStore = defineStore('rub', () => {
     avisos.value = [{ ...aviso, chave, em: new Date().toISOString() }, ...avisos.value.filter(a => a.chave !== chave)].slice(0, 50)
     salvar('avisos', avisos.value)
   }
+  // Avisos de falha de uma lista que já foi trazida com sucesso depois deles.
+  const limparAvisosResolvidos = () => {
+    const resolvidos = new Set(avisosResolvidos(avisos.value, listas.value))
+    if (!resolvidos.size) return
+    avisos.value = avisos.value.filter(a => !resolvidos.has(a.chave))
+    salvar('avisos', avisos.value)
+  }
   const dispensarAviso = (chave) => {
     avisos.value = avisos.value.filter(a => a.chave !== chave)
     salvar('avisos', avisos.value)
@@ -119,6 +128,6 @@ export const useRubStore = defineStore('rub', () => {
   return {
     info, assinaturas, ultimas, grupos, quadros, listas, divergencias, avisos, historico, coleta, temDados,
     carregar, registrarResumo, marcarAssinatura, marcarUltima, salvarLista, registrarDivergencias,
-    registrarAviso, dispensarAviso, concluirColeta, atualizarColeta, apagar, lista
+    registrarAviso, dispensarAviso, limparAvisosResolvidos, concluirColeta, atualizarColeta, apagar, lista
   }
 })
