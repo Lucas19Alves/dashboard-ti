@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { LOCAL_NAO_IDENTIFICADO, SEM_LOCAL, TIPOS_PROBLEMA } from '../../utils/estoque'
-import { formatarQuantidade } from '../../utils/estoqueTotal'
+import { LOCAL_NAO_IDENTIFICADO, SEM_LOCAL, TIPOS_PROBLEMA } from '../../utils/estoque/problemasEstoque'
+import { formatarQuantidade } from '../../utils/estoque/estoqueTotal'
 import UiTabela from '../ui/UiTabela.vue'
 import { formatarData } from '../../utils/data'
+import { reais } from '../../utils/formato'
 
 // Sem local é só o não vinculado; os outros têm local no sistema que não aparece nas planilhas.
 const rotuloSemLocal = l => (l.tipo === 'naoVinculado' ? SEM_LOCAL : LOCAL_NAO_IDENTIFICADO)
@@ -25,7 +26,6 @@ const emit = defineEmits(['abrir'])
 
 // --- Texto de cada linha ---
 const br = iso => formatarData(iso, '—')
-const real = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const destaque = l => ({
   reincidencia: l.saiuDaAuditoria ? `Saiu da auditoria, ${l.dias} dias sem leitura` : `${l.dias} dias sem leitura`,
   semEstoque: l.vezes > 1 ? `Zerado em ${l.vezes} auditorias` : 'Zerado na última',
@@ -38,7 +38,7 @@ const detalhe = (l) => {
   if (l.tipo === 'reincidencia') {
     partes.push(l.nuncaLido ? 'nunca lido' : `lido pela última vez em ${br(l.ultimaLeitura)}`, l.saiuDaAuditoria ? `fora da auditoria desde ${br(l.ultimaData)}` : `${l.auditoriasSemLeitura} auditorias seguidas`)
     if (l.diasSemVenda !== null) partes.push(`sem venda há ${l.diasSemVenda} d`)
-    if (l.valorEmFalta) partes.push(`${real(l.valorEmFalta)} em estoque não achado`)
+    if (l.valorEmFalta) partes.push(`${reais(l.valorEmFalta)} em estoque não achado`)
   } else if (l.tipo === 'semEstoque') {
     partes[0] = `desde ${br(l.desde)}`
     if (l.diasSemVenda !== null) partes.push(`sem venda há ${l.diasSemVenda} d`)

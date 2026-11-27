@@ -30,17 +30,39 @@ O Dashboard Loja é uma aplicação web (SPA) moderna que permite aos gestores d
 ## 📂 3. Estrutura do Projeto
 
 ### Arquitetura de Pastas
+Cada assunto tem a sua pasta, em componentes e em funções. Regra: tela em `pages/`, pedaço de tela em
+`components/<assunto>/`, estado compartilhado em `stores/` ou `composables/`, e conta sem estado (testável)
+em `utils/<assunto>/`, com o teste ao lado (`*.test.js`).
 ```text
 src/
-├── components/     # Componentes Vue reutilizáveis (Navbar, Modais, Tabelas)
-├── db/             # Configuração do Dexie.js (Esquema do IndexedDB)
-├── pages/          # Componentes de página (Início, Auditorias, Vencimentos)
-├── router/         # Configuração das rotas da aplicação
-├── stores/         # Estados globais (Pinia) para Auditorias e Vencimentos
-├── utils/          # Funções auxiliares (Backup, Impressão, Formatação)
-├── App.vue         # Componente raiz
-└── main.js         # Ponto de entrada da aplicação
+├── main.js, App.vue      # entrada e casca do app
+├── router/               # rotas (páginas carregadas sob demanda)
+├── pages/                # uma por tela: Início, Auditorias, AuditoriaDetalhes, Análise, Vencimentos, Estoque...
+├── components/
+│   ├── app/              # menu, busca rápida, configurações, primeiro acesso, tutorial, avisos e relatórios
+│   ├── auditoria/        # detalhe da auditoria: abas, mapa da loja, plano de ação, escala, relatório
+│   ├── analise/          # blocos da Análise de auditorias (reincidência, ruptura em R$, colaboradores)
+│   ├── vencimentos/      # imagem, mapa de ruptura e tarefas de validade
+│   ├── estoque/          # abas do Estoque, ficha do item, não vinculados
+│   ├── inteligencia/     # alertas e previsões de cada tela
+│   ├── rub/              # atualização pelo RUB: botão, andamento, avisos, coletores, divergências
+│   └── ui/               # peças genéricas: tabela, modal, abas, cartões, menus, gráficos
+├── composables/          # estado e lógica reaproveitada entre telas (use*.js)
+├── stores/               # Pinia: auditorias, vencimentos, estoque total, não vinculados, RUB
+├── db/                   # IndexedDB (Dexie): esquema e planos de ação
+├── rub/                  # integração com o RUB: protocolo, receptor, planejamento, importação
+├── utils/
+│   ├── auditoria/        # processamento das planilhas, métricas, ruptura × presença, mapa, plano de ação
+│   ├── colaboradores/    # perfil, ficha, trajeto e nomes dos colaboradores
+│   ├── estoque/          # estoque total, problemas, histórico (fotos), não vinculados, validades × ruptura
+│   ├── inteligencia/     # previsões, diagnóstico, linha do tempo e resumo da semana
+│   ├── backup/           # exportar/importar, formato compactado, pasta automática, lembrete
+│   └── *.js              # comuns: datas, busca, CSV, planilha, impressão, filtros de tabela, markdown
+├── workers/              # leitura de planilha e backup fora da tela (não travam o app)
+├── styles/               # tema escuro gerado (scripts/gerar-tema-escuro.mjs)
+└── dev/                  # dados fictícios de demonstração (?demo)
 ```
+- **Qualidade**: `npm run lint` (ESLint: variáveis indefinidas, imports e código sem uso), `npm test` (Vitest) e `npm run build`.
 
 ---
 
@@ -64,14 +86,14 @@ Regras que valem para o sistema todo (revisão de 27/11/2026):
 
 ## 🧠 4. Lógica de Negócio e Módulos
 
-### 4.1 Sistema de Auditorias (`utils/processamentoAuditoria.js`, `stores/auditoriasStore.js`)
-O sistema processa as planilhas de auditoria do **RUB**, o sistema da loja: trazidas sozinhas pela atualização do RUB (seção 4.14) ou enviadas à mão. A leitura e a análise das planilhas ficam em `utils/processamentoAuditoria.js` (funções puras, testadas em `processamentoAuditoria.test.js`); o store só guarda o resultado, persiste e mostra os avisos.
+### 4.1 Sistema de Auditorias (`utils/auditoria/processamentoAuditoria.js`, `stores/auditoriasStore.js`)
+O sistema processa as planilhas de auditoria do **RUB**, o sistema da loja: trazidas sozinhas pela atualização do RUB (seção 4.14) ou enviadas à mão. A leitura e a análise das planilhas ficam em `utils/auditoria/processamentoAuditoria.js` (funções puras, testadas em `processamentoAuditoria.test.js`); o store só guarda o resultado, persiste e mostra os avisos.
 
 #### Algoritmos de Detecção e Processamento:
 - **Detecção Automática de Tipo**: O sistema analisa as primeiras 100 linhas da planilha. Se encontrar termos como "atualizado/desatualizado", classifica como **Etiqueta**. Se encontrar "com/sem presença" em massa, classifica como **Presença**. Se detectar "sem presença + com estoque", prioriza **Ruptura**.
 - **Correção de Cabeçalho Agrupado**: Possui um algoritmo robusto para identificar a linha correta do cabeçalho caso a planilha venha com linhas de título ou agrupamentos no topo.
-- **Ruptura como continuação da Presença** (`utils/rupturaPresenca.js`): a planilha de ruptura traz só os itens que ficaram pendentes e vem sem local. O % por setor parte do resultado final da Presença anterior (mesma semana) e desconta a evolução: pendentes lidos ou fora da lista deixam de ser pendentes; itens que voltaram a faltar ou novos entram como pendentes. O local de cada item vem da Presença. O % geral (sobre o SKU) não muda. Rupturas antigas são recalculadas ao abrir o sistema e quando a Presença base é importada ou atualizada.
-- **Contagem igual à do RUB** (regra versão 2, `VERSAO_CONTAGEM`): o RUB tem uma auditoria por local e soma os pendentes de cada uma. O painel conta do mesmo jeito: **um registro por produto em cada local** (`deduplicarPorCodigoELocal` em `utils/deduplicar.js`). O mesmo produto pendente em dois locais conta 2; só se junta linha repetida do mesmo produto no mesmo local, com regra fixa (prefere o registro que não é *lido não pertence* e, depois, o pendente), sem depender da ordem da planilha. O número de **produtos distintos pendentes** fica à parte em `analise.produtosPendentes`. Conferido em 26/11/2026 com as planilhas reais: Presença, Ruptura e Etiqueta encerradas dão exatamente o índice do RUB.
+- **Ruptura como continuação da Presença** (`utils/auditoria/rupturaPresenca.js`): a planilha de ruptura traz só os itens que ficaram pendentes e vem sem local. O % por setor parte do resultado final da Presença anterior (mesma semana) e desconta a evolução: pendentes lidos ou fora da lista deixam de ser pendentes; itens que voltaram a faltar ou novos entram como pendentes. O local de cada item vem da Presença. O % geral (sobre o SKU) não muda. Rupturas antigas são recalculadas ao abrir o sistema e quando a Presença base é importada ou atualizada.
+- **Contagem igual à do RUB** (regra versão 2, `VERSAO_CONTAGEM`): o RUB tem uma auditoria por local e soma os pendentes de cada uma. O painel conta do mesmo jeito: **um registro por produto em cada local** (`deduplicarPorCodigoELocal` em `utils/auditoria/deduplicar.js`). O mesmo produto pendente em dois locais conta 2; só se junta linha repetida do mesmo produto no mesmo local, com regra fixa (prefere o registro que não é *lido não pertence* e, depois, o pendente), sem depender da ordem da planilha. O número de **produtos distintos pendentes** fica à parte em `analise.produtosPendentes`. Conferido em 26/11/2026 com as planilhas reais: Presença, Ruptura e Etiqueta encerradas dão exatamente o índice do RUB.
 - **Etiqueta pela Situação**: se o item tinha estoque *na auditoria* vem da Situação ("Não lidos com estoque", "Lido sem estoque", "Atualizado"...), como na Presença. A coluna "Estoque atual" é o estoque de quando a planilha foi gerada e só vale quando a Situação não diz nada (`estoqueEtiquetaPelaSituacao`). Etiquetas salvas com a regra antiga são recontadas sozinhas ao abrir o painel (`recontarEtiquetasAgora` no store).
 - **Ruptura**: para linhas repetidas, prioriza o item auditado no dia da auditoria, evitando contagens anteriores.
 
@@ -80,7 +102,7 @@ O sistema processa as planilhas de auditoria do **RUB**, o sistema da loja: traz
 - **Pendente**: Item sem presença, mas que possui estoque no sistema.
 - **Com Problema**: Itens "Lidos sem estoque" ou "Lido não pertence" (fora do local correto).
 
-#### Cancelamento (`components/ModalCancelarAuditoria.vue`, `cancelarAuditoria` no store):
+#### Cancelamento (`components/auditoria/ModalCancelarAuditoria.vue`, `cancelarAuditoria` no store):
 - Uma auditoria pode ser marcada como **cancelada** pelo menu "⋯" da lista ou do detalhe. O motivo é obrigatório e só pode ser um destes: **Problema sistêmico**, **Alinhado com liderança** ou **Falta de equipe**.
 - A cancelada fica no histórico (fechada, com faixa de aviso e o motivo) e **deixa de contar** em tudo: meta, médias, evolução, agenda, análises, ruptura (a presença cancelada não serve de base), estoque, não vinculados, escala e ficha do colaborador (`auditoriasValidas`).
 - "Desfazer cancelamento" volta a contá-la. Se o RUB trouxer a mesma auditoria depois, ela continua cancelada.
@@ -102,23 +124,23 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
   - `itensAuditoria`: os itens processados de cada auditoria (`auditoriaId` → `dados`), a maior parte dos dados. Desde a versão 7 do banco ficam separados do resumo; a migração move os itens das auditorias antigas automaticamente.
   - `vencimentos`: Armazena a última lista de vencimentos importada.
   - `estoqueTotal`: a planilha de estoque total mais recente; `estoqueFotos` e `estoqueFotoItens` (versão 9): o histórico do estoque, uma foto por data (seção 4.10).
-  - A versão 9 também corrige o `_estoque` guardado nos itens das auditorias: "9.051,374 KG" era lido como 9,051 (ponto de milhar tomado como decimal). A leitura certa fica em `numeroEstoque` (`utils/itemAuditoria.js`) e vale também para backups antigos importados.
+  - A versão 9 também corrige o `_estoque` guardado nos itens das auditorias: "9.051,374 KG" era lido como 9,051 (ponto de milhar tomado como decimal). A leitura certa fica em `numeroEstoque` (`utils/auditoria/itemAuditoria.js`) e vale também para backups antigos importados.
 - **Abertura rápida**: ao abrir, o sistema lê só os resumos e mostra a tela; os itens chegam em segundo plano, em lotes, das auditorias mais recentes para as mais antigas (`itensCarregados` e `aguardarItens()` no store). Abrir uma auditoria pelo link carrega os itens dela na hora (`garantirItens`). Importar ruptura e não vinculados espera os itens chegarem. O backup continua com os itens dentro de cada auditoria.
 - **Sincronização de Status**: O status de "fechada/aberta" das auditorias é sincronizado entre o IndexedDB e o LocalStorage para garantir consistência rápida na UI.
 
 ### 4.4 Painel inicial, busca rápida e saúde dos dados
 - **Agenda da semana**: mostra os tipos planejados para cada dia (Seg–Qui) e o estado de cada auditoria (na meta, fora da meta, em andamento, não criada). Clicar abre a auditoria ou o formulário já preenchido (`/auditorias?data=AAAA-MM-DD&tipo=Etiqueta`).
-- **Evolução do % pendente**: série das últimas 10 auditorias por tipo, com a meta de 3% como referência (`utils/metricasAuditoria.js`).
+- **Evolução do % pendente**: série das últimas 10 auditorias por tipo, com a meta de 3% como referência (`utils/auditoria/metricasAuditoria.js`).
 - **Busca rápida** (`Ctrl/⌘ + K` ou `/`): páginas, ações (nova auditoria do dia, exportar backup), auditorias por tipo/data/ID e produtos com validade.
 - **Vencimentos filtráveis por URL**: `/vencimentos?prazo=vencidos`, `?setor=...`, `?busca=...`; a aba Explorar exporta a lista filtrada em CSV.
 - **Saúde dos dados** (Configurações › Backup e dados): último backup, uso do armazenamento do navegador e opção de proteger o IndexedDB contra limpeza automática (`navigator.storage.persist`); o lembrete de backup aparece em "O que fazer agora" no Início.
 
 ### 4.5 Desempenho
 - `dados` e `analise` das auditorias são guardados com `markRaw` (sem proxies reativos profundos), pois sempre são substituídos por inteiro.
-- Deduplicação por código + local em O(n) (`utils/deduplicar.js`) e agrupamento por local/setor em passada única na tela de detalhes.
+- Deduplicação por código + local em O(n) (`utils/auditoria/deduplicar.js`) e agrupamento por local/setor em passada única na tela de detalhes.
 - Bibliotecas em chunks separados (`vendor-vue`, `vendor-db`) e `console.log` removido do build de produção.
 
-### 4.6 Análise de auditorias (`pages/AnaliseAuditorias.vue`, `utils/analiseHistorica.js`)
+### 4.6 Análise de auditorias (`pages/AnaliseAuditorias.vue`, `utils/auditoria/analiseHistorica.js`)
 - **Filtros lembrados** neste navegador: período rápido (30 dias a 12 meses, tudo) ou datas, tipo, status e meta. Datas comparadas como texto ISO (sem erro de fuso).
 - **Indicadores com comparação** ao período anterior de mesma duração (auditorias, taxa na meta, % pendente médio, itens auditados). Todos derivados do SKU atual.
 - **Destaques automáticos**: tendência mensal, variação vs período anterior, melhor mês, tipo com menor taxa na meta e setor reincidente.
@@ -134,16 +156,16 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
 ### 4.7 Interface, listas e relatórios
 - **Layout**: largura máxima única (`.ui-container` / `.ui-page`, até 1760px) para aproveitar telas grandes; navbar em cor sólida.
 - **Auditorias**: cartão de cada auditoria em andamento com o % pendente e a barra da meta (a mesma do histórico; traço = meta), quantos itens faltam, e, se veio do RUB, a hora da atualização e quantos locais já encerraram; o cartão inteiro abre a auditoria e as ações ficam no ⋯. Uma aba **Histórico** com todas as auditorias (tipo, situação e meta como filtros), agrupada por mês. Médias por tipo ficam na Análise.
-- **Aba Usuários** (`components/AbaUsuariosAuditoria.vue`): pódio, leituras do time por hora, cartões/tabela/mapa de horas por usuário (ritmo, pico, período ativo, problemas) e "quem leu cada setor" com alerta de dependência de uma só pessoa. Exporta CSV.
+- **Aba Usuários** (`components/auditoria/AbaUsuariosAuditoria.vue`): pódio, leituras do time por hora, cartões/tabela/mapa de horas por usuário (ritmo, pico, período ativo, problemas) e "quem leu cada setor" com alerta de dependência de uma só pessoa. Exporta CSV.
 - **Modais de lista** (`components/ui/UiListaItens.vue`): usa a tabela padrão (seção 4.12); as facetas viram filtros rápidos. Usado em métricas, itens do local, usuário e vencimentos.
-- **Relatório da auditoria** (`components/RelatorioAuditoria.vue`): % pendente em destaque, cards (SKU, lidos, pendentes, com problema e desatualizados na Etiqueta), tabela de % pendente por setor, top 10 locais e locais sem leitura; imprime/salva PDF e salva uma imagem quadrada em alta resolução para compartilhar.
+- **Relatório da auditoria** (`components/auditoria/RelatorioAuditoria.vue`): % pendente em destaque, cards (SKU, lidos, pendentes, com problema e desatualizados na Etiqueta), tabela de % pendente por setor, top 10 locais e locais sem leitura; imprime/salva PDF e salva uma imagem quadrada em alta resolução para compartilhar.
 - **PDFs visuais** (`utils/print.js`): cabeçalho, indicadores, barras, colunas e tabelas com mini barras em todos os relatórios impressos.
-- **Tutorial** (`components/ModalTutorial.vue`): botão Tutorial no menu (ou na busca rápida) abre um passo a passo de cada página: Início, Auditorias, detalhe, mapa, Análise, ficha do colaborador, Vencimentos, Estoque, Não vinculados, relatórios, busca, configurações e backup. Cada passo tem "Abrir esta página".
+- **Tutorial** (`components/app/ModalTutorial.vue`): botão Tutorial no menu (ou na busca rápida) abre um passo a passo de cada página: Início, Auditorias, detalhe, mapa, Análise, ficha do colaborador, Vencimentos, Estoque, Não vinculados, relatórios, busca, configurações e backup. Cada passo tem "Abrir esta página".
 - **Documentação in-app** (`/documentacao`, `utils/markdown.js`): este documento dentro do sistema, com sumário fixo, busca e links para cada seção (`/documentacao#backup-e-seguranca`). Aberta pelo botão Documentação em "Sobre" ou pela busca rápida.
 
 ### 4.8 Detalhe da auditoria: navegação e mapa da loja
 - **Navegação**: barra de abas fixa (Visão geral, Mapa da loja, Usuários, Plano e escala e Dados, que traz a parcial por setor e por local e as listas de itens; `?aba=estatisticas` abre Dados; a aba Atenção só aparece pelo endereço `?aba=atencao`), com contadores, setas do teclado e resumo compacto (% pendente) ao rolar. A aba fica na URL (`?aba=mapa`).
-- **Mapa da loja** (`components/MapaLoja.vue`, `utils/mapaLoja.js`): monta a planta a partir dos locais da auditoria.
+- **Mapa da loja** (`components/auditoria/MapaLoja.vue`, `utils/auditoria/mapaLoja.js`): monta a planta a partir dos locais da auditoria.
   - `G05A` = corredor 05, face A. O número é o corredor; cada corredor tem 4 faces de gôndola (A de frente para B, C de frente para D; C/D no fundo e A/B na frente). Corredores numerados da direita para a esquerda e encostados (vizinhos dividem a mesma gôndola).
   - `PL01` paredão de líquida (extrema direita), `F01..` freezers (esquerda), `PF01` paredão de frios, `EMP01` empório de frios, `ACG` açougue, `FLV`.
   - **Planta padrão**: à esquerda, paredões de frios (PF01 no topo, PF02–PF04 na lateral), açougue, IF01/I02, freezers F03–F01, empório, FLV, PAO, IF02/I01/SORV e GELO; no centro, os corredores da direita para a esquerda com PA01 acima e CS01 abaixo; PL01 na extrema direita. Outras áreas conhecidas vão para o primeiro espaço livre.
@@ -151,7 +173,7 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
   - Cores por % pendente, por leituras ou pelas leituras de um usuário; clique mostra faces, quem leu e os itens.
   - **Editar layout**: arrastar, redimensionar, girar e renomear áreas; aumentar ou diminuir o mapa em cada borda (esquerda, direita, topo, base), sendo que aumentar à esquerda/topo empurra as áreas e diminuir só remove espaço vazio; o layout fica salvo neste navegador, vale para todas as auditorias e vai junto no backup (`configuracoes.mapaLoja`).
 
-### 4.9 Itens não vinculados (`components/estoque/AbaNaoVinculados.vue`, `utils/naoVinculados.js`)
+### 4.9 Itens não vinculados (`components/estoque/AbaNaoVinculados.vue`, `utils/estoque/naoVinculados.js`)
 Itens que chegam na loja sem local no sistema ficam fora da auditoria. A aba **Estoque › Não vinculados** recebe a planilha do dia (Código, Nome, Estoque, Dias sem venda, Classe de Produto, Classe de Produto Raiz, Fornecedor) e cruza com o histórico das auditorias.
 - **Sugestão de local**, da evidência mais forte para a mais fraca: local onde o item foi *lido não pertence* (está fisicamente lá), último local em que esteve vinculado, local mais comum dos itens da mesma classe de produto. Sem nada disso, o local sugerido fica em branco.
 - **Prioridade**: vende toda semana (≤ 7 dias sem venda) > com estoque > sem estoque.
@@ -161,7 +183,7 @@ Itens que chegam na loja sem local no sistema ficam fora da auditoria. A aba **E
 - **Relatórios PDF** no mesmo modal dos outros relatórios (seções, colunas, orientação, observações e assinaturas): o geral (indicadores, itens por maior estoque, por local sugerido, por setor, vínculos suspeitos), o da lista filtrada na aba Itens e o dos vínculos suspeitos.
 - **Salvar imagem** quadrada para o WhatsApp (não vinculados, recebidos hoje, por setor e os de maior estoque com local sugerido e dias sem venda), CSV da lista filtrada e **Recalcular** as sugestões depois de importar novas auditorias.
 
-### 4.10 Estoque (`pages/Estoque.vue`, `utils/estoque.js`, `utils/estoqueTotal.js`, `composables/useAnaliseEstoque.js`)
+### 4.10 Estoque (`pages/Estoque.vue`, `utils/estoque/problemasEstoque.js`, `utils/estoque/estoqueTotal.js`, `composables/useAnaliseEstoque.js`)
 A aba **Estoque** reúne os problemas de estoque calculados a partir das auditorias de **Presença e Ruptura** (as que leem a gôndola), das validades e dos não vinculados. Cada código é avaliado pela situação na última vez em que apareceu; só entram itens vistos desde a última Presença (ciclo atual). *Lido não pertence* não conta como leitura: o local vinculado continuou vazio.
 - **Estoque total** (`stores/estoqueTotalStore.js`): o relatório de produtos com estoque do sistema (Código, Nome, Estoque, Estoque Indisponível, Dias sem venda, Última venda/compra, Classe de Produto, Classe de Produto Raiz, Ranking de Vendas, Fornecedor, Gerenciado, Peso Variável). Estoque em kg ("26,694 KG") vira número com unidade. Setor, classe e fornecedor perdem o código ("35 - MERCEARIA DOCE" → "MERCEARIA DOCE") para bater com as auditorias. Cada importação substitui a anterior; fica no IndexedDB (`estoqueTotal`, data e arquivo em `config`) e vai no backup. Quando existe, é a base das listas:
   - **Reincidências** só com itens que estão nela com estoque, usando o estoque e os dias sem venda dela; entram também os que já foram auditados e saíram da auditoria (não estão na última Presença), qualquer que seja o tempo sem leitura;
@@ -170,19 +192,19 @@ A aba **Estoque** reúne os problemas de estoque calculados a partir das auditor
   - **Itens que nunca apareceram nas auditorias** são separados assim: na lista de não vinculados = **sem local** (aba Não vinculados); comprados no dia da última Presença ou depois = **chegou depois da última auditoria** (não é problema, ainda não houve como ler); os demais (comprados antes ou sem data de compra) = **Nunca lidos** (lista própria);
   - **Insumos** (setor OUTROS: sacolas, pallets, tabloides) não entram na auditoria e ficam fora de todas as listas de problema (reincidência, zerados, parados, sem local); têm uma aba própria, **Insumos**, só para consulta;
   - **Estoque da loja**: todos os itens dela com local, situação na última auditoria, última leitura, validade e problemas, com filtros e CSV.
-- **Sem local × local não identificado**: *sem local* é só o item da lista de não vinculados (sem local vinculado no sistema). Qualquer outro item tem local no sistema; quando ele não aparece nas auditorias, vale o **vínculo oficial do RUB** (lista de vínculos de todos os locais ativos, trazida pela atualização a cada 12 h; com mais de um local, o de pega; marcado "(vínculo do RUB)", `locaisConhecidos` em `utils/estoque.js`) e, sem ele, o local da planilha de validades (coluna Locais, marcado "(validades)"). Só sem nenhum dos dois o item aparece como **Local não identificado**, em grupo próprio no Onde agir e na lista de conferência, nunca como sem local. Vínculos guardados no formato antigo (só locais de pega) são buscados de novo na próxima atualização.
+- **Sem local × local não identificado**: *sem local* é só o item da lista de não vinculados (sem local vinculado no sistema). Qualquer outro item tem local no sistema; quando ele não aparece nas auditorias, vale o **vínculo oficial do RUB** (lista de vínculos de todos os locais ativos, trazida pela atualização a cada 12 h; com mais de um local, o de pega; marcado "(vínculo do RUB)", `locaisConhecidos` em `utils/estoque/problemasEstoque.js`) e, sem ele, o local da planilha de validades (coluna Locais, marcado "(validades)"). Só sem nenhum dos dois o item aparece como **Local não identificado**, em grupo próprio no Onde agir e na lista de conferência, nunca como sem local. Vínculos guardados no formato antigo (só locais de pega) são buscados de novo na próxima atualização.
 - **Reincidências**: itens com estoque não lidos há 14+ dias (14/21/30/60, lembrado no navegador). Mostra dias e auditorias seguidas sem leitura, última leitura, o valor em falta (`Custo Ruptura` da última auditoria em que o item não foi achado; é o valor do estoque do item, quantidade × custo, por isso não se soma semana a semana; zera quando o item é lido) e um diagnóstico: achado em outro local, vende mas não é achado (depósito), nunca lido e sem venda (estoque provavelmente inexistente).
 - **Estoque zerado**: itens lidos na gôndola com estoque zerado no sistema, com quantas auditorias seguidas.
 - **Parados**: itens com estoque e 30+ dias sem venda (30/60/90), cruzados com a menor validade do código.
 - **Não vinculados**: a antiga aba (seção 4.9) virou uma aba de Estoque; `/nao-vinculados` redireciona para `/estoque?aba=nao-vinculados`.
-- **Onde agir**: problemas abertos somados por local, setor ou fornecedor; clicar num número abre a lista filtrada. **Lista de conferência** (`listaConferencia` em `utils/estoque.js`): relatório para imprimir com os itens de cada local (na ordem dos corredores), setor ou fornecedor, uma linha por item com todos os problemas dele, o que fazer, uma caixa ✓ e espaço para anotação. Cada grupo é uma seção do relatório (dá para escolher quais imprimir). Não muda nada nas auditorias.
-- **Histórico** (`utils/historicoEstoque.js`, `components/estoque/AbaHistoricoEstoque.vue`): cada importação da planilha de estoque total guarda uma foto (código, estoque, dias sem venda, última compra e setor) na data da **última venda registrada** na planilha. Uma planilha mais antiga que a atual entra só no histórico, sem trocar a atual; dá para importar planilhas antigas para montar a série. A aba mostra, por foto: itens com estoque, parados, sem venda há 90+ dias, valor estimado do estoque e dos parados (custo unitário das auditorias: "Custo Ruptura" ÷ estoque da mesma linha), com variação desde a foto anterior e **projeção em 4 semanas** (tendência linear das últimas até 8 fotos; precisa de 3 fotos em 7+ dias). **Giro estimado**: venda por dia pela queda do estoque entre fotos seguidas sem compra no meio (a última compra não mudou); com isso, quantos dias o estoque dura e quando zera. "Sem giro" = o estoque não caiu em 7+ dias observados. Fotos podem ser apagadas uma a uma; vão no backup.
+- **Onde agir**: problemas abertos somados por local, setor ou fornecedor; clicar num número abre a lista filtrada. **Lista de conferência** (`listaConferencia` em `utils/estoque/problemasEstoque.js`): relatório para imprimir com os itens de cada local (na ordem dos corredores), setor ou fornecedor, uma linha por item com todos os problemas dele, o que fazer, uma caixa ✓ e espaço para anotação. Cada grupo é uma seção do relatório (dá para escolher quais imprimir). Não muda nada nas auditorias.
+- **Histórico** (`utils/estoque/historicoEstoque.js`, `components/estoque/AbaHistoricoEstoque.vue`): cada importação da planilha de estoque total guarda uma foto (código, estoque, dias sem venda, última compra e setor) na data da **última venda registrada** na planilha. Uma planilha mais antiga que a atual entra só no histórico, sem trocar a atual; dá para importar planilhas antigas para montar a série. A aba mostra, por foto: itens com estoque, parados, sem venda há 90+ dias, valor estimado do estoque e dos parados (custo unitário das auditorias: "Custo Ruptura" ÷ estoque da mesma linha), com variação desde a foto anterior e **projeção em 4 semanas** (tendência linear das últimas até 8 fotos; precisa de 3 fotos em 7+ dias). **Giro estimado**: venda por dia pela queda do estoque entre fotos seguidas sem compra no meio (a última compra não mudou); com isso, quantos dias o estoque dura e quando zera. "Sem giro" = o estoque não caiu em 7+ dias observados. Fotos podem ser apagadas uma a uma; vão no backup.
 - **Consultar item**: ficha do código com histórico em Presença/Ruptura, validades e não vinculado.
 - Relatório PDF geral e por lista (com agrupamento por local) e CSV.
 
 ### 4.11 Início
 - **O que fazer agora**: lista única do que está pendente, do mais urgente para o menos: vencidos a retirar, auditorias abertas fora da meta (quantos itens faltam), auditoria do dia não criada, itens que vão vencer antes de vender, reincidências, itens que vão faltar em até 3 dias, estoque zerado, setores que devem passar da meta na próxima Presença, não vinculados e backup.
-- **Resumo da semana** (em "Mais" e no Ctrl+K): relatório dos últimos 7 dias contra os 7 anteriores (`composables/useResumoSemana.js`, contas em `utils/resumoSemana.js`): auditorias por tipo, perdas por motivo, validades, estoque, previsões com a taxa de acerto e a previsão da próxima Presença por setor.
+- **Resumo da semana** (em "Mais" e no Ctrl+K): relatório dos últimos 7 dias contra os 7 anteriores (`composables/useResumoSemana.js`, contas em `utils/inteligencia/resumoSemana.js`): auditorias por tipo, perdas por motivo, validades, estoque, previsões com a taxa de acerto e a previsão da próxima Presença por setor.
 - Sem cartões de números: cada assunto tem a sua tela (Vencimentos, Estoque, Auditorias, Análise). O backup fica em Configurações › Backup e dados; o lembrete aparece em "O que fazer agora". A atualização pelo RUB ocupa uma linha (o passo a passo abre em "Como atualizar").
 
 ### 4.12 Botões e ações (`components/ui/UiAcoes.vue`, `UiMenu.vue`, `composables/useAcoes.js`)
@@ -197,7 +219,7 @@ Todas as telas seguem o mesmo padrão de ações, sem tirar nenhuma função:
 Para uma ação nova: monte o objeto `{ id, rotulo, icone, executar, nivel?, grupo?, perigo?, confirmar? }` e passe ao `UiAcoes` da tela (ou em `acoes` do `UiTabela`).
 
 ### 4.12.1 Cartões que se expandem (`components/ui/StatCard.vue`)
-Todo cartão de número é clicável e mostra de onde vem o número: com `itens` + `colunas`, abre a lista dos itens (mesma tabela das outras telas, com busca, filtros e CSV); com `detalhes`, o detalhamento (ex.: quantos por data, cada parte da última atualização); com `explicacao`, o que o número quer dizer; `to` põe o botão para a página completa e `aoClicarItem` faz cada linha abrir o item (ex.: a auditoria). Quem já tem um modal próprio usa `@abrir`. Vale para Auditorias, Análise (indicadores), Vencimentos, Estoque (os 4 cartões abrem a divisão de cada grupo) e Não vinculados, Divergências com o RUB, Coletores, Usuários da auditoria, Ruptura em valor e Ficha do colaborador. As auditorias listadas nos cartões vêm de `utils/listaAuditorias.js`.
+Todo cartão de número é clicável e mostra de onde vem o número: com `itens` + `colunas`, abre a lista dos itens (mesma tabela das outras telas, com busca, filtros e CSV); com `detalhes`, o detalhamento (ex.: quantos por data, cada parte da última atualização); com `explicacao`, o que o número quer dizer; `to` põe o botão para a página completa e `aoClicarItem` faz cada linha abrir o item (ex.: a auditoria). Quem já tem um modal próprio usa `@abrir`. Vale para Auditorias, Análise (indicadores), Vencimentos, Estoque (os 4 cartões abrem a divisão de cada grupo) e Não vinculados, Divergências com o RUB, Coletores, Usuários da auditoria, Ruptura em valor e Ficha do colaborador. As auditorias listadas nos cartões vêm de `utils/auditoria/listaAuditorias.js`.
 
 ### 4.13 Tabelas e filtros (`components/ui/UiTabela.vue`, `utils/filtroTabela.js`)
 Todas as tabelas e listas de dados usam o mesmo componente, com a mesma barra:
@@ -224,15 +246,15 @@ O painel se preenche sozinho com os dados do RUB (endereço `http://l0<número d
 - **Divergências**: por dia de auditoria, o % do RUB e o do painel ("Bate", "Diferente", "Em andamento" quando o RUB ainda está aberto, "Falta no painel", "Cancelada no painel").
 - **Loja**: o número da loja vem do primeiro acesso (ou de Configurações › Auditorias). Dados de outra loja são recusados.
 
-### 4.15 Primeiro acesso (`components/PrimeiroAcesso.vue`)
+### 4.15 Primeiro acesso (`components/app/PrimeiroAcesso.vue`)
 Num navegador sem dados e ainda não configurado, o sistema abre quatro páginas que não dá para fechar:
 1. **Sua loja**: número da loja (mostra o endereço do RUB) e, para quem já usa em outro computador, **Importar backup**.
 2. **Aparência**: tema claro ou escuro.
-3. **Backup automático**: explica que os dados ficam só neste navegador e guia a escolha de uma pasta do OneDrive ou da rede (`utils/backupPasta.js`), a permissão de editar arquivos e o que acontece depois. Só avança com o backup ativo; em navegador sem gravação em pasta, ou com a opção "Não consigo escolher uma pasta neste computador", orienta o backup à mão pelo Exportar.
+3. **Backup automático**: explica que os dados ficam só neste navegador e guia a escolha de uma pasta do OneDrive ou da rede (`utils/backup/backupPasta.js`), a permissão de editar arquivos e o que acontece depois. Só avança com o backup ativo; em navegador sem gravação em pasta, ou com a opção "Não consigo escolher uma pasta neste computador", orienta o backup à mão pelo Exportar.
 4. **Atualização pelo RUB**: mostrar a barra de favoritos (Ctrl + Shift + B), arrastar o botão "Atualizar painel" e o que fazer todo dia.
 Quem já tem dados neste navegador não vê o primeiro acesso.
 
-### 4.16 Previsões e alertas (`utils/inteligencia.js`, `composables/useInteligencia.js`, `components/InsightsTela.vue`)
+### 4.16 Previsões e alertas (`utils/inteligencia/inteligencia.js`, `composables/useInteligencia.js`, `components/inteligencia/InsightsTela.vue`)
 Regras simples e explicáveis sobre os dados que já estão no navegador; nada é enviado para fora e nenhum serviço externo é usado.
 - **Base**: as fotos diárias do estoque (cada atualização pelo RUB guarda uma por dia; dos últimos 60 dias), as auditorias, as validades, os não vinculados e as listas do RUB (baixas, falta na gôndola, negativo, tarefas de validade).
 - **Movimento entre duas fotos**: se os dias sem venda não cresceram tudo o que o intervalo permite, houve venda; se a última compra mudou, houve entrada; se o estoque caiu sem venda e sem compra, é uma **saída sem explicação** (perda, troca, ajuste ou furto que não aparece nas baixas).
@@ -283,13 +305,13 @@ Regras simples e explicáveis sobre os dados que já estão no navegador; nada �
 ## 🔧 6. Manutenção e Expansão
 
 ### Backup e Segurança
-- O sistema oferece funcionalidades de **Exportar Backup** e **Importar Backup** (em `utils/backup.js`). A exportação gera um arquivo `.json.gz` na **versão 3**, em formato colunar compacto e sem perda (`utils/backupCompacto.js`), normalmente ~6x menor que o backup versão 2 com os mesmos dados. A importação aceita a versão 3, os backups `.json`/`.json.gz` antigos (versões 1 e 2) e backups regionais com `sessions`, que são migrados automaticamente para auditorias agregadas por loja. Todo conteúdo é validado antes de substituir o banco local. É recomendado fazer backup antes de limpezas de cache do navegador.
-- **Backup automático em pasta** (Chrome/Edge, `utils/backupPasta.js`): configurado no primeiro acesso ou em Início › Dados e backup. Grava sempre o mesmo arquivo `dashboard-loja-backup.json.gz` na pasta escolhida, a cada mudança grande e uma vez por dia. Ao reabrir o navegador, ele pode pedir para permitir o acesso à pasta de novo.
+- O sistema oferece funcionalidades de **Exportar Backup** e **Importar Backup** (em `utils/backup/backup.js`). A exportação gera um arquivo `.json.gz` na **versão 3**, em formato colunar compacto e sem perda (`utils/backup/backupCompacto.js`), normalmente ~6x menor que o backup versão 2 com os mesmos dados. A importação aceita a versão 3, os backups `.json`/`.json.gz` antigos (versões 1 e 2) e backups regionais com `sessions`, que são migrados automaticamente para auditorias agregadas por loja. Todo conteúdo é validado antes de substituir o banco local. É recomendado fazer backup antes de limpezas de cache do navegador.
+- **Backup automático em pasta** (Chrome/Edge, `utils/backup/backupPasta.js`): configurado no primeiro acesso ou em Início › Dados e backup. Grava sempre o mesmo arquivo `dashboard-loja-backup.json.gz` na pasta escolhida, a cada mudança grande e uma vez por dia. Ao reabrir o navegador, ele pode pedir para permitir o acesso à pasta de novo.
 - **Formato compacto (versão 3)**: as listas de objetos (itens das auditorias, vencimentos, não vinculados) viram tabelas por coluna. Cada valor entra uma vez num dicionário global e vira um número. Cada coluna é gravada do jeito mais curto: constante, repetições seguidas, cópia da mesma coluna na auditoria anterior (a lista de códigos se repete toda semana), prevista pelo código do produto (nome, classe, fornecedor e local só são gravados quando mudam), diferença numérica para o último valor do produto (estoque, dias sem venda), igual a outra coluna (`Situação`/`_situacao`, `"6"`/`6`) ou data-hora em segundos. A expansão refaz as mesmas previsões na mesma ordem, e `expandir(compactar(x))` é igual a `JSON.parse(JSON.stringify(x))` (testado em `backupCompacto.test.js` e `backupFormato.test.js`).
 - Gerar e ler o arquivo rodam num **Web Worker** (`workers/backup.worker.js`), para a tela não travar com muitos dados. Sem suporte a worker, roda na própria página.
 
 ### Adicionando Novas Regras
-- **Novas Colunas Excel**: Se o layout da planilha do ERP mudar, atualize os arrays `colunasPresenca` ou `colunasEtiqueta` no `auditoriasStore.js` e as regras em `utils/processamentoAuditoria.js`.
+- **Novas Colunas Excel**: Se o layout da planilha do ERP mudar, atualize os arrays `colunasPresenca` ou `colunasEtiqueta` no `auditoriasStore.js` e as regras em `utils/auditoria/processamentoAuditoria.js`.
 - **Novas Métricas**: As métricas de desempenho são calculadas na função `analisarDadosPresenca`. Novas fórmulas devem ser inseridas ali para refletir em todos os tipos de auditoria.
 
 ---

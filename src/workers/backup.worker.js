@@ -1,4 +1,4 @@
-import { lerArquivoBackup, montarArquivoBackup } from '../utils/backupFormato'
+import { lerArquivoBackup, montarArquivoBackup } from '../utils/backup/backupFormato'
 
 // Gera e lê backups fora da página, para a tela não travar com muitos dados.
 self.onmessage = async ({ data }) => {

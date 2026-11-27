@@ -1,5 +1,5 @@
 import { CONFIG_COLETA } from './protocolo'
-import { VERSAO_CONTAGEM } from '../utils/processamentoAuditoria'
+import { VERSAO_CONTAGEM } from '../utils/auditoria/processamentoAuditoria'
 
 // O RUB tem uma auditoria por local (ex.: "Auditoria de Presença: FLV - FLV"); o painel tem uma
 // por dia e tipo, com todos os locais juntos. Aqui as auditorias do RUB viram grupos (programa + dia)

@@ -4,7 +4,7 @@
 import { db } from '../db/appDb'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
-import { mesclarImportacao, tratarPlanilha } from '../utils/naoVinculados'
+import { mesclarImportacao, tratarPlanilha } from '../utils/estoque/naoVinculados'
 import { configuracoes } from '../composables/useConfiguracoes'
 
 // Aleatório com semente: os mesmos dados a cada carga.

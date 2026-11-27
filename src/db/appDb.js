@@ -1,5 +1,5 @@
 import Dexie from 'dexie'
-import { corrigirEstoqueDosItens } from '../utils/itemAuditoria'
+import { corrigirEstoqueDosItens } from '../utils/auditoria/itemAuditoria'
 
 export const db = new Dexie('dashboard_ti_db')
 

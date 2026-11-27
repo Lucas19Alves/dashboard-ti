@@ -1,5 +1,5 @@
 import { reactive, watch } from 'vue'
-import { definirMetaPendente } from '../utils/metricasAuditoria'
+import { definirMetaPendente } from '../utils/auditoria/metricasAuditoria'
 
 // Configurações gerais do sistema, salvas apenas neste navegador.
 const CHAVE = 'dashboard_ti_config'

@@ -5,22 +5,22 @@ import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { blocoBarras, blocoTabela, selo } from '../utils/print'
 import { useRelatorio } from '../composables/useRelatorio'
-import { cruzarValidadeRuptura } from '../utils/vencimentosCruzados'
+import { cruzarValidadeRuptura } from '../utils/estoque/vencimentosCruzados'
 import { formatarDataBR } from '../utils/busca'
 import UiButton from '../components/ui/UiButton.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import StatCard from '../components/ui/StatCard.vue'
-import CartoesRubValidades from '../components/rub/CartoesRubValidades.vue'
-import InsightsTela from '../components/InsightsTela.vue'
-import ImagemVencimentos from '../components/ImagemVencimentos.vue'
+import CartoesRubValidades from '../components/vencimentos/CartoesRubValidades.vue'
+import InsightsTela from '../components/inteligencia/InsightsTela.vue'
+import ImagemVencimentos from '../components/vencimentos/ImagemVencimentos.vue'
 import UiEmptyState from '../components/ui/UiEmptyState.vue'
 import UiModal from '../components/ui/UiModal.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
 import UiPageHeader from '../components/ui/UiPageHeader.vue'
 import UiTabs from '../components/ui/UiTabs.vue'
 import UiTabela from '../components/ui/UiTabela.vue'
-import VencimentosMapaRuptura from '../components/VencimentosMapaRuptura.vue'
+import VencimentosMapaRuptura from '../components/vencimentos/VencimentosMapaRuptura.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -154,9 +154,6 @@ const verCriticos = () => {
   abaAtiva.value = 'explorar'
 }
 
-// --- Computed: Setores ---
-const setores = computed(() => store.setores || [])
-
 const linhasSetores = computed(() => {
   const a = store.analise?.porSetor || {}
   return Object.entries(a).map(([setor, dados]) => ({
@@ -268,11 +265,6 @@ const itensFornecedor = computed(() => {
 
 // --- Aba Explorar: itens que a tabela está mostrando (filtros da tabela padrão) ---
 const itensFiltrados = ref([])
-
-const navegarSetorExplorar = (nomeSetor) => {
-  preFiltroVenc.value = [{ chave: '_setor', op: 'em', valor: [nomeSetor] }]
-  abaAtiva.value = 'explorar'
-}
 
 // --- Estoque baixo (aba Explorar) ---
 // Itens com menos de 10 unidades: pouco a perder, candidatos a sair do controle de validade.

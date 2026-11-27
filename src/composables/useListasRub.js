@@ -2,13 +2,13 @@ import { computed } from 'vue'
 import { useRubStore } from '../stores/rubStore'
 import { locaisEspeciais, movimentacaoRub, perdasPorMotivo, porGiro, produtoRub, tarefasDeValidadeAbertas } from '../rub/extras'
 import { formatarData, formatarDataHora } from '../utils/data'
+import { reais } from '../utils/formato'
 
 // Listas que vêm do RUB, já no formato das telas. Cada uma mora num lugar só:
 // - Estoque › Problemas: falta na gôndola (estoque só no depósito) e estoque negativo;
 // - Estoque › Perdas: todas as baixas (inclusive por vencimento) e os locais fora da venda;
 // - Vencimentos: tarefas de validade abertas.
 const n = v => Number(v || 0).toLocaleString('pt-BR')
-export const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const qtd = (v, r) => `${Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}${r?.unidade ? ` ${r.unidade}` : ''}`
 
 export const COLUNAS_PRODUTO_RUB = [
@@ -26,7 +26,7 @@ export const COLUNAS_MOVIMENTACAO_RUB = [
   { chave: 'motivo', titulo: 'Motivo', tipo: 'categoria', rapido: true },
   { chave: 'tipo', titulo: 'Tipo', tipo: 'categoria' },
   { chave: 'situacao', titulo: 'Situação', tipo: 'categoria', rapido: true },
-  { chave: 'custo', titulo: 'Custo', tipo: 'numero', alinhamento: 'right', formato: brl },
+  { chave: 'custo', titulo: 'Custo', tipo: 'numero', alinhamento: 'right', formato: reais },
   { chave: 'localOrigem', titulo: 'Local', tipo: 'categoria' },
   { chave: 'iniciadaPor', titulo: 'Iniciada por', tipo: 'texto' }
 ]

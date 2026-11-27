@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import { conferirPlanilha } from '../utils/conferenciaPlanilha'
+import { conferirPlanilha } from '../utils/auditoria/conferenciaPlanilha'
 
 // Conferência da planilha antes de salvar: sem nenhum apontamento segue direto;
 // com erro ou aviso, abre o modal e espera a decisão do usuário.

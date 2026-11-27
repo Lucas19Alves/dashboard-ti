@@ -20,6 +20,7 @@ const inline = (texto) => {
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?!\w)/g, '$1<em>$2</em>')
+  // eslint-disable-next-line no-control-regex -- o caractere 0 marca o lugar de cada trecho de código
   return html.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codigos[i]}</code>`)
 }
 

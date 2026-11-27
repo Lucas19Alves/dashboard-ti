@@ -6,12 +6,13 @@ import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { useAnaliseEstoque } from './useAnaliseEstoque'
 import { useListasRub } from './useListasRub'
-import { custosDoIndice, giroDosItens } from '../utils/historicoEstoque'
+import { custosDoIndice, giroDosItens } from '../utils/estoque/historicoEstoque'
 import {
   anomaliaDePerdas, anomaliasDeSetor, conferirPrevisao, diagnosticoDoItem, etapaDoItem, historicoNasFotos, linhaDoTempo,
-  perdasSemExplicacao, previsaoPerdaDoMes, previsaoProximaAuditoria, previsaoVaiFaltar, previsaoVenceAntes, somarDias, taxaDeAcerto, textos
-} from '../utils/inteligencia'
-import { META_PENDENTE_PERCENTUAL } from '../utils/metricasAuditoria'
+  perdasSemExplicacao, previsaoPerdaDoMes, previsaoProximaAuditoria, previsaoVaiFaltar, previsaoVenceAntes, taxaDeAcerto, textos
+} from '../utils/inteligencia/inteligencia'
+import { META_PENDENTE_PERCENTUAL } from '../utils/auditoria/metricasAuditoria'
+import { hojeISO, somarDias } from '../utils/data'
 
 // Inteligência do painel, uma instância para o app inteiro. Junta auditorias, fotos diárias do
 // estoque (as últimas 60), validades, não vinculados e listas do RUB e entrega:
@@ -23,10 +24,6 @@ import { META_PENDENTE_PERCENTUAL } from '../utils/metricasAuditoria'
 const CHAVE_PREVISOES = 'inteligenciaPrevisoes'
 const MAX_PREVISOES = 6000
 const JANELA_FOTOS = 60
-const hojeISO = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 const { fmt, real } = textos
 
 let compartilhado = null

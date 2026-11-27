@@ -3,14 +3,15 @@ import { computed, ref } from 'vue'
 import { useAnaliseEstoque } from '../../composables/useAnaliseEstoque'
 import { useEstoqueTotalStore } from '../../stores/estoqueTotalStore'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
-import { SITUACAO_ITEM, formatarQuantidade } from '../../utils/estoqueTotal'
-import { TIPOS_PROBLEMA } from '../../utils/estoque'
+import { SITUACAO_ITEM, formatarQuantidade } from '../../utils/estoque/estoqueTotal'
+import { TIPOS_PROBLEMA } from '../../utils/estoque/problemasEstoque'
 import UiButton from '../ui/UiButton.vue'
 import UiAcoes from '../ui/UiAcoes.vue'
 import { GRUPOS, temCabecalhoDeAba, usarAcoesDaAba } from '../../composables/useAcoes'
 import UiEmptyState from '../ui/UiEmptyState.vue'
 import UiTabela from '../ui/UiTabela.vue'
 import { formatarData, formatarDataHora } from '../../utils/data'
+import { inteiro } from '../../utils/formato'
 
 // Todos os itens da planilha de estoque total, cada um com o que o sistema sabe dele:
 // local e leitura (auditorias), validade (validades) e os problemas das outras abas.
@@ -20,7 +21,6 @@ const toast = (m, t) => useAuditoriasStore().addToast(m, t)
 const { itensEstoque, problemasPorCodigo, infoEstoqueTotal, indice } = useAnaliseEstoque()
 
 const br = iso => formatarData(iso, '—')
-const int = v => (Number(v) || 0).toLocaleString('pt-BR')
 const dataHora = iso => formatarDataHora(iso)
 const diasDesde = iso => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null)
 const antiga = computed(() => (diasDesde(infoEstoqueTotal.value?.importadoEm) ?? 0) >= 2)
@@ -39,11 +39,11 @@ const contagem = computed(() => {
 })
 const pct = v => (contagem.value.total ? `${Math.round((v / contagem.value.total) * 100)}%` : '')
 const cartoes = computed(() => [
-  { chave: '', rotulo: 'Itens na planilha', valor: contagem.value.total, nota: `estoque total da loja, ${int(contagem.value.insumo)} insumos` },
+  { chave: '', rotulo: 'Itens na planilha', valor: contagem.value.total, nota: `estoque total da loja, ${inteiro(contagem.value.insumo)} insumos` },
   { chave: 'lido', rotulo: 'Lidos na auditoria', valor: contagem.value.lido, nota: `${pct(contagem.value.lido)} achados na gôndola` },
   { chave: 'pendente', rotulo: 'Não lidos', valor: contagem.value.pendente, nota: 'com estoque e sem leitura na última' },
   { chave: 'saiu', rotulo: 'Saíram da auditoria', valor: contagem.value.saiu, nota: 'já auditados, fora da última Presença' },
-  { chave: 'nuncaLido', rotulo: 'Nunca lidos', valor: contagem.value.nuncaLido, nota: `${int(contagem.value.aguardando)} chegaram depois da última auditoria, ${int(contagem.value.naoVinculado)} não vinculados (sem local)` },
+  { chave: 'nuncaLido', rotulo: 'Nunca lidos', valor: contagem.value.nuncaLido, nota: `${inteiro(contagem.value.aguardando)} chegaram depois da última auditoria, ${inteiro(contagem.value.naoVinculado)} não vinculados (sem local)` },
   { chave: 'problema', rotulo: 'Com problema', valor: contagem.value.problema, nota: 'aparecem em alguma lista' }
 ])
 
@@ -136,7 +136,7 @@ usarAcoesDaAba(() => acoes.value)
       <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Cobertura">
         <button v-for="c in cartoes" :key="c.rotulo" type="button" class="ui-card ui-card-hover p-4 text-left" :title="c.chave ? 'Filtrar a lista' : 'Mostrar todos'" @click="filtrarCartao(c)">
           <span class="block text-[0.8125rem] font-semibold text-slate-600">{{ c.rotulo }}</span>
-          <span class="mt-2 block text-[1.75rem] font-semibold leading-none tabular-nums text-slate-900">{{ int(c.valor) }}</span>
+          <span class="mt-2 block text-[1.75rem] font-semibold leading-none tabular-nums text-slate-900">{{ inteiro(c.valor) }}</span>
           <span class="mt-2 block text-xs leading-relaxed text-slate-500">{{ c.nota }}</span>
         </button>
       </section>

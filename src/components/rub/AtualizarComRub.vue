@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRubStore } from '../../stores/rubStore'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
 import { enderecoRub, montarFavorito } from '../../rub/protocolo'
-import { formatarDataHora } from '../../utils/data'
+import { formatarDataHora, hojeISO } from '../../utils/data'
 import { configuracoes } from '../../composables/useConfiguracoes'
 import EtapasColeta from './EtapasColeta.vue'
 
@@ -20,7 +20,6 @@ const linkRub = computed(() => enderecoRub(numeroLoja.value))
 
 const favorito = computed(() => { try { return montarFavorito(window.location.origin) } catch { return '' } })
 
-const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const ultima = computed(() => rub.info.ultimaColeta || null)
 const atualizadoHoje = computed(() => Boolean(ultima.value) && String(new Date(ultima.value).toLocaleDateString('sv-SE')) === hojeISO())
 const ativa = computed(() => ['conectado', 'recebendo'].includes(rub.coleta.estado))

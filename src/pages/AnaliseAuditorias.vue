@@ -3,18 +3,18 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiModal from '../components/ui/UiModal.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
-import InsightsTela from '../components/InsightsTela.vue'
-import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/listaAuditorias'
+import InsightsTela from '../components/inteligencia/InsightsTela.vue'
+import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/auditoria/listaAuditorias'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { blocoBarras, blocoColunas, blocoDestaques, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
 import { useRelatorio } from '../composables/useRelatorio'
-import { reincidenciaLocais, rupturaEmValor } from '../utils/historicoAuditorias'
+import { reincidenciaLocais, rupturaEmValor } from '../utils/auditoria/historicoAuditorias'
 import { baixarCsv } from '../utils/csv'
 import { formatarDataBR } from '../utils/busca'
-import { consolidarParaMapa } from '../utils/mapaLoja'
-import { isItemLido } from '../utils/itemLido'
-import { separarUsuario } from '../utils/usuario'
-import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria } from '../utils/metricasAuditoria'
+import { consolidarParaMapa } from '../utils/auditoria/mapaLoja'
+import { isItemLido } from '../utils/auditoria/itemLido'
+import { separarUsuario } from '../utils/colaboradores/usuario'
+import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria } from '../utils/auditoria/metricasAuditoria'
 import {
   agruparPorMes,
   agruparPorTipo,
@@ -28,7 +28,7 @@ import {
   resumirAuditorias,
   tendencia,
   variacao
-} from '../utils/analiseHistorica'
+} from '../utils/auditoria/analiseHistorica'
 import UiTabela from '../components/ui/UiTabela.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
@@ -37,12 +37,12 @@ import UiPageHeader from '../components/ui/UiPageHeader.vue'
 import UiTabs from '../components/ui/UiTabs.vue'
 import GraficoColunasMeta from '../components/ui/GraficoColunasMeta.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
-import MapaLoja from '../components/MapaLoja.vue'
-import AnaliseReincidencia from '../components/AnaliseReincidencia.vue'
-import AnaliseRupturaValor from '../components/AnaliseRupturaValor.vue'
+import MapaLoja from '../components/auditoria/MapaLoja.vue'
+import AnaliseReincidencia from '../components/analise/AnaliseReincidencia.vue'
+import AnaliseRupturaValor from '../components/analise/AnaliseRupturaValor.vue'
 import DivergenciasRub from '../components/rub/DivergenciasRub.vue'
-import EvolucaoUsuarios from '../components/EvolucaoUsuarios.vue'
-import DuplasUsuarios from '../components/DuplasUsuarios.vue'
+import EvolucaoUsuarios from '../components/analise/EvolucaoUsuarios.vue'
+import DuplasUsuarios from '../components/analise/DuplasUsuarios.vue'
 
 const store = useAuditoriasStore()
 const router = useRouter()

@@ -1,14 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { db } from '../db/appDb'
-import { registrarAlteracao } from '../utils/lembreteBackup'
+import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
-import { mesclarImportacao, mesclarImportacaoDoDia, tratarPlanilha } from '../utils/naoVinculados'
+import { hojeISO } from '../utils/data'
+import { mesclarImportacao, mesclarImportacaoDoDia, tratarPlanilha } from '../utils/estoque/naoVinculados'
 
-const hojeISO = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 const simples = v => JSON.parse(JSON.stringify(v))
 
 export const useNaoVinculadosStore = defineStore('naoVinculados', () => {

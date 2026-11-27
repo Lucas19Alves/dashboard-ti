@@ -4,14 +4,16 @@ import { useAnaliseEstoque } from '../../composables/useAnaliseEstoque'
 import { useEstoqueTotalStore } from '../../stores/estoqueTotalStore'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
 import { GRUPOS, temCabecalhoDeAba, usarAcoesDaAba } from '../../composables/useAcoes'
-import { custosDoIndice, diasEntre, giroDosItens, projetar, serieDoHistorico } from '../../utils/historicoEstoque'
-import { formatarQuantidade } from '../../utils/estoqueTotal'
+import { custosDoIndice, giroDosItens, projetar, serieDoHistorico } from '../../utils/estoque/historicoEstoque'
+import { diasEntre } from '../../utils/data'
+import { formatarQuantidade } from '../../utils/estoque/estoqueTotal'
 import UiAcoes from '../ui/UiAcoes.vue'
 import UiEmptyState from '../ui/UiEmptyState.vue'
 import UiMenu from '../ui/UiMenu.vue'
 import UiTabela from '../ui/UiTabela.vue'
 import GraficoSerieProjecao from '../ui/GraficoSerieProjecao.vue'
 import { formatarData, formatarDataHora } from '../../utils/data'
+import { reaisInteiros } from '../../utils/formato'
 
 // Histórico do estoque: uma foto por planilha importada (na data da última venda dela),
 // a evolução com projeção para as próximas 4 semanas e o giro estimado de cada item.
@@ -36,7 +38,6 @@ const anterior = computed(() => serie.value.at(-2) || null)
 
 // --- Formatação ---
 const int = v => Math.round(Number(v) || 0).toLocaleString('pt-BR')
-const real = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const br = iso => formatarData(iso, '—')
 const pct = v => `${Math.round((Number(v) || 0) * 100)}%`
 const sinal = (v, f) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v))}`
@@ -44,10 +45,10 @@ const sinal = (v, f) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v))}`
 // --- Indicadores (com variação desde a foto anterior e projeção em 4 semanas) ---
 const METRICAS = [
   { chave: 'parados', rotulo: 'Itens parados', nota: () => `${limiarParado.value}+ dias sem venda, com estoque`, formato: int, subirEhRuim: true },
-  { chave: 'valorParado', rotulo: 'Valor parado (estimado)', nota: () => 'custo das auditorias × estoque dos parados', formato: real, subirEhRuim: true },
+  { chave: 'valorParado', rotulo: 'Valor parado (estimado)', nota: () => 'custo das auditorias × estoque dos parados', formato: reaisInteiros, subirEhRuim: true },
   { chave: 'semVenda90', rotulo: 'Sem venda há 90+ dias', nota: () => 'com estoque', formato: int, subirEhRuim: true },
   { chave: 'comEstoque', rotulo: 'Itens com estoque', nota: () => 'sem os insumos', formato: int, subirEhRuim: false },
-  { chave: 'valor', rotulo: 'Valor do estoque (estimado)', nota: () => `custo conhecido de ${pct(ultima.value?.coberturaCusto)} dos itens`, formato: real, subirEhRuim: false }
+  { chave: 'valor', rotulo: 'Valor do estoque (estimado)', nota: () => `custo conhecido de ${pct(ultima.value?.coberturaCusto)} dos itens`, formato: reaisInteiros, subirEhRuim: false }
 ]
 const metrica = ref('parados')
 const metricaAtual = computed(() => METRICAS.find(m => m.chave === metrica.value))
@@ -69,8 +70,8 @@ const COLUNAS_FOTOS = [
   { chave: 'comEstoque', titulo: 'Com estoque', tipo: 'numero' },
   { chave: 'parados', titulo: 'Parados', tipo: 'numero' },
   { chave: 'semVenda90', titulo: 'Sem venda 90+', tipo: 'numero' },
-  { chave: 'valor', titulo: 'Valor estimado', tipo: 'numero', formato: v => real(v) },
-  { chave: 'valorParado', titulo: 'Valor parado', tipo: 'numero', formato: v => real(v) },
+  { chave: 'valor', titulo: 'Valor estimado', tipo: 'numero', formato: v => reaisInteiros(v) },
+  { chave: 'valorParado', titulo: 'Valor parado', tipo: 'numero', formato: v => reaisInteiros(v) },
   { chave: 'menu', titulo: '', filtravel: false, ordenavel: false, valor: () => '' }
 ]
 const linhasFotos = computed(() => [...serie.value].reverse())
@@ -92,7 +93,7 @@ const COLUNAS_GIRO = [
   { chave: 'zeraEm', titulo: 'Zera em', tipo: 'data' },
   { chave: 'diasObservados', titulo: 'Dias observados', tipo: 'numero' },
   { chave: 'diasSemVenda', titulo: 'Dias sem venda', tipo: 'numero', oculta: true },
-  { chave: 'valor', titulo: 'Valor (est.)', tipo: 'numero', formato: v => (v ? real(v) : '—') }
+  { chave: 'valor', titulo: 'Valor (est.)', tipo: 'numero', formato: v => (v ? reaisInteiros(v) : '—') }
 ]
 const ATALHOS_GIRO = [
   { rotulo: 'Acaba em até 7 dias', icone: 'fas fa-hourglass-end', condicoes: [{ chave: 'cobertura', op: 'menorIgual', valor: '7' }], ordem: [{ chave: 'cobertura', direcao: 'asc' }] },

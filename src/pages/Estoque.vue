@@ -3,8 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useRelatorio } from '../composables/useRelatorio'
-import { LOCAL_NAO_IDENTIFICADO, SEM_LOCAL, TIPOS_PROBLEMA, agruparProblemas, buscarItens, listaConferencia } from '../utils/estoque'
-import { formatarQuantidade } from '../utils/estoqueTotal'
+import { LOCAL_NAO_IDENTIFICADO, SEM_LOCAL, TIPOS_PROBLEMA, agruparProblemas, buscarItens, listaConferencia } from '../utils/estoque/problemasEstoque'
+import { formatarQuantidade } from '../utils/estoque/estoqueTotal'
 import UiTabela from '../components/ui/UiTabela.vue'
 import { blocoBarras, blocoTabela } from '../utils/print'
 import UiButton from '../components/ui/UiButton.vue'
@@ -21,11 +21,12 @@ import AbaHistoricoEstoque from '../components/estoque/AbaHistoricoEstoque.vue'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import ImportarEstoqueTotal from '../components/estoque/ImportarEstoqueTotal.vue'
 import UiModal from '../components/ui/UiModal.vue'
-import { COLUNAS_MOVIMENTACAO_RUB, COLUNAS_PRODUTO_RUB, brl, useListasRub } from '../composables/useListasRub'
+import { COLUNAS_MOVIMENTACAO_RUB, COLUNAS_PRODUTO_RUB, useListasRub } from '../composables/useListasRub'
 import StatCard from '../components/ui/StatCard.vue'
-import InsightsTela from '../components/InsightsTela.vue'
+import InsightsTela from '../components/inteligencia/InsightsTela.vue'
 import { useRubStore } from '../stores/rubStore'
 import { formatarData, formatarDataHora } from '../utils/data'
+import { inteiro, reais, reaisInteiros } from '../utils/formato'
 
 const route = useRoute()
 const router = useRouter()
@@ -107,8 +108,6 @@ const problemasDoCodigo = codigo => problemasPorCodigo.value.get(codigo) || []
 
 // --- Visão geral ---
 const br = iso => formatarData(iso, '—')
-const int = v => (Number(v) || 0).toLocaleString('pt-BR')
-const real = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const dataHora = iso => formatarDataHora(iso)
 const diasPlanilha = computed(() => (infoEstoqueTotal.value?.importadoEm ? Math.floor((Date.now() - Date.parse(infoEstoqueTotal.value.importadoEm)) / 86400000) : null))
 // Quatro cartões por tipo de ação. O número é de produtos distintos: o mesmo item em duas listas conta uma vez.
@@ -116,7 +115,7 @@ const diasPlanilha = computed(() => (infoEstoqueTotal.value?.importadoEm ? Math.
 const distintos = (...listas) => new Set(listas.flat().map(l => String(l?.codigo ?? ''))).size
 const cartoes = computed(() => [
   { rotulo: 'Não achados', icone: 'fas fa-magnifying-glass', tom: 'red', explicacao: 'Itens com estoque que a loja não acha na área de venda.', partes: [
-    { aba: 'reincidencias', rotulo: 'Reincidências', itens: reincidentes.value, nota: `com estoque e sem leitura há ${limiarReincidencia.value}+ dias${resumo.value.custoReincidentes ? `, ${real(resumo.value.custoReincidentes)} em estoque` : ''}` },
+    { aba: 'reincidencias', rotulo: 'Reincidências', itens: reincidentes.value, nota: `com estoque e sem leitura há ${limiarReincidencia.value}+ dias${resumo.value.custoReincidentes ? `, ${reaisInteiros(resumo.value.custoReincidentes)} em estoque` : ''}` },
     ...(temFaltaGondola.value ? [{ aba: 'falta-gondola', rotulo: 'Falta na gôndola', itens: faltaGondola.value, nota: 'estoque só no depósito, nada na área de venda (RUB)' }] : [])
   ] },
   { rotulo: 'Saldo errado', icone: 'fas fa-scale-unbalanced', tom: 'amber', explicacao: 'O estoque do sistema não bate com o que a loja tem.', partes: [
@@ -127,10 +126,10 @@ const cartoes = computed(() => [
     { aba: 'parados', rotulo: 'Estoque parado', itens: parados.value, nota: `${limiarParado.value}+ dias sem venda com estoque` }
   ] },
   { rotulo: 'Sem local', icone: 'fas fa-location-dot', tom: 'blue', explicacao: 'Itens fora da auditoria: sem local no sistema ou nunca lidos.', partes: [
-    { aba: 'nao-vinculados', rotulo: 'Não vinculados', itens: naoVinculados.value, nota: `sem local no sistema${suspeitos.value.length ? `, ${int(suspeitos.value.length)} vínculos suspeitos` : ''}` },
+    { aba: 'nao-vinculados', rotulo: 'Não vinculados', itens: naoVinculados.value, nota: `sem local no sistema${suspeitos.value.length ? `, ${inteiro(suspeitos.value.length)} vínculos suspeitos` : ''}` },
     ...(total.value ? [{ aba: 'nunca-lidos', rotulo: 'Nunca lidos', itens: nuncaLidos.value, nota: 'com estoque e nunca apareceram nas auditorias' }] : [])
   ] }
-].map(c => ({ ...c, valor: distintos(...c.partes.map(p => p.itens)), nota: c.partes.map(p => `${int(p.itens.length)} ${p.rotulo.toLowerCase()}`).join(' · ') })))
+].map(c => ({ ...c, valor: distintos(...c.partes.map(p => p.itens)), nota: c.partes.map(p => `${inteiro(p.itens.length)} ${p.rotulo.toLowerCase()}`).join(' · ') })))
 
 // --- Insumos (setor Outros): só consulta, fora das listas de problemas ---
 const COLUNAS_INSUMOS = [
@@ -193,7 +192,7 @@ const irPara = (campo, chave, destino) => {
 const colunasGrupo = computed(() => [
   { chave: 'chave', titulo: CAMPOS.find(c => c.valor === campoGrupo.value).rotulo, tipo: 'texto' },
   ...COLUNAS_GRUPO.filter(c => !(c.chave === 'suspeitos' && campoGrupo.value === 'fornecedor')).map(c => ({ chave: c.chave, titulo: c.rotulo, tipo: 'numero' })),
-  { chave: 'custo', titulo: 'Valor em falta', tipo: 'numero', formato: v => (v ? real(v) : '—') },
+  { chave: 'custo', titulo: 'Valor em falta', tipo: 'numero', formato: v => (v ? reaisInteiros(v) : '—') },
   { chave: 'total', titulo: 'Total', tipo: 'numero' }
 ])
 
@@ -212,7 +211,7 @@ const imprimirConferencia = () => {
     titulo: 'Lista de conferência do estoque',
     subtitulo: `Por ${rotulo} · ${formatarData(new Date())}`,
     contexto: [
-      { rotulo: 'Itens', valor: `${int(totalItens)} em ${int(lista.length)} ${rotulo === 'local' ? 'locais' : rotulo + 'es'}` },
+      { rotulo: 'Itens', valor: `${inteiro(totalItens)} em ${inteiro(lista.length)} ${rotulo === 'local' ? 'locais' : rotulo + 'es'}` },
       { rotulo: 'Problemas', valor: 'reincidências, estoque zerado, parados, nunca lidos, não vinculados e vínculos suspeitos' },
       { rotulo: 'Como usar', valor: 'marque ✓ no que conferiu e anote o que achou (onde estava, quantidade, ajuste feito)' }
     ],
@@ -251,11 +250,11 @@ const relatorioGeral = () => abrirRelatorio({
   subtitulo: `Situação em ${formatarData(new Date())}`,
   contexto: [
     { rotulo: 'Auditorias de Presença e Ruptura', valor: `${indice.value.auditorias} (${br(indice.value.primeiraData)} a ${br(indice.value.ultimaData)})` },
-    ...(total.value ? [{ rotulo: 'Estoque total', valor: `${int(total.value.size)} itens, planilha de ${dataHora(infoEstoqueTotal.value?.importadoEm)}` }] : []),
+    ...(total.value ? [{ rotulo: 'Estoque total', valor: `${inteiro(total.value.size)} itens, planilha de ${dataHora(infoEstoqueTotal.value?.importadoEm)}` }] : []),
     { rotulo: 'Reincidência a partir de', valor: `${limiarReincidencia.value} dias` },
     { rotulo: 'Parado a partir de', valor: `${limiarParado.value} dias sem venda` }
   ],
-  indicadores: cartoes.value.map(c => ({ rotulo: c.rotulo, valor: int(c.valor), detalhe: c.nota, tom: c.valor ? 'alerta' : 'bom' })),
+  indicadores: cartoes.value.map(c => ({ rotulo: c.rotulo, valor: inteiro(c.valor), detalhe: c.nota, tom: c.valor ? 'alerta' : 'bom' })),
   assinaturaPadrao: true,
   secoes: [
     { id: 'locais', titulo: 'Locais com mais problemas', descricao: 'Soma de reincidências, zerados, parados, fora das auditorias e não vinculados por local.', padrao: true, gerar: () => blocoBarras({ titulo: 'Problemas por local (até 15)', barras: agruparProblemas({ ...listasProblemas(), suspeitos: [] }, 'local').slice(0, 15).map(g => ({ rotulo: g.chave, valor: g.total })) }) },
@@ -296,16 +295,16 @@ const relatorioGeral = () => abrirRelatorio({
       <template v-else>
         <!-- 4 cartões por tipo de ação (painel e RUB juntos, sem repetir item); cada um abre a sua divisão. -->
         <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo">
-          <StatCard v-for="c in cartoes" :key="c.rotulo" :title="c.rotulo" :value="int(c.valor)" :description="c.nota" :icon="c.icone" :tone="c.valor ? c.tom : 'green'" @abrir="abrirCartao(c)" />
+          <StatCard v-for="c in cartoes" :key="c.rotulo" :title="c.rotulo" :value="inteiro(c.valor)" :description="c.nota" :icon="c.icone" :tone="c.valor ? c.tom : 'green'" @abrir="abrirCartao(c)" />
         </section>
         <InsightsTela tela="estoque" />
-        <UiModal v-if="cartaoAberto" :title="cartaoAberto.rotulo" :subtitle="`${int(cartaoAberto.valor)} produtos distintos`" width="max-w-lg" @close="cartaoAberto = null">
+        <UiModal v-if="cartaoAberto" :title="cartaoAberto.rotulo" :subtitle="`${inteiro(cartaoAberto.valor)} produtos distintos`" width="max-w-lg" @close="cartaoAberto = null">
           <p class="mb-3 text-sm text-slate-600">{{ cartaoAberto.explicacao }} Um item que está nas duas listas conta uma vez no total.</p>
           <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200">
             <li v-for="p in cartaoAberto.partes" :key="p.aba">
               <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" @click="irParaParte(p)">
                 <span><span class="block text-sm font-semibold text-slate-900">{{ p.rotulo }}</span><span class="block text-xs text-slate-500">{{ p.nota }}</span></span>
-                <span class="flex items-center gap-2 text-lg font-semibold tabular-nums text-slate-900">{{ int(p.itens.length) }}<i class="fas fa-chevron-right text-xs text-slate-300" aria-hidden="true"></i></span>
+                <span class="flex items-center gap-2 text-lg font-semibold tabular-nums text-slate-900">{{ inteiro(p.itens.length) }}<i class="fas fa-chevron-right text-xs text-slate-300" aria-hidden="true"></i></span>
               </button>
             </li>
           </ul>
@@ -325,8 +324,8 @@ const relatorioGeral = () => abrirRelatorio({
 
           <details class="ui-card px-5 py-3 text-sm leading-relaxed text-slate-600">
               <summary class="cursor-pointer text-xs font-semibold text-slate-500"><i class="fas fa-circle-info mr-1" aria-hidden="true"></i>De onde vêm estes números</summary>
-              <p class="mt-1"><b class="text-slate-800">Vínculos do RUB:</b> <template v-if="vinculosRub.linhas">{{ int(vinculosRub.produtos) }} produtos em {{ int(vinculosRub.locais) }} locais{{ vinculosRub.todosLocais ? ' (todos os locais ativos)' : ' (só locais de venda: atualize pelo RUB)' }}, de {{ dataHora(vinculosRub.em) }}. É de onde vem o local de quem não aparece nas auditorias.</template><template v-else>ainda não vieram. Atualize pelo RUB para cada item ter o local em que está vinculado.</template></p>
-              <p v-if="total" class="mt-1"><b class="text-slate-800">Estoque total:</b> {{ int(total.size) }} itens da planilha de {{ dataHora(infoEstoqueTotal?.importadoEm) }}. Só entram os itens dela, com o estoque e os dias sem venda dela.</p>
+              <p class="mt-1"><b class="text-slate-800">Vínculos do RUB:</b> <template v-if="vinculosRub.linhas">{{ inteiro(vinculosRub.produtos) }} produtos em {{ inteiro(vinculosRub.locais) }} locais{{ vinculosRub.todosLocais ? ' (todos os locais ativos)' : ' (só locais de venda: atualize pelo RUB)' }}, de {{ dataHora(vinculosRub.em) }}. É de onde vem o local de quem não aparece nas auditorias.</template><template v-else>ainda não vieram. Atualize pelo RUB para cada item ter o local em que está vinculado.</template></p>
+              <p v-if="total" class="mt-1"><b class="text-slate-800">Estoque total:</b> {{ inteiro(total.size) }} itens da planilha de {{ dataHora(infoEstoqueTotal?.importadoEm) }}. Só entram os itens dela, com o estoque e os dias sem venda dela.</p>
               <p class="mt-1">{{ indice.auditorias }} auditorias de Presença e Ruptura, de {{ br(indice.primeiraData) }} a {{ br(indice.ultimaData) }}. Leituras e local vêm dos itens que apareceram desde a última Presença ({{ br(indice.inicioCiclo) }}).</p>
               <p class="mt-2">"Lido não pertence" não conta como leitura: o local vinculado continuou vazio.</p>
           </details>
@@ -366,7 +365,7 @@ const relatorioGeral = () => abrirRelatorio({
     <!-- Estoque zerado -->
     <section v-else-if="aba === 'sem-estoque'" class="space-y-4">
       <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Itens lidos na gôndola na última auditoria, mas com estoque zerado no sistema. Normalmente é nota de entrada não lançada ou ajuste errado: o item some das próximas auditorias e da reposição automática.<template v-if="total"> Continuam fora da planilha de estoque total (zerados).</template></p>
-      <p v-if="zeradosResolvidos" class="text-xs text-emerald-700"><i class="fas fa-check mr-1"></i>{{ int(zeradosResolvidos) }} {{ zeradosResolvidos === 1 ? 'item saiu' : 'itens saíram' }} da lista: a planilha de estoque total já mostra estoque (entrada lançada depois da auditoria).</p>
+      <p v-if="zeradosResolvidos" class="text-xs text-emerald-700"><i class="fas fa-check mr-1"></i>{{ inteiro(zeradosResolvidos) }} {{ zeradosResolvidos === 1 ? 'item saiu' : 'itens saíram' }} da lista: a planilha de estoque total já mostra estoque (entrada lançada depois da auditoria).</p>
       <ListaProblemasEstoque id="estoque-zerados" titulo="Estoque zerado na gôndola" :linhas="semEstoque" :filtros-iniciais="preFiltro" vazio="Nenhum item lido com estoque zerado." @abrir="fichaCodigo = $event" />
     </section>
 
@@ -410,7 +409,7 @@ const relatorioGeral = () => abrirRelatorio({
           <span v-else>{{ g.chave }}</span>
         </template>
         <template v-for="c in COLUNAS_GRUPO" :key="c.chave" #[`celula-${c.chave}`]="{ item: g }">
-          <button v-if="g[c.chave]" type="button" class="rounded px-1.5 font-semibold text-blue-700 hover:bg-blue-50 hover:underline" @click="irPara(campoGrupo, g.chave, c.aba)">{{ int(g[c.chave]) }}</button>
+          <button v-if="g[c.chave]" type="button" class="rounded px-1.5 font-semibold text-blue-700 hover:bg-blue-50 hover:underline" @click="irPara(campoGrupo, g.chave, c.aba)">{{ inteiro(g[c.chave]) }}</button>
           <span v-else class="text-slate-300">0</span>
         </template>
       </UiTabela>
@@ -418,7 +417,7 @@ const relatorioGeral = () => abrirRelatorio({
 
     <!-- Perdas (RUB): todas as baixas, por motivo, inclusive vencimento; e o que está fora da venda -->
     <section v-else-if="aba === 'perdas'" class="space-y-4">
-      <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Baixas dos últimos 30 dias no RUB (movimentações internas), por motivo, inclusive as por vencimento: <b class="text-slate-800">{{ brl(custoPerdas) }}</b> em {{ int(baixas.length) }} baixas.</p>
+      <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Baixas dos últimos 30 dias no RUB (movimentações internas), por motivo, inclusive as por vencimento: <b class="text-slate-800">{{ reais(custoPerdas) }}</b> em {{ inteiro(baixas.length) }} baixas.</p>
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section class="ui-card p-4">
           <h2 class="text-sm font-semibold text-slate-900">Por motivo</h2>
@@ -426,15 +425,15 @@ const relatorioGeral = () => abrirRelatorio({
           <table v-else class="mt-2 w-full text-sm">
             <thead><tr class="text-left text-xs text-slate-500"><th class="py-1 font-semibold">Motivo</th><th class="py-1 text-right font-semibold">Baixas</th><th class="py-1 text-right font-semibold">Custo</th><th class="py-1 text-right font-semibold">% do total</th></tr></thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="p in perdasMotivo" :key="p.motivo"><td class="py-1.5 text-slate-800">{{ p.motivo }}</td><td class="py-1.5 text-right tabular-nums">{{ int(p.quantidade) }}</td><td class="py-1.5 text-right font-semibold tabular-nums text-slate-900">{{ brl(p.custo) }}</td><td class="py-1.5 text-right tabular-nums text-slate-500">{{ custoPerdas ? ((p.custo / custoPerdas) * 100).toFixed(0) : 0 }}%</td></tr>
+              <tr v-for="p in perdasMotivo" :key="p.motivo"><td class="py-1.5 text-slate-800">{{ p.motivo }}</td><td class="py-1.5 text-right tabular-nums">{{ inteiro(p.quantidade) }}</td><td class="py-1.5 text-right font-semibold tabular-nums text-slate-900">{{ reais(p.custo) }}</td><td class="py-1.5 text-right tabular-nums text-slate-500">{{ custoPerdas ? ((p.custo / custoPerdas) * 100).toFixed(0) : 0 }}%</td></tr>
             </tbody>
           </table>
         </section>
         <section v-if="especiais.length" class="ui-card p-4">
-          <h2 class="text-sm font-semibold text-slate-900">Fora da venda: {{ int(totalForaDaVenda) }} produtos</h2>
+          <h2 class="text-sm font-semibold text-slate-900">Fora da venda: {{ inteiro(totalForaDaVenda) }} produtos</h2>
           <p class="text-xs text-slate-500">Com estoque em locais fora da área de venda. Conferir se voltam para a venda ou viram baixa.</p>
           <ul class="mt-2 divide-y divide-slate-100 text-sm">
-            <li v-for="e in especiais" :key="e.local" class="flex justify-between py-1.5" :title="e.dica"><span class="text-slate-700">{{ e.local }}</span><b class="tabular-nums text-slate-900">{{ int(e.produtos) }}</b></li>
+            <li v-for="e in especiais" :key="e.local" class="flex justify-between py-1.5" :title="e.dica"><span class="text-slate-700">{{ e.local }}</span><b class="tabular-nums text-slate-900">{{ inteiro(e.produtos) }}</b></li>
           </ul>
         </section>
       </div>

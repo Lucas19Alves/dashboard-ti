@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
-import { exportarBackupJson } from '../utils/backup'
+import { exportarBackupJson } from '../utils/backup/backup'
 import { formatarDataBR } from '../utils/busca'
 import { formatarDataSemana } from '../utils/data'
 import {
@@ -12,10 +12,10 @@ import {
   montarAgendaSemana,
   paraISOLocal,
   serieEvolucao
-} from '../utils/metricasAuditoria'
-import { formatarBytes, precisaLembrarBackup } from '../utils/saudeDados'
-import { estadoBackup } from '../utils/lembreteBackup'
-import { itensParaMeta } from '../utils/analiseHistorica'
+} from '../utils/auditoria/metricasAuditoria'
+import { formatarBytes, precisaLembrarBackup } from '../utils/backup/saudeDados'
+import { estadoBackup } from '../utils/backup/lembreteBackup'
+import { itensParaMeta } from '../utils/auditoria/analiseHistorica'
 import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useInteligencia } from '../composables/useInteligencia'

@@ -1,38 +1,36 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
-import { codigoLocal } from '../utils/itemAuditoria'
+import { codigoLocal } from '../utils/auditoria/itemAuditoria'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
-import UploadAnaliseAuditoria from '../components/UploadAnaliseAuditoria.vue'
-import ModalMetrica from '../components/ModalMetrica.vue'
-import ModalSetorLocal from '../components/ModalSetorLocal.vue'
-import ComparativoAnterior from '../components/ComparativoAnterior.vue'
-import AbaUsuariosAuditoria from '../components/AbaUsuariosAuditoria.vue'
-import RelatorioAuditoria from '../components/RelatorioAuditoria.vue'
-import MapaLoja from '../components/MapaLoja.vue'
-import PrevisaoAuditoria from '../components/PrevisaoAuditoria.vue'
-import PlanoAcaoAuditoria from '../components/PlanoAcaoAuditoria.vue'
-import EscalaSugerida from '../components/EscalaSugerida.vue'
-import AbaDadosAuditoria from '../components/AbaDadosAuditoria.vue'
-import AbaVisaoGeralAuditoria from '../components/AbaVisaoGeralAuditoria.vue'
-import AbaEstatisticasAuditoria from '../components/AbaEstatisticasAuditoria.vue'
-import NavAbasAuditoria from '../components/NavAbasAuditoria.vue'
+import UploadAnaliseAuditoria from '../components/auditoria/UploadAnaliseAuditoria.vue'
+import ModalMetrica from '../components/auditoria/ModalMetrica.vue'
+import ModalSetorLocal from '../components/auditoria/ModalSetorLocal.vue'
+import AbaUsuariosAuditoria from '../components/auditoria/AbaUsuariosAuditoria.vue'
+import RelatorioAuditoria from '../components/auditoria/RelatorioAuditoria.vue'
+import MapaLoja from '../components/auditoria/MapaLoja.vue'
+import PlanoAcaoAuditoria from '../components/auditoria/PlanoAcaoAuditoria.vue'
+import EscalaSugerida from '../components/auditoria/EscalaSugerida.vue'
+import AbaDadosAuditoria from '../components/auditoria/AbaDadosAuditoria.vue'
+import AbaVisaoGeralAuditoria from '../components/auditoria/AbaVisaoGeralAuditoria.vue'
+import AbaEstatisticasAuditoria from '../components/auditoria/AbaEstatisticasAuditoria.vue'
+import NavAbasAuditoria from '../components/auditoria/NavAbasAuditoria.vue'
 import UiModal from '../components/ui/UiModal.vue'
 import UiTabela from '../components/ui/UiTabela.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import { GRUPOS } from '../composables/useAcoes'
-import { isItemLido } from '../utils/itemLido'
+import { isItemLido } from '../utils/auditoria/itemLido'
 import { blocoBarras, blocoColunas, blocoTabela } from '../utils/print'
 import { abrirRelatorioTabela, useRelatorio } from '../composables/useRelatorio'
-import { ritmosDaAuditoria } from '../utils/planoAcao'
-import { extrairDataISOPlanilha, extrairHoraPlanilha } from '../utils/auditoriaHorario'
-import { analisarSinaisAuditoria } from '../utils/sinaisAuditoria'
+import { ritmosDaAuditoria } from '../utils/auditoria/planoAcao'
+import { extrairHoraPlanilha } from '../utils/auditoria/auditoriaHorario'
+import { analisarSinaisAuditoria } from '../utils/auditoria/sinaisAuditoria'
 import { baixarCsv } from '../utils/csv'
-import { atualizarOrdenacaoDados, extrairEstoque, filtrarBuscaDados, getSetorItem, isPlaceholder, paginasVisiveisFn, sortDados, temPresencaConfirmada } from '../utils/detalheAuditoria'
-import { rotuloUsuario, separarUsuario } from '../utils/usuario'
+import { extrairEstoque, temPresencaConfirmada } from '../utils/auditoria/detalheAuditoria'
+import { rotuloUsuario, separarUsuario } from '../utils/colaboradores/usuario'
 import { formatarData } from '../utils/data'
-import ModalCancelarAuditoria from '../components/ModalCancelarAuditoria.vue'
+import ModalCancelarAuditoria from '../components/auditoria/ModalCancelarAuditoria.vue'
 
 const normalizar = (valor) => {
   if (valor == null) return ''
@@ -43,44 +41,9 @@ const normalizar = (valor) => {
   }
 }
 
-// Column Definitions
-const colunasSetor = [
-  { chave: 'nome', titulo: 'Setor', sortable: true },
-  { chave: 'total', titulo: 'Total', sortable: true, alinhamento: 'right' },
-  { chave: 'lidos', titulo: 'Lidos', sortable: true, alinhamento: 'right', classeCell: 'text-green-600 font-medium' },
-  { chave: 'pendentes', titulo: 'Pendentes', sortable: true, alinhamento: 'right', classeCell: 'text-orange-600 font-medium' },
-  { chave: 'percentualConclusao', titulo: 'Conclusão', sortable: true, alinhamento: 'right', format: (v) => v.toFixed(2) + '%' },
-  { chave: 'classificacao', titulo: 'Classificação', sortable: true, alinhamento: 'center' }
-]
 
-const colunasLocal = [
-  { chave: 'nome', titulo: 'Local', sortable: true },
-  { chave: 'lidos', titulo: 'Lidos', sortable: true, alinhamento: 'right', classeCell: 'text-green-600' },
-  { chave: 'pendentes', titulo: 'Pendentes', sortable: true, alinhamento: 'right', classeCell: 'text-orange-600' },
-  { chave: 'comProblema', titulo: 'Problema', sortable: true, alinhamento: 'right', classeCell: 'text-red-600' },
-  { chave: 'total', titulo: 'Total', sortable: true, alinhamento: 'right', classeCell: 'text-blue-600' },
-  { chave: 'percentualLido', titulo: '% Lido', sortable: true, alinhamento: 'right', format: (v) => v.toFixed(2) + '%', classeCell: 'font-bold' }
-]
 
-const colunasModalBase = [
-  { chave: 'Código', titulo: 'Código', sortable: true, classeCell: 'font-bold' },
-  { chave: 'Produto', titulo: 'Produto', sortable: true },
-  { chave: 'Local', titulo: 'Local', sortable: true, classeHeader: 'hidden pdf-only', classeCell: 'hidden pdf-only' },
-  { chave: 'Estoque atual', titulo: 'Estoque', sortable: true, alinhamento: 'right' },
-  { chave: 'Dias sem venda', titulo: 'Dias sem Venda', sortable: true, alinhamento: 'right' },
-  { chave: 'status', titulo: 'Status', sortable: true, alinhamento: 'center' }
-]
 
-const colunasDadosBase = [
-    { chave: 'Código', titulo: 'Código', sortable: true },
-    { chave: 'Produto', titulo: 'Produto', sortable: true },
-    { chave: 'Classe de Produto Raiz', titulo: 'Setor', sortable: true },
-    { chave: 'Local', titulo: 'Local', sortable: true },
-    { chave: 'Usuário', titulo: 'Usuário', sortable: true },
-    { chave: 'Presença confirmada', titulo: 'Presença', sortable: true },
-    { chave: 'Estoque Atual', titulo: 'Estoque', sortable: true, alinhamento: 'right' },
-    { chave: 'Dias sem Venda', titulo: 'Dias sem Venda', sortable: true, alinhamento: 'right' }
-]
 
 
 const router = useRouter()
@@ -99,19 +62,7 @@ const infoRub = computed(() => (auditoria.value?.origem === 'rub' ? auditoria.va
 
 const ehBackupRegional = computed(() => auditoria.value?.origem === 'backup-regional' || Boolean(auditoria.value?.analise?.regional))
 
-const colunasModal = computed(() => {
-  if (auditoria.value?.tipo === 'Etiqueta') {
-    return colunasModalBase.filter(c => c.chave !== 'Dias sem venda')
-  }
-  return colunasModalBase
-})
 
-const colunasDados = computed(() => {
-  if (auditoria.value?.tipo === 'Etiqueta') {
-    return colunasDadosBase.filter(c => c.chave !== 'Dias sem Venda')
-  }
-  return colunasDadosBase
-})
 
 // A aba fica na URL (?aba=mapa): recarregar ou compartilhar o link mantém a seção.
 const ABAS_VALIDAS = ['dashboard', 'mapa', 'usuarios', 'plano', 'dados', 'estatisticas', 'atencao']
@@ -126,13 +77,11 @@ const abaAtiva = computed({
   }
 })
 const filtroUsuario = ref('')
-const filtroDados = ref('')
 const modalMetricaAberto = ref(false)
 const metricaSelecionada = ref(null)
 const modalSetorLocalAberto = ref(false)
 const tipoModalSetorLocal = ref(null)
 const itemsModalSetorLocal = ref([])
-const viewModeLocais = ref('grid') // 'grid' ou 'list'
 const modalRelatorioAberto = ref(false)
 const filtroItens = ref('')
 const ordenacaoItens = ref({ coluna: 'Código', direcao: 'asc' })
@@ -168,13 +117,6 @@ const cancelarEdicaoSku = () => {
   skuEditavel.value = ''
 }
 
-// UI/UX Improvements - Collapse states
-const collapsedSections = ref({
-  estoqueZero: false,    // Data: Estoque Zero starts expanded
-  lidoWrong: false,      // Data: Local Errado starts expanded
-  grandeEstoque: true,   // Data: Grande Estoque starts collapsed
-  tempoSemLeitura: true  // Data: Tempo sem Leitura starts collapsed
-})
 
 // UI/UX Improvements - Filter states
 
@@ -350,44 +292,6 @@ const getHoraValor = (item) => {
   return v
 }
 
-const parseDataValor = (valor) => {
-  if (!valor) return null
-  if (valor instanceof Date) return valor
-  if (typeof valor === 'number') {
-    if (valor > 2000000000000) return new Date(valor) // Timestamp ms
-    return new Date(Date.UTC(1899, 11, 30) + valor * 864e5) // Excel serial
-  }
-  if (typeof valor === 'string') {
-    // Tentar formato DD/MM/YYYY HH:mm:ss
-    try {
-      const partesDataHora = valor.split(' ')
-      const partesData = partesDataHora[0].split('/')
-      if (partesData.length === 3) {
-        const dia = parseInt(partesData[0])
-        const mes = parseInt(partesData[1]) - 1
-        const ano = parseInt(partesData[2])
-        
-        let hora = 0, min = 0, seg = 0
-        if (partesDataHora[1]) {
-          const partesHora = partesDataHora[1].split(':')
-          if (partesHora.length >= 2) {
-            hora = parseInt(partesHora[0])
-            min = parseInt(partesHora[1])
-            seg = partesHora[2] ? parseInt(partesHora[2]) : 0
-          }
-        }
-        const d = new Date(ano, mes, dia, hora, min, seg)
-        if (!isNaN(d.getTime())) return d
-      }
-      // Fallback para construtor padrão
-      const d = new Date(valor)
-      if (!isNaN(d.getTime())) return d
-    } catch (e) {
-      return null
-    }
-  }
-  return null
-}
 
 const dadosUsuarios = computed(() => {
   if (!auditoria.value?.analise) return []
@@ -445,88 +349,6 @@ const dadosUsuarios = computed(() => {
 // Lista usada na impressão da aba Usuários (mais leituras primeiro).
 const usuariosFiltrados = computed(() => [...dadosUsuarios.value].sort((x, y) => y.totalLidos - x.totalLidos))
 
-// User-Sector Matrix: For each user, track performance in each sector
-const porUsuarioSetor = computed(() => {
-  if (!auditoria.value?.dados || !auditoria.value?.analise) return {}
-
-  const usuarios = auditoria.value.analise.usuarios || []
-  const setores = Object.keys(auditoria.value.analise.porSetor || {})
-  const matriz = {}
-
-  // Initialize matrix
-  usuarios.forEach(u => {
-    matriz[u] = {}
-    setores.forEach(s => {
-      matriz[u][s] = { lidos: 0, pendentes: 0, comProblema: 0, total: 0 }
-    })
-  })
-
-  // Helper to check presence
-  const temPresenca = (item) => {
-    if (item._temPresenca !== undefined) return !!item._temPresenca
-    const val = item['Presença confirmada']
-    if (val === undefined || val === null) return false
-    if (val === true) return true
-    if (typeof val === 'string') return val.toLowerCase().includes('sim')
-    return false
-  }
-
-  // Helper to check problems
-  const temProblema = (item) => {
-    const estoque = item._estoque ?? parseFloat(item['Estoque atual'] || 0)
-    const lnp = item._lidoNaoPertence ?? (item['Lido não pertence'] === true ||
-      (typeof item['Lido não pertence'] === 'string' && item['Lido não pertence'].toLowerCase().includes('sim')))
-    return estoque <= 0 || lnp
-  }
-
-  // Count items by user and sector
-  auditoria.value.dados.forEach(item => {
-    const usuario = (item['Usuário'] || '').toString().trim()
-    if (!usuario || !matriz[usuario]) return
-
-    const setor = (item['Classe de Produto Raiz'] || item['Setor'] || 'Outro').toString().trim()
-    if (!setores.includes(setor)) return
-
-    const presence = temPresenca(item)
-    matriz[usuario][setor].total++
-
-    if (presence) {
-      if (temProblema(item)) {
-        matriz[usuario][setor].comProblema++
-      } else {
-        matriz[usuario][setor].lidos++
-      }
-    } else {
-      matriz[usuario][setor].pendentes++
-    }
-  })
-
-  // Calculate percentages and filter empty entries
-  const resultado = {}
-  usuarios.forEach(u => {
-    resultado[u] = {}
-    setores.forEach(s => {
-      const dados = matriz[u][s]
-      if (dados.total === 0) return // Skip empty combinations
-
-      const totalLidos = dados.lidos + dados.comProblema
-      const percentualConclusao = dados.total > 0 ? (totalLidos / dados.total) * 100 : 0
-
-      // Calculate what % of this sector was done by this user
-      const totalSetorGlobal = auditoria.value.analise.porSetor[s]?.lidos +
-                              auditoria.value.analise.porSetor[s]?.comProblema || 1
-      const percentualDoSetor = (totalLidos / totalSetorGlobal) * 100
-
-      resultado[u][s] = {
-        ...dados,
-        percentualConclusao: Math.round(percentualConclusao * 100) / 100,
-        percentualDoSetor: Math.round(percentualDoSetor * 100) / 100
-      }
-    })
-  })
-
-  return resultado
-})
 
 // Overall % contribution per user
 const percentualPorUsuario = computed(() => {
@@ -551,41 +373,6 @@ const percentualPorUsuario = computed(() => {
   return resultado
 })
 
-// Sectors with user breakdown for pie charts
-const setoresComUsuarios = computed(() => {
-  if (!auditoria.value?.analise) return []
-
-  const porSetor = auditoria.value.analise.porSetor || {}
-  const usuarios = auditoria.value.analise.usuarios || []
-
-  return Object.entries(porSetor)
-    .filter(([_, dados]) => (dados.lidos || 0) + (dados.comProblema || 0) > 0)
-    .map(([setor, dadosSetor]) => {
-      const totalLidosNoSetor = (dadosSetor.lidos || 0) + (dadosSetor.comProblema || 0)
-
-      // Get user breakdown for this sector from porUsuarioSetor
-      const usuariosDoSetor = usuarios
-        .filter(u => porUsuarioSetor.value[u] && porUsuarioSetor.value[u][setor])
-        .map(u => {
-          const dados = porUsuarioSetor.value[u][setor]
-          const lidos = dados.lidos + dados.comProblema
-          const percentual = totalLidosNoSetor > 0 ? (lidos / totalLidosNoSetor) * 100 : 0
-          return {
-            usuario: u,
-            lidos,
-            percentual: Math.round(percentual * 100) / 100
-          }
-        })
-        .sort((a, b) => b.lidos - a.lidos)
-
-      return {
-        setor,
-        totalLidos: totalLidosNoSetor,
-        usuarios: usuariosDoSetor
-      }
-    })
-    .sort((a, b) => b.totalLidos - a.totalLidos)
-})
 
 const leiturasPorUsuarioHora = computed(() => {
   if (!auditoria.value?.dados || !auditoria.value?.analise) return null
@@ -774,24 +561,12 @@ const fecharModalUsuario = () => {
   usuarioSelecionado.value = null
 }
 
-const itensComEstoqueZero = computed(() => {
-  if (!auditoria.value?.analise) return []
-  return auditoria.value.analise.itensComEstoqueZeroDetalhes || []
-})
 
 const itensLidoNaoPertence = computed(() => {
   if (!auditoria.value?.analise) return []
   return auditoria.value.analise.itensLidoNaoPertenceDetalhes || []
 })
 
-const itensVendidosOjeSemLeitura = computed(() => {
-  if (!auditoria.value?.dados) return 0
-  return auditoria.value.dados.filter(item => {
-    const temPresenca = item._temPresenca !== undefined ? item._temPresenca : temPresencaConfirmada(item)
-    const vendidoHoje = item['Dias sem venda'] === '0' || item['Dias sem venda'] === 0 || item['Dias sem venda'] === '0'
-    return vendidoHoje && !temPresenca
-  }).length
-})
 
 const isSemPresencaSemEstoque = (item) => {
   const sit = item['Situação'] || item['Situação atual da auditoria'] || ''
@@ -802,16 +577,6 @@ const isSemPresencaSemEstoque = (item) => {
   return !tem && (Number(est) || 0) === 0
 }
 
-const getStatusItem = (item) => {
-  const tem = item._temPresenca !== undefined ? item._temPresenca : temPresencaConfirmada(item)
-  if (tem) {
-    return { texto: '✓ Lido', classe: 'text-xs bg-green-100 text-green-800 px-2 py-1 rounded' }
-  }
-  if (isSemPresencaSemEstoque(item)) {
-    return { texto: 'Sem estoque', classe: 'text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded' }
-  }
-  return { texto: '⏳ Pendente', classe: 'text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded' }
-}
 
 const setoresComAnalise = computed(() => {
   if (!auditoria.value?.analise || !auditoria.value.analise.porSetor) return []

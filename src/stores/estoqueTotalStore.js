@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { db } from '../db/appDb'
-import { registrarAlteracao } from '../utils/lembreteBackup'
+import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
-import { faltandoColunas, tratarEstoqueTotal } from '../utils/estoqueTotal'
-import { dataDaPlanilha, fotoDoEstoque } from '../utils/historicoEstoque'
+import { faltandoColunas, tratarEstoqueTotal } from '../utils/estoque/estoqueTotal'
+import { dataDaPlanilha, fotoDoEstoque } from '../utils/estoque/historicoEstoque'
 
 export const CHAVE_INFO_ESTOQUE = 'estoqueTotal'
 

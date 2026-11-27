@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { previsaoAuditoria } from './previsao'
-import { evolucaoUsuarios, mapaReincidencia, reincidenciaLocais, reincidenciaProdutos, rupturaEmValor, tempoAtivoMs } from './historicoAuditorias'
-import { gerarAcoes, mediana } from './planoAcao'
-import { numeroBR } from './itemAuditoria'
+import { previsaoAuditoria } from './auditoria/previsao'
+import { evolucaoUsuarios, mapaReincidencia, reincidenciaLocais, reincidenciaProdutos, rupturaEmValor, tempoAtivoMs } from './auditoria/historicoAuditorias'
+import { gerarAcoes, mediana } from './auditoria/planoAcao'
+import { numeroBR } from './auditoria/itemAuditoria'
 
 const lido = (usuario, local, hora, extra = {}) => ({ 'Usuário': usuario, Local: local, 'Auditado em': `2026-10-14 ${hora}`, _temPresenca: true, _estoque: 2, 'Código': extra.codigo || Math.random().toString(36).slice(2), ...extra })
 const pendente = (codigo, local, extra = {}) => ({ 'Código': codigo, Produto: `P${codigo}`, Local: local, _temPresenca: false, _estoque: 3, 'Classe de Produto Raiz': 'MERCEARIA', ...extra })
@@ -91,7 +91,7 @@ describe('plano e escala', () => {
   })
 
   it('sobe a prioridade de local reincidente e escolhe responsável pelo perfil', async () => {
-    const { perfisColaboradores } = await import('./perfilColaborador')
+    const { perfisColaboradores } = await import('./colaboradores/perfilColaborador')
     const auditoria = {
       tipo: 'Etiqueta',
       analise: { porLocal: { G01A: { lidos: 95, pendentes: 5 }, FLV: { lidos: 90, pendentes: 10 } }, porUsuario: { Ana: {}, Flavio: {} } },

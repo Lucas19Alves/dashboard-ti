@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { db } from '../db/appDb'
-import { registrarAlteracao } from '../utils/lembreteBackup'
+import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
 
 export const useVencimentosStore = defineStore('vencimentos', () => {

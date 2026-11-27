@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
 import { useNaoVinculadosStore } from '../../stores/naoVinculadosStore'
-import { historicoDoCodigo } from '../../utils/naoVinculados'
+import { historicoDoCodigo } from '../../utils/estoque/naoVinculados'
 import { useAnaliseEstoque } from '../../composables/useAnaliseEstoque'
 import { blocoBarras, blocoTabela } from '../../utils/print'
 import { useRelatorio } from '../../composables/useRelatorio'
@@ -14,8 +14,9 @@ import UiModal from '../ui/UiModal.vue'
 import StatCard from '../ui/StatCard.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import UiTabela from '../ui/UiTabela.vue'
-import ImagemNaoVinculados from '../ImagemNaoVinculados.vue'
-import { formatarData } from '../../utils/data'
+import ImagemNaoVinculados from './ImagemNaoVinculados.vue'
+import { formatarData, hojeISO } from '../../utils/data'
+import { inteiro } from '../../utils/formato'
 
 const store = useNaoVinculadosStore()
 const auditoriasStore = useAuditoriasStore()
@@ -46,21 +47,21 @@ const importar = async () => {
 onMounted(() => { if (!store.itens.length) mostrarUpload.value = true })
 
 // --- Dados ---
-const hojeISO = new Date().toLocaleDateString('sv-SE')
+const hoje = hojeISO()
 const ativos = computed(() => store.itens.filter(i => i.status !== 'resolvido'))
-const resolvidosHoje = computed(() => store.itens.filter(i => i.status === 'resolvido' && i.resolvidoEm === hojeISO).length)
+const resolvidosHoje = computed(() => store.itens.filter(i => i.status === 'resolvido' && i.resolvidoEm === hoje).length)
 const pendentes = ativos
 // Mesmo cálculo da aba Estoque (compartilhado, não refaz ao trocar de aba).
 const { suspeitos } = useAnaliseEstoque()
 const temAuditorias = computed(() => !auditoriasStore.itensCarregados || auditoriasStore.auditorias.some(a => a.dados?.length))
-const diasNaLista = i => Math.max(0, Math.round((new Date(hojeISO) - new Date(i.primeiroVisto)) / 86400000))
+const diasNaLista = i => Math.max(0, Math.round((new Date(hoje) - new Date(i.primeiroVisto)) / 86400000))
 
 const resumo = computed(() => [
-  { rotulo: 'Não vinculados', itens: pendentes.value, nota: `${pendentes.value.filter(i => i.primeiroVisto === hojeISO).length} recebidos hoje`, icone: 'fas fa-link-slash' },
+  { rotulo: 'Não vinculados', itens: pendentes.value, nota: `${pendentes.value.filter(i => i.primeiroVisto === hoje).length} recebidos hoje`, icone: 'fas fa-link-slash' },
   { rotulo: 'Local pelo histórico', itens: pendentes.value.filter(i => i.sugestao?.confianca === 'alta'), nota: 'lido ou vinculado antes num local', icone: 'fas fa-location-dot' },
   { rotulo: 'Sem local sugerido', itens: pendentes.value.filter(i => !i.sugestao?.local), nota: 'sem histórico nas auditorias', icone: 'fas fa-circle-question' },
   { rotulo: 'Na lista há 3+ dias', itens: pendentes.value.filter(i => diasNaLista(i) >= 3), nota: 'voltaram em várias importações', icone: 'fas fa-clock-rotate-left' },
-  { rotulo: 'Saíram da lista hoje', itens: store.itens.filter(i => i.status === 'resolvido' && i.resolvidoEm === hojeISO), nota: 'vinculados no sistema', icone: 'fas fa-circle-check' }
+  { rotulo: 'Saíram da lista hoje', itens: store.itens.filter(i => i.status === 'resolvido' && i.resolvidoEm === hoje), nota: 'vinculados no sistema', icone: 'fas fa-circle-check' }
 ])
 
 // --- Abas e filtros ---
@@ -87,7 +88,7 @@ const COLUNAS_TABELA = [
   { chave: 'ordemPrioridade', titulo: 'Prioridade (1 = vende toda semana)', tipo: 'numero', oculta: true, filtravel: false, valor: i => ({ alta: 1, media: 2, baixa: 3 })[i.prioridade] || 4 }
 ]
 const ATALHOS_ITENS = [
-  { rotulo: 'Recebidos hoje', icone: 'fas fa-inbox', condicoes: [{ chave: 'primeiroVisto', op: 'igual', valor: hojeISO }] },
+  { rotulo: 'Recebidos hoje', icone: 'fas fa-inbox', condicoes: [{ chave: 'primeiroVisto', op: 'igual', valor: hoje }] },
   { rotulo: 'Vende toda semana', icone: 'fas fa-cart-shopping', condicoes: [{ chave: 'diasSemVenda', op: 'menorIgual', valor: '7' }] },
   { rotulo: 'Na lista há 3+ dias', icone: 'fas fa-clock', condicoes: [{ chave: 'diasLista', op: 'maiorIgual', valor: '3' }] }
 ]
@@ -132,7 +133,6 @@ const salvarImagem = async () => {
   try { await imagem.value.salvar() } catch (e) { toast(e?.message || 'Não foi possível gerar a imagem.', 'error') }
 }
 // --- Relatórios (mesmo modal de escolha de seções/colunas dos outros relatórios) ---
-const int = v => (Number(v) || 0).toLocaleString('pt-BR')
 const COLUNAS_ITENS = [
   { chave: 'codigo', titulo: 'Código' },
   { chave: 'produto', titulo: 'Produto' },
@@ -153,7 +153,7 @@ const COLUNAS_SUSPEITOS = [
 ]
 const celula = (item, c) => {
   const v = c.valor ? c.valor(item) : item[c.chave]
-  return v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? int(v) : v
+  return v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? inteiro(v) : v
 }
 const tabela = (lista, colunas, chaves = colunas.map(c => c.chave)) => {
   const usadas = colunas.filter(c => chaves.includes(c.chave))
@@ -163,7 +163,7 @@ const porEstoque = lista => [...lista].sort((a, b) => b.estoque - a.estoque)
 const { abrir: abrirRelatorio } = useRelatorio()
 
 const relatorioGeral = () => {
-  const recebidos = pendentes.value.filter(i => i.primeiroVisto === hojeISO).length
+  const recebidos = pendentes.value.filter(i => i.primeiroVisto === hoje).length
   const comLocal = pendentes.value.filter(i => i.sugestao?.local).length
   const setoresBarras = [...pendentes.value.reduce((m, i) => m.set(i.setor, (m.get(i.setor) || 0) + 1), new Map())]
     .sort((a, b) => b[1] - a[1]).slice(0, 15).map(([rotulo, valor]) => ({ rotulo, valor }))
@@ -173,14 +173,14 @@ const relatorioGeral = () => {
     subtitulo: `Situação em ${formatarData(new Date())}`,
     contexto: [
       { rotulo: 'Última importação', valor: br(store.itens.reduce((m, i) => (i.ultimoVisto > m ? i.ultimoVisto : m), '')) },
-      { rotulo: 'Auditorias no histórico', valor: int(auditoriasStore.auditorias.length) }
+      { rotulo: 'Auditorias no histórico', valor: inteiro(auditoriasStore.auditorias.length) }
     ],
     indicadores: [
-      { rotulo: 'Não vinculados', valor: int(pendentes.value.length), detalhe: 'fora da auditoria', tom: pendentes.value.length ? 'ruim' : 'bom' },
-      { rotulo: 'Recebidos hoje', valor: int(recebidos), detalhe: 'novos na planilha', tom: recebidos ? 'alerta' : 'bom' },
-      { rotulo: 'Com local sugerido', valor: int(comLocal), detalhe: 'pelas auditorias', tom: 'neutro' },
-      { rotulo: 'Saíram da lista hoje', valor: int(resolvidosHoje.value), detalhe: 'vinculados no sistema', tom: 'bom' },
-      { rotulo: 'Vínculos suspeitos', valor: int(suspeitos.value.length), detalhe: 'lidos em outro local', tom: suspeitos.value.length ? 'alerta' : 'bom' }
+      { rotulo: 'Não vinculados', valor: inteiro(pendentes.value.length), detalhe: 'fora da auditoria', tom: pendentes.value.length ? 'ruim' : 'bom' },
+      { rotulo: 'Recebidos hoje', valor: inteiro(recebidos), detalhe: 'novos na planilha', tom: recebidos ? 'alerta' : 'bom' },
+      { rotulo: 'Com local sugerido', valor: inteiro(comLocal), detalhe: 'pelas auditorias', tom: 'neutro' },
+      { rotulo: 'Saíram da lista hoje', valor: inteiro(resolvidosHoje.value), detalhe: 'vinculados no sistema', tom: 'bom' },
+      { rotulo: 'Vínculos suspeitos', valor: inteiro(suspeitos.value.length), detalhe: 'lidos em outro local', tom: suspeitos.value.length ? 'alerta' : 'bom' }
     ],
     assinaturaPadrao: true,
     colunas: { lista: COLUNAS_ITENS.map(c => ({ chave: c.chave, titulo: c.titulo })), padrao: COLUNAS_PADRAO },
@@ -189,7 +189,7 @@ const relatorioGeral = () => {
       { id: 'locais', titulo: 'Por local sugerido', descricao: 'Lista para conferir local a local.', padrao: true, gerar: () => {
         const linhas = porLocal.value.flatMap(([local, lista]) => [
           { __grupo: local || 'Sem local sugerido', __detalhe: `${lista.length} item(ns)` },
-          ...porEstoque(lista).map(i => ({ codigo: i.codigo, produto: i.produto, estoque: int(i.estoque), diasSemVenda: celula(i, COLUNAS_ITENS[5]) }))
+          ...porEstoque(lista).map(i => ({ codigo: i.codigo, produto: i.produto, estoque: inteiro(i.estoque), diasSemVenda: celula(i, COLUNAS_ITENS[5]) }))
         ])
         return blocoTabela({ colunas: [{ chave: 'codigo', titulo: 'Código' }, { chave: 'produto', titulo: 'Produto' }, { chave: 'estoque', titulo: 'Estoque', alinhamento: 'right' }, { chave: 'diasSemVenda', titulo: 'Dias sem venda', alinhamento: 'right' }], linhas })
       } },

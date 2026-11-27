@@ -1,5 +1,5 @@
 import { normalizarBusca } from './busca'
-import { formatarData } from './data'
+import { formatarData, hojeISO, somarDias } from './data'
 
 // Motor único de filtro, ordenação e paginação das tabelas do sistema (UiTabela).
 // Sem Vue: só funções puras, testadas em filtroTabela.test.js.
@@ -26,12 +26,6 @@ export const diaISO = (v) => {
   if (m) return `${m[1]}-${m[2]}-${m[3]}`
   m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
   return m ? `${m[3]}-${m[2]}-${m[1]}` : ''
-}
-const hojeISO = () => diaISO(new Date())
-const somarDias = (iso, n) => {
-  const d = new Date(`${iso}T12:00:00`)
-  d.setDate(d.getDate() + n)
-  return diaISO(d)
 }
 export const dataBR = iso => formatarData(iso)
 

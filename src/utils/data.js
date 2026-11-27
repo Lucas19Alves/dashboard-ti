@@ -36,3 +36,15 @@ export const formatarDataSemana = (valor, vazio = '') => {
   if (!d) return vazio
   return `${d.toLocaleDateString('pt-BR', { weekday: 'short' })}, ${formatarData(d)}`
 }
+
+// ---------- Dias (AAAA-MM-DD) ----------
+const UM_DIA = 86400000
+
+// Hoje no fuso do navegador, como AAAA-MM-DD.
+export const hojeISO = (agora = new Date()) => `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`
+
+// Dias de `a` até `b` (AAAA-MM-DD); null se faltar uma das datas.
+export const diasEntre = (a, b) => (a && b ? Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / UM_DIA) : null)
+
+// AAAA-MM-DD somado de `dias` (negativo volta no tempo).
+export const somarDias = (iso, dias) => new Date(Date.parse(`${iso}T00:00:00Z`) + Math.round(dias) * UM_DIA).toISOString().slice(0, 10)

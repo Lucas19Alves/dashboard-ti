@@ -4,10 +4,10 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { criarPreviaPlanilha } from '../utils/planilha'
-import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria } from '../utils/metricasAuditoria'
-import { itensParaMeta, rotuloMes } from '../utils/analiseHistorica'
+import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria } from '../utils/auditoria/metricasAuditoria'
+import { itensParaMeta, rotuloMes } from '../utils/auditoria/analiseHistorica'
 import StatCard from '../components/ui/StatCard.vue'
-import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias } from '../utils/listaAuditorias'
+import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias } from '../utils/auditoria/listaAuditorias'
 import UiModal from '../components/ui/UiModal.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiPageHeader from '../components/ui/UiPageHeader.vue'
@@ -15,7 +15,7 @@ import UiTabs from '../components/ui/UiTabs.vue'
 import UiTabela from '../components/ui/UiTabela.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import UiMenu from '../components/ui/UiMenu.vue'
-import ModalCancelarAuditoria from '../components/ModalCancelarAuditoria.vue'
+import ModalCancelarAuditoria from '../components/auditoria/ModalCancelarAuditoria.vue'
 import ColetoresRub from '../components/rub/ColetoresRub.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import { formatarData, formatarDataSemana } from '../utils/data'
@@ -38,66 +38,9 @@ const getMetricasCard = metricasAuditoria
 const filtroTexto = ref('')
 const ordenacao = ref('data_desc') // data_desc, data_asc, progresso_desc, progresso_asc
 
-// Filtro de Data
-const mostrarFiltroData = ref(false)
 const filtroDataTipo = ref('todas') // todas, especifica, periodo, apartir, antes
 const filtroDataInicio = ref('')
 const filtroDataFim = ref('')
-
-const filtroDataInicioExibicao = computed({
-  get() {
-    if (!filtroDataInicio.value) return ''
-    const [ano, mes, dia] = filtroDataInicio.value.split('-')
-    return `${dia}/${mes}/${ano}`
-  },
-  set(valor) {
-    if (valor.length === 10) {
-      const [dia, mes, ano] = valor.split('/')
-      if (dia && mes && ano && !isNaN(dia) && !isNaN(mes) && !isNaN(ano)) {
-        filtroDataInicio.value = `${ano}-${mes}-${dia}`
-      }
-    } else if (valor === '') {
-      filtroDataInicio.value = ''
-    }
-  }
-})
-
-const filtroDataFimExibicao = computed({
-  get() {
-    if (!filtroDataFim.value) return ''
-    const [ano, mes, dia] = filtroDataFim.value.split('-')
-    return `${dia}/${mes}/${ano}`
-  },
-  set(valor) {
-    if (valor.length === 10) {
-      const [dia, mes, ano] = valor.split('/')
-      if (dia && mes && ano && !isNaN(dia) && !isNaN(mes) && !isNaN(ano)) {
-        filtroDataFim.value = `${ano}-${mes}-${dia}`
-      }
-    } else if (valor === '') {
-      filtroDataFim.value = ''
-    }
-  }
-})
-
-const handleFiltroDataInput = (e, tipo) => {
-  let v = e.target.value.replace(/\D/g, '')
-  if (v.length > 8) v = v.slice(0, 8)
-  
-  if (v.length > 4) {
-    v = v.replace(/^(\d{2})(\d{2})(\d{0,4})/, '$1/$2/$3')
-  } else if (v.length > 2) {
-    v = v.replace(/^(\d{2})(\d{0,2})/, '$1/$2')
-  }
-  
-  e.target.value = v
-  
-  if (tipo === 'inicio') {
-    filtroDataInicioExibicao.value = v
-  } else {
-    filtroDataFimExibicao.value = v
-  }
-}
 
 // Limpa a busca ao trocar de aba
 watch(abaAtiva, () => {
@@ -291,9 +234,6 @@ const abrirSeletorUpload = () => {
   if (input) input.click()
 }
 
-// Todas as auditorias vão até as 20h.
-const obterHorarioFim = () => '20:00'
-
 // Todas as auditorias vão até as 20h, qualquer que seja o tipo.
 const obterHorarioMaximoDia = () => '20:00'
 
@@ -362,8 +302,6 @@ const auditoriasFiltradas = computed(() => {
   return auditorias
 })
 
-
-
 const totalAuditorias = computed(() => Array.isArray(store.auditorias) ? store.auditorias.length : 0)
 // Canceladas ficam no histórico, mas não contam nos indicadores.
 const auditoriasAbertas = computed(() => (store.auditoriasValidas || []).filter(a => a.status !== 'fechada'))
@@ -384,7 +322,6 @@ const COLUNAS_CANCELADAS = [
 
 // Cancelamento (ver ModalCancelarAuditoria.vue)
 const auditoriaParaCancelar = ref(null)
-
 
 const excluirAuditoria = (id) => {
   idParaExcluir.value = id
@@ -653,9 +590,6 @@ const ATALHOS_HISTORICO = [
   { rotulo: 'Canceladas', icone: 'fas fa-ban', condicoes: [{ chave: 'status', op: 'em', valor: ['Cancelada'] }] },
   { rotulo: 'Últimos 30 dias', icone: 'fas fa-calendar-days', condicoes: [{ chave: 'data', op: 'ultimos', valor: '30' }] }
 ]
-
-
-
 
 // Dias do calendário sem borda: o estado aparece só pelo fundo.
 const classesCardDia = (d) => {

@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 import { configuracoes } from '../composables/useConfiguracoes'
 import { ref, computed, toRaw, markRaw } from 'vue'
 import { db } from '../db/appDb'
-import { registrarAlteracao } from '../utils/lembreteBackup'
+import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
-import { VERSAO_RUPTURA_PRESENCA, completarLocaisPelaPresenca, presencaBaseDaRuptura, skuDaRuptura } from '../utils/rupturaPresenca'
+import { VERSAO_RUPTURA_PRESENCA, completarLocaisPelaPresenca, presencaBaseDaRuptura, skuDaRuptura } from '../utils/auditoria/rupturaPresenca'
 import {
   analisarDadosEtiqueta,
   analisarDadosPresenca,
@@ -14,7 +14,7 @@ import {
   tratarLinhasEtiqueta,
   tratarLinhasPresenca,
   VERSAO_CONTAGEM
-} from '../utils/processamentoAuditoria'
+} from '../utils/auditoria/processamentoAuditoria'
 
 const STATUS_STORAGE_KEY = 'dashboard_ti_auditorias_status'
 

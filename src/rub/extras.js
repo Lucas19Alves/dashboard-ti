@@ -1,5 +1,5 @@
-import { lerQuantidade, semCodigo } from '../utils/estoqueTotal'
-import { metricasAuditoria } from '../utils/metricasAuditoria'
+import { lerQuantidade, semCodigo } from '../utils/estoque/estoqueTotal'
+import { metricasAuditoria } from '../utils/auditoria/metricasAuditoria'
 import { numeroRub } from './planejamento'
 
 // Números trazidos do RUB que aparecem nas telas do painel (Análise, Estoque, Vencimentos e Auditorias).
@@ -43,8 +43,6 @@ export const conferenciaAuditorias = (grupos, auditorias) => (grupos || []).map(
 })
 
 // ---------- Estoque ----------
-// Quadros do Dashboard do RUB → { 'Em estoque': 11707, ... } (por descrição; VALOR é texto).
-export const valoresDoQuadro = (linhas) => Object.fromEntries((linhas || []).filter(l => l.DESCRICAO).map(l => [texto(l.DESCRICAO), numeroRub(l.VALOR)]))
 
 // Locais especiais do quadro "Produto" do RUB (Troca, Reserva, Recall, Terceiros, Outros, Trânsito).
 export const locaisEspeciais = (quadros) => (quadros?.Produtos || [])

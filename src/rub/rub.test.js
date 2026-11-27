@@ -3,8 +3,8 @@ import { enderecoRub, montarFavorito, numeroDaLoja, origemRubValida } from './pr
 import { agruparAuditoriasRub, etapasDaColeta, numeroRub, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
 import { movimentacaoRub, perdasPorMotivo, quadroValidade, tarefasDeValidadeAbertas } from './extras'
 import { aplicarAuditoriaRub, colunasFaltando, divergenciaEstoque, divergenciasDaAuditoria } from './importacao'
-import { mesclarImportacao, mesclarImportacaoDoDia } from '../utils/naoVinculados'
-import { presencaBaseDaRuptura } from '../utils/rupturaPresenca'
+import { mesclarImportacao, mesclarImportacaoDoDia } from '../utils/estoque/naoVinculados'
+import { presencaBaseDaRuptura } from '../utils/auditoria/rupturaPresenca'
 
 const presenca = (id, local, extra = {}) => ({ ID_AUDITORIA: id, CODIGO: `Auditoria de Presença: ${local} - ${local}`, DESCRICAO: 'Auditoria de Presença', DATA_HORA_INI: '2026-11-24 07:30:11.906', DATA_HORA: '2026-11-24 15:22:43.368', SITUACAO: 'Encerrada (Crítico)', QTD: '3 (15,00%)', QTD_ITENS_VALIDOS: '20', QTD_TOTAL: '38', CUSTO: '2294.303000', ...extra })
 const resumo = {

@@ -3,10 +3,10 @@ import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
-import { LIMIAR_PARADO_DIAS, LIMIAR_REINCIDENCIA_DIAS, estoqueParado, indexarEstoque, locaisConhecidos, reincidencias, semEstoqueNoSistema, validadePorCodigo } from '../utils/estoque'
+import { LIMIAR_PARADO_DIAS, LIMIAR_REINCIDENCIA_DIAS, estoqueParado, indexarEstoque, locaisConhecidos, reincidencias, semEstoqueNoSistema, validadePorCodigo } from '../utils/estoque/problemasEstoque'
 import { useRubStore } from '../stores/rubStore'
-import { cruzarEstoqueTotal, insumosNaPlanilha, mapaEstoqueTotal, nuncaLidosNaPlanilha } from '../utils/estoqueTotal'
-import { indexarHistorico, vinculosSuspeitos } from '../utils/naoVinculados'
+import { cruzarEstoqueTotal, insumosNaPlanilha, mapaEstoqueTotal, nuncaLidosNaPlanilha } from '../utils/estoque/estoqueTotal'
+import { indexarHistorico, vinculosSuspeitos } from '../utils/estoque/naoVinculados'
 
 // Limiares escolhidos na tela, lembrados neste navegador.
 const ler = (chave, padrao) => {

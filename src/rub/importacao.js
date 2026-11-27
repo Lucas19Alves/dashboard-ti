@@ -1,5 +1,5 @@
-import { tratarLinhasEtiqueta, tratarLinhasPresenca } from '../utils/processamentoAuditoria'
-import { completarLocaisPelaPresenca, presencaBaseDaRuptura, skuDaRuptura } from '../utils/rupturaPresenca'
+import { tratarLinhasEtiqueta, tratarLinhasPresenca } from '../utils/auditoria/processamentoAuditoria'
+import { completarLocaisPelaPresenca, presencaBaseDaRuptura, skuDaRuptura } from '../utils/auditoria/rupturaPresenca'
 
 // Planilhas que chegam do RUB entram pelas mesmas regras do upload manual (Auditorias.vue e stores).
 // O RUB é a fonte verdadeira: quando o painel já tem a auditoria do mesmo dia e tipo, os dados do RUB
