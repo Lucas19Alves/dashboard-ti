@@ -19,7 +19,9 @@ export default [
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }],
       'no-empty': ['error', { allowEmptyCatch: true }],
       'vue/multi-word-component-names': 'off',
-      'vue/no-mutating-props': 'error'
+      'vue/no-mutating-props': 'error',
+      // Componente usado no template sem import: o Vue só avisa no console e não mostra nada.
+      'vue/no-undef-components': ['error', { ignorePatterns: ['^RouterLink$', '^RouterView$', '^router-link$', '^router-view$', '^component$', '^[Tt]ransition', '^Teleport$', '^KeepAlive$'] }]
     }
   },
   { files: ['scripts/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },

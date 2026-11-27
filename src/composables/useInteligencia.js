@@ -167,5 +167,5 @@ const criar = () => {
     return r
   })
 
-  return { fotos, carregandoFotos, giro, vaiFaltar, venceAntes, perdaDoMes, proximaPresenca, semExplicacao, anomaliasSetor, anomaliaPerdas, acerto, registro, insights, analiseDoItem }
+  return { fotos, giro, vaiFaltar, venceAntes, perdaDoMes, proximaPresenca, semExplicacao, anomaliasSetor, anomaliaPerdas, acerto, registro, insights, analiseDoItem }
 }

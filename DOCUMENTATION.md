@@ -167,6 +167,11 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
 
 ### 4.8 Detalhe da auditoria: navegação e mapa da loja
 - **Navegação**: barra de abas fixa (Visão geral, Mapa da loja, Usuários, Plano e escala e Dados, que traz a parcial por setor e por local e as listas de itens; `?aba=estatisticas` abre Dados; a aba Atenção só aparece pelo endereço `?aba=atencao`), com contadores, setas do teclado e resumo compacto (% pendente) ao rolar. A aba fica na URL (`?aba=mapa`).
+- **Aba Atenção** (`components/auditoria/AbaAtencaoAuditoria.vue`, regras em `utils/auditoria/atencaoAuditoria.js`): pontos de atenção por nível (Crítico, Alto, Médio, Baixo), filtráveis por nível e por assunto. Nenhum ponto prova erro ou fraude; cada um traz os números, a lista de registros ou itens e o que fazer.
+  - **Leituras do coletor**: os sinais de `utils/auditoria/sinaisAuditoria.js` (locais rápidos, volume em um minuto, retomada, pico acima do histórico, exceções, horas finais, fora da data, estoque baixo sem venda), com nível pela força do que foi visto. Colaborador sinalizado em 2+ auditorias anteriores do mesmo tipo sobe um nível.
+  - **Cruzamentos com o RUB**: pendentes que venderam no dia da auditoria ou depois sem compra no meio (o produto estava na loja; a leitura falhou), pendentes que são reincidentes graves no RUB (9+ vezes em 6 meses; com 60+ dias sem venda, provável estoque inexistente), resultado do dia diferente do RUB e pendentes com estoque fora da venda (explica a pendência).
+  - **Estoque do sistema**: lidos na gôndola com estoque zerado.
+  - **Histórico**: as últimas 12 auditorias do mesmo tipo com os sinais de leitura por nível e o % pendente (clique abre a atenção daquela auditoria) e os colaboradores que se repetem. Calculado depois de a aba abrir, com cache por auditoria.
 - **Mapa da loja** (`components/auditoria/MapaLoja.vue`, `utils/auditoria/mapaLoja.js`): monta a planta a partir dos locais da auditoria.
   - `G05A` = corredor 05, face A. O número é o corredor; cada corredor tem 4 faces de gôndola (A de frente para B, C de frente para D; C/D no fundo e A/B na frente). Corredores numerados da direita para a esquerda e encostados (vizinhos dividem a mesma gôndola).
   - `PL01` paredão de líquida (extrema direita), `F01..` freezers (esquerda), `PF01` paredão de frios, `EMP01` empório de frios, `ACG` açougue, `FLV`.

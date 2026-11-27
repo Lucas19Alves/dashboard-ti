@@ -7,6 +7,7 @@ import { useAparencia } from '../../composables/useAparencia'
 import { lerArquivoBackup, montarArquivoBackup } from './backupFormato'
 import { CHAVE_INFO_ESTOQUE } from '../../stores/estoqueTotalStore'
 import { corrigirEstoqueDosItens } from '../auditoria/itemAuditoria'
+import { hojeISO } from '../data'
 
 const STATUS_STORAGE_KEY = 'dashboard_ti_auditorias_status'
 // 3: dados em formato colunar compacto (ver backupCompacto.js). 1 e 2 continuam sendo lidos.
@@ -70,7 +71,7 @@ const baixarBlob = (blob, nome) => {
 
 const criarNomeBackup = (compactado) => {
   const agora = new Date()
-  const data = agora.toISOString().slice(0, 10)
+  const data = hojeISO(agora)
   const hora = agora.toTimeString().slice(0, 8).replaceAll(':', '-')
   return `dashboard-loja-backup-${data}-${hora}.json${compactado ? '.gz' : ''}`
 }
@@ -110,7 +111,7 @@ const converterSessaoRegional = (sessao, regiao, indice) => {
   const lojas = Array.isArray(sessao.stores) ? sessao.stores : []
   const resumo = sessao.summary && typeof sessao.summary === 'object' ? sessao.summary : {}
   const data = sessao.isoDate || sessao.weekStart || ''
-  const hoje = new Date().toISOString().slice(0, 10)
+  const hoje = hojeISO()
   const status = data && data < hoje ? 'fechada' : 'em_andamento'
   const totalItens = numero(resumo.totalSku)
   const itensPendentes = numero(resumo.pendingItems)

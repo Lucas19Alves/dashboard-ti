@@ -68,19 +68,6 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
   // Horário das auditorias: editável em Configurações.
   const horariosAuditoria = configuracoes.auditoria
 
-  // Colunas esperadas do Excel para auditoria de Presença
-  const colunasPresenca = [
-    'Código', 'Produto', 'Classe de Produto Raiz', 'Classe de Produto', 'Setor',
-    'Local', 'Usuário', 'Situação', 'Situação atual da auditoria', 'Auditado em',
-    'Estoque atual', 'Presença confirmada', 'Estoque Leitura', 'Dias sem venda',
-    'Custo Ruptura', 'Resíduo', 'Fornecedor', 'Última compra'
-  ]
-  const colunasEtiqueta = [
-    'Código', 'Produto', 'Classe de Produto Raiz', 'Classe de Produto', 'Setor',
-    'Local', 'Usuário', 'Situação', 'Situação atual da auditoria', 'Auditado em',
-    'Estoque atual', 'Presença confirmada', 'Estoque Leitura', 'Resíduo', 'Última compra'
-  ]
-
   // Ações
   const addToast = (mensagem, tipo = 'info') => {
     const id = toastId.value++
@@ -103,14 +90,6 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
     if (index !== -1) {
       toasts.value.splice(index, 1)
     }
-  }
-
-  // Obter tipo de auditoria baseado na data selecionada
-  const obterTipoAuditoriaParaData = (dataStr) => {
-    const data = new Date(dataStr)
-    const diaSemana = data.getDay()
-    const tipos = tiposAuditoriaPorDia[diaSemana] || []
-    return tipos.length > 0 ? tipos[0] : 'Presença' // fallback para Presença
   }
 
   // ---------- Planilhas (o processamento fica em utils/processamentoAuditoria.js) ----------
@@ -466,28 +445,12 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
   // Auditorias que contam nos resultados (todas menos as canceladas).
   const auditoriasValidas = computed(() => auditorias.value.filter(a => a && !a.cancelamento))
 
-  const auditoriasAtivas = computed(() => {
-    return auditoriasValidas.value.filter(a => a.status === 'em_andamento')
-  })
-
-  const auditoriasAgrupadas = computed(() => {
-    const agrupadas = {}
-    auditorias.value.forEach(auditoria => {
-      if (!agrupadas[auditoria.tipo]) {
-        agrupadas[auditoria.tipo] = []
-      }
-      agrupadas[auditoria.tipo].push(auditoria)
-    })
-    return agrupadas
-  })
 
   return {
     auditorias,
     toasts,
     tiposAuditoriaPorDia,
     horariosAuditoria,
-    colunasPresenca,
-    colunasEtiqueta,
     addToast,
     removeToast,
     detectarTipoArquivo,
@@ -498,7 +461,6 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
     analisarDadosRuptura,
     analisarDadosEtiqueta,
     detectarTipoDados,
-    obterTipoAuditoriaParaData,
     carregarAuditoriasPersistidas,
     itensCarregados,
     aguardarItens,
@@ -508,8 +470,6 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
     deleteAuditoria,
     cancelarAuditoria,
     reativarAuditoria,
-    auditoriasValidas,
-    auditoriasAtivas,
-    auditoriasAgrupadas
+    auditoriasValidas
   }
 })

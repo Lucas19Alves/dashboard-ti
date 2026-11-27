@@ -43,6 +43,7 @@ import AnaliseRupturaValor from '../components/analise/AnaliseRupturaValor.vue'
 import DivergenciasRub from '../components/rub/DivergenciasRub.vue'
 import EvolucaoUsuarios from '../components/analise/EvolucaoUsuarios.vue'
 import DuplasUsuarios from '../components/analise/DuplasUsuarios.vue'
+import { hojeISO } from '../utils/data'
 
 const store = useAuditoriasStore()
 const router = useRouter()
@@ -349,7 +350,7 @@ const exportarCsv = () => {
     { chave: 'total', titulo: 'Itens (SKU)' }, { chave: 'pendentes', titulo: 'Pendentes' }, { chave: 'lidos', titulo: 'Lidos' }
   ]
   const linhas = ordenar(linhasAuditorias.value, { coluna: 'data', direcao: 'desc' }).map(l => ({ ...l, pendenteFmt: l.pendente.toFixed(2).replace('.', ','), conclusaoFmt: l.conclusao.toFixed(2).replace('.', ',') }))
-  baixarCsv(linhas, colunas, `analise-auditorias-${new Date().toISOString().slice(0, 10)}`)
+  baixarCsv(linhas, colunas, `analise-auditorias-${hojeISO()}`)
   store.addToast(`${linhas.length} auditorias exportadas em CSV.`, 'success')
 }
 

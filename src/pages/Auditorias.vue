@@ -18,7 +18,7 @@ import UiMenu from '../components/ui/UiMenu.vue'
 import ModalCancelarAuditoria from '../components/auditoria/ModalCancelarAuditoria.vue'
 import ColetoresRub from '../components/rub/ColetoresRub.vue'
 import { GRUPOS } from '../composables/useAcoes'
-import { formatarData, formatarDataSemana } from '../utils/data'
+import { formatarData, formatarDataSemana, hojeISO } from '../utils/data'
 
 const store = useAuditoriasStore()
 const router = useRouter()
@@ -50,7 +50,7 @@ watch(abaAtiva, () => {
 const formulario = ref({
   arquivo: null,
   tipo: 'Etiqueta',
-  data: new Date().toISOString().split('T')[0],
+  data: hojeISO(),
   sku: ''
 })
 const diaSelecionado = ref(null)
@@ -148,7 +148,7 @@ const submeterAuditoria = async () => {
     formulario.value = {
       arquivo: null,
       tipo: 'Etiqueta',
-      data: new Date().toISOString().split('T')[0],
+      data: hojeISO(),
       sku: ''
     }
   } catch (erro) {

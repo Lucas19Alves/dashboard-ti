@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { toPng } from 'html-to-image'
 import { configuracoes } from '../../composables/useConfiguracoes'
-import { formatarData } from '../../utils/data'
+import { formatarData, hojeISO } from '../../utils/data'
 
 // Imagem quadrada (1080, até 4x) dos itens sem local para mandar no grupo:
 // quantos faltam vincular, quantos chegaram hoje, por setor e os de maior estoque.
@@ -18,8 +18,8 @@ const hoje = new Date()
 const loja = computed(() => [configuracoes.relatorio.empresa, configuracoes.relatorio.unidade].map(v => String(v || '').trim()).filter(Boolean).join(', '))
 
 const pendentes = computed(() => props.itens)
-const hojeISO = hoje.toLocaleDateString('sv-SE')
-const recebidosHoje = computed(() => pendentes.value.filter(i => i.primeiroVisto === hojeISO).length)
+const diaHoje = hojeISO(hoje)
+const recebidosHoje = computed(() => pendentes.value.filter(i => i.primeiroVisto === diaHoje).length)
 const lista = computed(() => [...pendentes.value].sort((a, b) => b.estoque - a.estoque).slice(0, 10))
 const semVenda = d => (d === null || d === undefined ? '—' : d === 1 ? '1 dia' : `${d.toLocaleString('pt-BR')} dias`)
 const setores = computed(() => {
@@ -49,7 +49,7 @@ const salvar = async () => {
     }
     if (!url) throw new Error('Não foi possível gerar a imagem.')
     const link = document.createElement('a')
-    link.download = `nao-vinculados-${hoje.toISOString().slice(0, 10)}.png`
+    link.download = `nao-vinculados-${diaHoje}.png`
     link.href = url
     link.click()
   } finally {

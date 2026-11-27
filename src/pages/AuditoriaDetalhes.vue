@@ -14,9 +14,10 @@ import EscalaSugerida from '../components/auditoria/EscalaSugerida.vue'
 import AbaDadosAuditoria from '../components/auditoria/AbaDadosAuditoria.vue'
 import AbaVisaoGeralAuditoria from '../components/auditoria/AbaVisaoGeralAuditoria.vue'
 import AbaEstatisticasAuditoria from '../components/auditoria/AbaEstatisticasAuditoria.vue'
+import AbaAtencaoAuditoria from '../components/auditoria/AbaAtencaoAuditoria.vue'
 import NavAbasAuditoria from '../components/auditoria/NavAbasAuditoria.vue'
 import UiModal from '../components/ui/UiModal.vue'
-import UiTabela from '../components/ui/UiTabela.vue'
+import UiButton from '../components/ui/UiButton.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import { GRUPOS } from '../composables/useAcoes'
@@ -26,10 +27,8 @@ import { abrirRelatorioTabela, useRelatorio } from '../composables/useRelatorio'
 import { ritmosDaAuditoria } from '../utils/auditoria/planoAcao'
 import { extrairHoraPlanilha } from '../utils/auditoria/auditoriaHorario'
 import { analisarSinaisAuditoria } from '../utils/auditoria/sinaisAuditoria'
-import { baixarCsv } from '../utils/csv'
 import { extrairEstoque, temPresencaConfirmada } from '../utils/auditoria/detalheAuditoria'
 import { rotuloUsuario, separarUsuario } from '../utils/colaboradores/usuario'
-import { formatarData } from '../utils/data'
 import ModalCancelarAuditoria from '../components/auditoria/ModalCancelarAuditoria.vue'
 
 const normalizar = (valor) => {
@@ -143,28 +142,6 @@ const sinaisAuditoria = computed(() => analisarSinaisAuditoria(auditoria.value?.
   historico: store.auditoriasValidas.filter(item => item.id !== auditoria.value?.id)
 }))
 
-// Colunas da tabela de registros de cada alerta (as extras dependem do tipo do alerta).
-const colunasSinal = sinal => [
-  { chave: 'linhaPlanilha', titulo: 'Linha', tipo: 'numero' },
-  { chave: 'dataHora', titulo: 'Data e hora', tipo: 'texto' },
-  { chave: 'codigo', titulo: 'Código', tipo: 'texto' },
-  { chave: 'produto', titulo: 'Produto', tipo: 'texto' },
-  { chave: 'classe', titulo: 'Classe', tipo: 'categoria', rapido: true },
-  { chave: 'local', titulo: 'Local', tipo: 'categoria', rapido: true },
-  ...(sinal.tipo === 'retomada' || sinal.tipo === 'historico' ? [{ chave: 'ultimoLocal', titulo: 'Local anterior', tipo: 'categoria' }] : []),
-  { chave: 'usuario', titulo: 'Usuário', tipo: 'categoria', rapido: true },
-  ...(sinal.tipo === 'excecoes' ? [{ chave: 'situacao', titulo: 'Situação', tipo: 'categoria' }] : []),
-  ...(sinal.tipo === 'estoque' ? [{ chave: 'estoque', titulo: 'Estoque', tipo: 'numero' }, { chave: 'diasSemVenda', titulo: 'Dias sem venda', tipo: 'numero' }] : [])
-]
-const exportarRegistrosSinal = sinal => {
-  const colunas = [
-    ['linhaPlanilha', 'Linha da planilha'], ['dataHora', 'Data e hora'], ['codigo', 'Código'], ['produto', 'Produto'], ['classe', 'Classe de produto'],
-    ['local', 'Local'], ['ultimoLocal', 'Local no histórico'], ['dataUltimaAuditoria', 'Data da auditoria anterior'], ['idUltimaAuditoria', 'ID da auditoria anterior'],
-    ['usuario', 'Usuário'], ['situacao', 'Situação'], ['estoque', 'Estoque'],
-    ['diasSemVenda', 'Dias sem venda'], ['colunaData', 'Coluna de data'], ['colunaHora', 'Coluna de hora']
-  ]
-  baixarCsv(sinal.registros, colunas, `auditoria-${auditoria.value?.id || 'sem-id'}-${sinal.tipo}.csv`)
-}
 
 const readOnly = computed(() => auditoria.value?.status === 'fechada')
 const statusBadge = computed(() => {
@@ -980,63 +957,7 @@ const acoesCabecalho = computed(() => [
 
     <!-- Conteúdo -->
     <div class="ui-container py-6">
-      <section v-if="abaAtiva === 'atencao'" class="space-y-5" aria-label="Pontos de atenção da auditoria">
-        <div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
-          <h2 class="text-xl font-bold">Leituras para revisão <span class="ml-2 rounded-full bg-amber-100 px-2.5 py-1 align-middle text-xs font-semibold">{{ sinaisAuditoria.sinais.length }} alertas</span></h2>
-          <p class="mt-2 text-sm leading-relaxed">Os alertas indicam registros fora do padrão; não comprovam fraude. Confira a planilha original e o contexto operacional antes de concluir.</p>
-          <p class="mt-2 text-xs text-amber-800">{{ sinaisAuditoria.base }} Horários usam a data e a hora registradas na própria linha, sem presumir meia-noite para uma data sem hora.</p>
-        </div>
-
-        <div class="grid gap-3 sm:grid-cols-4" aria-label="Cobertura da análise">
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Leituras</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ sinaisAuditoria.totalLeituras }}</p></div>
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Com data, hora e usuário</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ sinaisAuditoria.leiturasComHorario }}</p></div>
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Sem dados para análise temporal</p><p class="mt-1 text-2xl font-bold text-amber-700">{{ sinaisAuditoria.leiturasSemHorario }}</p></div>
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Auditorias anteriores comparáveis</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ sinaisAuditoria.auditoriasHistoricas }}</p></div>
-        </div>
-        <p v-if="!sinaisAuditoria.auditoriasHistoricas" class="text-xs text-slate-500">Sem auditorias anteriores do mesmo tipo nesta base local. Os alertas desta auditoria continuam disponíveis, mas a comparação histórica não é calculada.</p>
-
-        <div v-if="!sinaisAuditoria.sinais.length" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-600">
-          <p class="font-semibold text-slate-800">Nenhum ponto de atenção pelos critérios atuais</p>
-          <p class="mt-1 text-sm">A ausência de alerta não substitui a conferência habitual.</p>
-        </div>
-
-        <div v-else class="grid gap-4">
-          <article v-for="(sinal, indice) in sinaisAuditoria.sinais" :key="`${sinal.tipo}-${sinal.usuario || indice}`" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div>
-                <h3 class="text-lg font-bold text-slate-900">{{ sinal.titulo }}</h3>
-                <p v-if="sinal.usuario" class="text-sm text-slate-600">Usuário: {{ sinal.usuario }}</p>
-                <p v-if="sinal.periodo" class="mt-1 text-sm font-medium text-slate-700">Intervalo: {{ sinal.periodo }}</p>
-              </div>
-              <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{{ sinal.quantidade }} leituras</span>
-            </div>
-            <div class="px-5 py-4">
-              <p class="text-sm text-slate-700">{{ sinal.resumo }}</p>
-              <div v-if="sinal.comparacao" class="mt-3 grid gap-2 sm:grid-cols-2">
-                <div v-for="bloco in sinal.comparacao" :key="bloco.periodo" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                  <p class="text-xs font-semibold text-slate-600">{{ bloco.periodo }}</p>
-                  <p class="mt-1 text-sm text-slate-800"><strong>{{ bloco.equipe }}</strong> leituras da equipe · <strong>{{ bloco.usuario }}</strong> deste usuário</p>
-                </div>
-              </div>
-              <p class="mt-2 text-xs text-slate-500">Critério: {{ sinal.criterio }}</p>
-              <div v-if="sinal.contextoHistorico?.length" class="mt-3 rounded-xl bg-blue-50 px-4 py-3 text-xs text-blue-900">
-                <p v-for="(linha, contextoIndice) in sinal.contextoHistorico" :key="contextoIndice" class="mt-1 first:mt-0">{{ linha }}</p>
-                <details v-if="sinal.referencias?.length" class="mt-2">
-                  <summary class="cursor-pointer font-semibold">Ver auditorias usadas na comparação</summary>
-                  <div class="mt-2 overflow-x-auto"><table class="min-w-full text-left"><thead><tr><th class="px-2 py-1">Data</th><th class="px-2 py-1">Auditoria</th><th class="px-2 py-1">Máximo em 30 min</th><th class="px-2 py-1">Classes em 30 min</th></tr></thead><tbody><tr v-for="ref in sinal.referencias" :key="`${ref.id}-${ref.data}`"><td class="px-2 py-1">{{ formatarData(ref.data) }}</td><td class="px-2 py-1">#{{ ref.id }}</td><td class="px-2 py-1">{{ ref.maximo30 }}</td><td class="px-2 py-1">{{ ref.classes30 }}</td></tr></tbody></table></div>
-                </details>
-              </div>
-              <details class="mt-4">
-                <summary class="cursor-pointer text-sm font-semibold text-blue-700">Conferir registros ({{ sinal.registros.length }})</summary>
-                <p class="mt-3 text-xs text-slate-500">Dados preservados da planilha importada. A linha de origem aparece quando foi preservada na importação. O CSV da tabela traz as colunas visíveis; o completo tem também a data e o nº da auditoria anterior.</p>
-                <div class="mt-2">
-                  <UiTabela :id="`sinal-${sinal.tipo}`" :titulo="`Registros · ${sinal.titulo || sinal.tipo}`" :itens="sinal.registros" :colunas="colunasSinal(sinal)" :ordem-inicial="{ chave: 'dataHora', direcao: 'asc' }" :tamanho-pagina="25" altura="max-h-96" :acoes="[{ id: 'csv-completo', rotulo: 'Baixar CSV completo', detalhe: 'Com data e nº da auditoria anterior', icone: 'fas fa-file-csv', grupo: GRUPOS.exportar, executar: () => exportarRegistrosSinal(sinal) }]" />
-                </div>
-              </details>
-            </div>
-          </article>
-        </div>
-      </section>
+      <AbaAtencaoAuditoria v-if="abaAtiva === 'atencao'" :auditoria="auditoria" :analise="sinaisAuditoria" />
 
       <!-- DASHBOARD -->
       <AbaVisaoGeralAuditoria v-if="abaAtiva === 'dashboard'" :auditoria="auditoria" :metricas="metricasGerais" :somente-leitura="readOnly" @abrir-metrica="abrirModalMetrica" @upload-completo="handleUploadCompleto" :hora-do-item="getItemHour" :normalizar="normalizar" :valor-hora="getHoraValor" />

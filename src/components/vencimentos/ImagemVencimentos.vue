@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { toPng } from 'html-to-image'
 import { configuracoes } from '../../composables/useConfiguracoes'
-import { formatarData } from '../../utils/data'
+import { formatarData, hojeISO } from '../../utils/data'
 
 // Imagem quadrada das validades para mandar no WhatsApp (1080×1080 em até 4x),
 // no mesmo formato da imagem do relatório de auditoria: o alerta em destaque,
@@ -48,7 +48,7 @@ const salvar = async () => {
     }
     if (!url) throw new Error('Não foi possível gerar a imagem.')
     const link = document.createElement('a')
-    link.download = `validades-${hoje.toISOString().slice(0, 10)}.png`
+    link.download = `validades-${hojeISO(hoje)}.png`
     link.href = url
     link.click()
   } finally {
