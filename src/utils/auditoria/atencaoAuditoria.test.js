@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colaboradoresAConferir, contarPorNivel, nivelDoSinal, pontosDeAtencao, recorrenciaDeUsuarios, sinaisDeColaboradores } from './atencaoAuditoria'
+import { colaboradoresAConferir, contarPorNivel, foraDoProprioPadrao, nivelDoSinal, pontosDeAtencao, recorrenciaDeUsuarios, sinaisDeColaboradores } from './atencaoAuditoria'
 
 // Item de auditoria: lido (presença) por um usuário ou pendente (não lido, com estoque).
 const lido = (codigo, usuario) => ({ 'Código': String(codigo), 'Produto': `P${codigo}`, 'Local': 'G01A', 'Usuário': usuario, _temPresenca: true, _temEstoqueSituacao: true, _estoque: 5 })
@@ -47,6 +47,24 @@ describe('atenção por colaborador', () => {
     expect(p[0]).toMatchObject({ usuario: 'ANA', nivel: 3 })
     expect(contarPorNivel(p)[3]).toBe(1)
     expect(colaboradoresAConferir(p)[0]).toMatchObject({ usuario: 'ANA', nivel: 3, pontos: 1 })
+  })
+  it('fora do próprio padrão: compara com a mediana das auditorias anteriores', () => {
+    const normal = r => new Map([['caio', { usuario: 'CAIO', leituras: 200, ritmo: r, taxaExcecoes: 0.05, taxaRaros: 0.02 }]])
+    const historico = [normal(100), normal(110), normal(90)]
+    const s = foraDoProprioPadrao(new Map([['caio', { usuario: 'CAIO', leituras: 300, ritmo: 260, taxaExcecoes: 0.06, taxaRaros: 0.02 }]]), historico)
+    expect(s).toHaveLength(1)
+    expect(s[0].desvios.map(d => d.medida)).toEqual(['Ritmo (leituras por hora)'])
+    expect(s[0].resumo).toContain('260 (o normal dele é 100)')
+    expect(nivelDoSinal(s[0])).toBe(2)
+    // Com só 2 auditorias anteriores não há base.
+    expect(foraDoProprioPadrao(new Map([['caio', { usuario: 'CAIO', leituras: 300, ritmo: 260, taxaExcecoes: 0.06, taxaRaros: 0.02 }]]), historico.slice(0, 2))).toEqual([])
+  })
+  it('o mesmo padrão em auditorias anteriores sobe um nível', () => {
+    const sinal = { tipo: 'excecoes', usuario: 'BIA', titulo: 'x', resumo: '', quantidade: 20, registros: [] }
+    const rec = new Map([['bia', { vezes: 2, de: 10, tipos: new Map([['excecoes', 2]]) }]])
+    const [p] = pontosDeAtencao({ sinais: [sinal], recorrencia: rec })
+    expect(p).toMatchObject({ nivel: 3, mesmoPadrao: 2 })
+    expect(p.evidencias.at(-1)).toEqual({ rotulo: 'Mesmo padrão antes', valor: 'em 2 de 10 auditorias' })
   })
   it('recorrência conta só as auditorias anteriores', () => {
     const historico = [

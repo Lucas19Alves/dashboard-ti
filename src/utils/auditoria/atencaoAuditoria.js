@@ -1,6 +1,7 @@
 import { codigoDoItem, itemPendente, localDoItem, produtoDoItem, setorDoItem, usuarioDoItem } from './itemAuditoria'
 import { isItemLido } from './itemLido'
-import { analisarSinaisAuditoria } from './sinaisAuditoria'
+import { analisarSinaisAuditoria, momentoLeitura } from './sinaisAuditoria'
+import { tempoAtivoMs } from './historicoAuditorias'
 
 // Aba "Atenção" da auditoria: colaboradores com padrões de leitura que pedem conferência.
 // Junta os sinais de comportamento das leituras (sinaisAuditoria.js) e duas checagens que comparam
@@ -26,7 +27,7 @@ const pct = v => `${(v * 100).toFixed(1).replace('.', ',')}%`
 export const chaveUsuario = u => String(u || '').trim().toLowerCase()
 
 // Sinais de comportamento que dizem respeito a uma pessoa (os de planilha e de estoque ficam de fora).
-export const TIPOS_DE_COLABORADOR = new Set(['locais', 'ritmo', 'retomada', 'historico', 'excecoes', 'concentracao', 'raros', 'naoConfirmadas'])
+export const TIPOS_DE_COLABORADOR = new Set(['locais', 'ritmo', 'retomada', 'historico', 'excecoes', 'concentracao', 'raros', 'naoConfirmadas', 'foraDoPadrao'])
 
 // Nível de cada sinal, pela força do que foi visto (não só pelo tipo).
 export const nivelDoSinal = (s) => {
@@ -39,6 +40,8 @@ export const nivelDoSinal = (s) => {
     case 'concentracao': return 2
     case 'raros':
     case 'naoConfirmadas': return s.razao >= 6 ? 4 : s.razao >= 3 ? 3 : 2
+    // Fora do próprio padrão: mais de uma medida fora já é alto; muito fora, crítico.
+    case 'foraDoPadrao': return s.desvios?.length >= 2 ? (s.razao >= 3 ? 4 : 3) : s.razao >= 3 ? 3 : 2
     default: return 2
   }
 }
@@ -50,7 +53,8 @@ const ACAO = {
   excecoes: 'Ver se o colaborador está lendo produtos de outros locais ou sem estoque e orientar.',
   concentracao: 'Confirmar quem estava na loja nas horas finais e se a divisão do trabalho mudou.',
   raros: 'Ir até o local com o colaborador e conferir alguns desses itens: se não estiverem lá, a leitura não foi feita no produto.',
-  naoConfirmadas: 'Recontar por amostragem os itens lidos por este colaborador e ver se estão no local.'
+  naoConfirmadas: 'Recontar por amostragem os itens lidos por este colaborador e ver se estão no local.',
+  foraDoPadrao: 'Conversar com o colaborador sobre o que mudou nesta auditoria e recontar por amostragem os itens lidos.'
 }
 
 // ---------- Checagens que comparam o colaborador com a equipe ----------
@@ -126,15 +130,80 @@ export const sinaisDeColaboradores = ({ auditoria, anteriores = [], seguinte = n
   return sinais
 }
 
-// recorrencia: Map usuário (chave) → { vezes, de } nas auditorias anteriores do mesmo tipo.
+// ---------- Medidas de cada colaborador numa auditoria (base do "próprio padrão") ----------
+const ehExcecao = item => Boolean(item?._lidoNaoPertence) || /lido sem estoque|lido n[aã]o pertence/i.test(String(item?._situacao || item?.['Situação'] || ''))
+// Map chave → { usuario, leituras, ritmo (leituras por hora ativa; null com menos de 10 min), taxaExcecoes, taxaRaros }
+export const medidasDosColaboradores = ({ auditoria, anteriores = [], reincidenciasRub = null } = {}) => {
+  const ultimas = anteriores.slice(-2)
+  const [p1, p2] = ultimas.length === 2 ? ultimas.map(pendentesDe) : [null, null]
+  const temBase = Boolean(reincidenciasRub?.size || p1)
+  const persistente = c => (reincidenciasRub?.get(c) || 0) >= 9 || Boolean(p1 && p2 && p1.has(c) && p2.has(c))
+  const mapa = new Map()
+  for (const item of Array.isArray(auditoria?.dados) ? auditoria.dados : []) {
+    const usuario = usuarioDoItem(item)
+    if (!usuario || !isItemLido(item)) continue
+    const k = chaveUsuario(usuario)
+    const m = mapa.get(k) || { usuario, leituras: 0, excecoes: 0, raros: 0, instantes: [] }
+    m.leituras++
+    if (ehExcecao(item)) m.excecoes++
+    if (temBase && persistente(codigoDoItem(item))) m.raros++
+    const momento = momentoLeitura(item)
+    if (momento) m.instantes.push(momento.instante)
+    mapa.set(k, m)
+  }
+  for (const m of mapa.values()) {
+    const ativo = tempoAtivoMs(m.instantes)
+    m.ritmo = ativo >= 10 * 60000 ? m.leituras / (ativo / 3600000) : null
+    m.taxaExcecoes = m.leituras ? m.excecoes / m.leituras : 0
+    m.taxaRaros = temBase && m.leituras ? m.raros / m.leituras : null
+    delete m.instantes
+  }
+  return mapa
+}
+export const mediana = (valores) => {
+  const v = valores.filter(x => x !== null && x !== undefined && Number.isFinite(x)).sort((a, b) => a - b)
+  if (!v.length) return null
+  const meio = Math.floor(v.length / 2)
+  return v.length % 2 ? v[meio] : (v[meio - 1] + v[meio]) / 2
+}
+// Compara o colaborador com o próprio histórico (mediana das auditorias anteriores do mesmo tipo,
+// pelo menos 3). medidasAtuais: de medidasDosColaboradores; historicoMedidas: [Map chave → medidas].
+export const foraDoProprioPadrao = (medidasAtuais, historicoMedidas = []) => {
+  const sinais = []
+  for (const [k, atual] of medidasAtuais) {
+    const passadas = historicoMedidas.map(h => h?.get(k)).filter(Boolean)
+    if (passadas.length < 3 || atual.leituras < 30) continue
+    const base = { ritmo: mediana(passadas.map(p => p.ritmo)), taxaExcecoes: mediana(passadas.map(p => p.taxaExcecoes)), taxaRaros: mediana(passadas.map(p => p.taxaRaros)) }
+    const desvios = []
+    if (atual.ritmo && base.ritmo && atual.ritmo >= base.ritmo * 2 && atual.ritmo - base.ritmo >= 40) desvios.push({ medida: 'Ritmo (leituras por hora)', atual: Math.round(atual.ritmo), normal: Math.round(base.ritmo), razao: atual.ritmo / base.ritmo, formato: 'numero' })
+    if (base.taxaExcecoes !== null && atual.taxaExcecoes >= Math.max(base.taxaExcecoes * 2, base.taxaExcecoes + 0.1)) desvios.push({ medida: 'Leituras com exceção', atual: atual.taxaExcecoes, normal: base.taxaExcecoes, razao: base.taxaExcecoes ? atual.taxaExcecoes / base.taxaExcecoes : 3, formato: 'pct' })
+    if (atual.taxaRaros !== null && base.taxaRaros !== null && atual.taxaRaros >= 0.05 && atual.taxaRaros >= Math.max(base.taxaRaros * 3, base.taxaRaros + 0.04)) desvios.push({ medida: 'Itens que a equipe não encontra', atual: atual.taxaRaros, normal: base.taxaRaros, razao: base.taxaRaros ? atual.taxaRaros / base.taxaRaros : 3, formato: 'pct' })
+    if (!desvios.length) continue
+    const razao = Math.max(...desvios.map(d => d.razao))
+    const texto = d => (d.formato === 'pct' ? `${pct(d.atual)} (o normal dele é ${pct(d.normal)})` : `${d.atual} (o normal dele é ${d.normal})`)
+    sinais.push({
+      tipo: 'foraDoPadrao', usuario: atual.usuario, titulo: 'Fora do próprio padrão',
+      resumo: `Nesta auditoria: ${desvios.map(d => `${d.medida.toLowerCase()} ${texto(d)}`).join('; ')}. Comparado com as ${passadas.length} auditorias anteriores deste tipo.`,
+      criterio: 'Mediana das auditorias anteriores do mesmo tipo (mín. 3): ritmo 2× e +40/h; exceções 2× e +10 p.p.; itens que a equipe não encontra 3× e +4 p.p.',
+      quantidade: atual.leituras, razao, desvios, registros: []
+    })
+  }
+  return sinais
+}
+
+// recorrencia: Map usuário (chave) → { vezes, de, tipos: Map tipo → vezes } nas auditorias anteriores.
 export const pontosDeAtencao = ({ sinais = [], recorrencia = null } = {}) => sinais
   .filter(s => s.usuario && TIPOS_DE_COLABORADOR.has(s.tipo))
   .map((s, k) => {
     const rec = recorrencia?.get(chaveUsuario(s.usuario)) || null
-    const recorrente = rec && rec.vezes >= 2
+    // O mesmo padrão em 2+ auditorias anteriores pesa mais que ter aparecido por qualquer motivo.
+    const mesmoPadrao = rec?.tipos?.get(s.tipo) || 0
+    const recorrente = mesmoPadrao >= 2 || Boolean(rec && rec.vezes >= 3)
     return {
       id: `${s.tipo}-${k}`,
       nivel: limitar(nivelDoSinal(s) + (recorrente ? 1 : 0)),
+      tipo: s.tipo,
+      mesmoPadrao,
       usuario: s.usuario,
       titulo: s.titulo,
       resumo: s.resumo,
@@ -144,7 +213,7 @@ export const pontosDeAtencao = ({ sinais = [], recorrencia = null } = {}) => sin
         { rotulo: s.taxas ? 'Itens' : 'Leituras', valor: s.quantidade },
         ...(s.taxas ? [{ rotulo: 'Do colaborador', valor: pct(s.taxas.colaborador) }, { rotulo: 'Da equipe', valor: pct(s.taxas.equipe) }] : []),
         ...(s.periodo ? [{ rotulo: 'Intervalo', valor: s.periodo }] : []),
-        ...(rec ? [{ rotulo: 'Em auditorias anteriores', valor: `sinalizado em ${rec.vezes} de ${rec.de}` }] : [])
+        ...(mesmoPadrao ? [{ rotulo: 'Mesmo padrão antes', valor: `em ${mesmoPadrao} de ${rec.de} auditorias` }] : rec ? [{ rotulo: 'Em auditorias anteriores', valor: `sinalizado em ${rec.vezes} de ${rec.de}` }] : [])
       ],
       sinal: s
     }
@@ -176,11 +245,18 @@ export const resumoDeAtencao = (auditoria, { anteriores = [], seguinte = null } 
   if (cacheHistorico.has(chave)) return cacheHistorico.get(chave)
   const { sinais } = analisarSinaisAuditoria(auditoria.dados, auditoria.data, { tipoAuditoria: auditoria.tipo, historico: [] })
   const pontos = pontosDeAtencao({ sinais: [...sinais, ...sinaisDeColaboradores({ auditoria, anteriores, seguinte })] })
+  const tiposPorUsuario = new Map()
+  for (const p of pontos) {
+    const k = chaveUsuario(p.usuario)
+    tiposPorUsuario.set(k, [...(tiposPorUsuario.get(k) || []), p.tipo])
+  }
   const r = {
     id: auditoria.id,
     data: dia(auditoria.data),
     porNivel: contarPorNivel(pontos),
-    usuarios: [...new Set(pontos.map(p => p.usuario))]
+    usuarios: [...new Set(pontos.map(p => p.usuario))],
+    tiposPorUsuario,
+    medidas: medidasDosColaboradores({ auditoria, anteriores })
   }
   cacheHistorico.set(chave, r)
   return r
@@ -194,9 +270,22 @@ export const historicoDeAtencao = (auditorias, atual, { quantas = 12 } = {}) => 
   const todas = auditoriasDoTipo(auditorias, atual?.tipo)
   const ate = todas.findIndex(a => a.id === atual?.id)
   const fim = ate >= 0 ? ate + 1 : todas.filter(a => dia(a.data) <= dia(atual?.data)).length
-  return todas.slice(Math.max(0, fim - quantas), fim).map((a) => {
-    const k = todas.indexOf(a)
-    return resumoDeAtencao(a, { anteriores: todas.slice(0, k), seguinte: todas[k + 1] || null })
+  // Até 24 auditorias antes da janela servem de base para o "próprio padrão" de cada colaborador.
+  const inicioBase = Math.max(0, fim - quantas - 24)
+  const bases = []
+  for (let k = inicioBase; k < fim; k++) bases.push(resumoDeAtencao(todas[k], { anteriores: todas.slice(0, k), seguinte: todas[k + 1] || null }))
+  return bases.slice(-quantas).map((r) => {
+    const k = bases.indexOf(r)
+    const fora = pontosDeAtencao({ sinais: foraDoProprioPadrao(r.medidas, bases.slice(0, k).map(b => b.medidas)) })
+    if (!fora.length) return r
+    const porNivel = { ...r.porNivel }
+    const tiposPorUsuario = new Map(r.tiposPorUsuario)
+    for (const p of fora) {
+      porNivel[p.nivel] = (porNivel[p.nivel] || 0) + 1
+      const c = chaveUsuario(p.usuario)
+      tiposPorUsuario.set(c, [...(tiposPorUsuario.get(c) || []), p.tipo])
+    }
+    return { ...r, porNivel, tiposPorUsuario, usuarios: [...new Set([...r.usuarios, ...fora.map(p => p.usuario)])] }
   })
 }
 
@@ -207,9 +296,10 @@ export const recorrenciaDeUsuarios = (historico, atualId) => {
   for (const h of anteriores) {
     for (const u of h.usuarios) {
       const k = chaveUsuario(u)
-      const r = mapa.get(k) || { usuario: u, vezes: 0, de: anteriores.length, ultima: '' }
+      const r = mapa.get(k) || { usuario: u, vezes: 0, de: anteriores.length, ultima: '', tipos: new Map() }
       r.vezes++
       if (h.data > r.ultima) r.ultima = h.data
+      for (const t of new Set(h.tiposPorUsuario?.get(k) || [])) r.tipos.set(t, (r.tipos.get(t) || 0) + 1)
       mapa.set(k, r)
     }
   }
