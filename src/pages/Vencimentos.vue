@@ -134,15 +134,6 @@ const prazoBadgeLabel = (prazo) =>
 // --- Computed: Resumo ---
 const resumo = computed(() => store.analise || { total: 0, vencidos: 0, hoje: 0, ate3: 0 })
 
-// --- Computed: Alerta Banner ---
-const alertaBanner = computed(() => {
-  const r = resumo.value
-  if (!r.total) return { icone: 'fas fa-info-circle', texto: 'Nenhum dado carregado.', classe: 'bg-slate-50 border-slate-200 text-slate-700', iconeCor: 'text-slate-400' }
-  if (r.vencidos > 0) return { icone: 'fas fa-exclamation-circle', texto: `Atenção: ${r.vencidos} itens vencidos requerem ação imediata. ${r.hoje + r.ate3} itens vencem nos próximos 3 dias.`, classe: 'bg-red-50 border-red-200 text-red-800', iconeCor: 'text-red-500' }
-  if (r.hoje + r.ate3 > 0) return { icone: 'fas fa-exclamation-triangle', texto: `${r.hoje} itens vencem hoje e ${r.ate3} nos próximos 3 dias. Planeje ações preventivas.`, classe: 'bg-amber-50 border-amber-200 text-amber-800', iconeCor: 'text-amber-500' }
-  return { icone: 'fas fa-check-circle', texto: 'Todas as validades estao sob controle. Nenhum item critico encontrado.', classe: 'bg-emerald-50 border-emerald-200 text-emerald-800', iconeCor: 'text-emerald-500' }
-})
-
 // --- Computed: Itens Criticos (Visao Geral) ---
 const itensCriticosPainel = computed(() => {
   const rank = { vencidos: 0, hoje: 1, ate3: 2 }
@@ -462,7 +453,7 @@ const acoesSetores = computed(() => [
     <div class="ui-page">
 
       <!-- ===== HEADER ===== -->
-      <UiPageHeader title="Vencimentos" subtitle="Controle de validades e itens críticos." icon="fas fa-calendar-alt" tone="orange">
+      <UiPageHeader title="Vencimentos" :subtitle="store.itens.length ? `${resumo.total.toLocaleString('pt-BR')} itens com validade monitorada. Vencidos e a vencer, por setor e fornecedor.` : 'Controle de validades e itens críticos.'" icon="fas fa-calendar-alt" tone="orange">
         <template #actions>
           <UiAcoes :acoes="acoesCabecalho" contexto="Vencimentos" />
         </template>
@@ -513,42 +504,15 @@ const acoesSetores = computed(() => [
       <!-- ============================================================ -->
       <template v-if="store.itens.length > 0 && abaAtiva === 'visao'">
         <div class="space-y-4">
-          <!-- Alert Banner -->
-          <div class="rounded-xl border p-4 flex items-center gap-4" :class="alertaBanner.classe">
-            <div class="h-10 w-10 rounded-xl flex items-center justify-center shrink-0" :class="alertaBanner.iconeCor">
-              <i :class="alertaBanner.icone" class="text-xl"></i>
-            </div>
-            <p class="text-sm font-medium flex-1">{{ alertaBanner.texto }}</p>
-            <button v-if="resumo.vencidos > 0" @click="verCriticos"
-              class="px-3 py-1.5 rounded-lg bg-white text-sm font-semibold shadow-sm hover:bg-white transition shrink-0 border border-red-300 text-red-700">
-              Ver itens
-            </button>
-          </div>
   
-          <!-- Números do dia -->
-          <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard title="Itens monitorados" :value="resumo.total" description="Com validade cadastrada." icon="fas fa-boxes" tone="blue" :itens="store.itens" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+          <!-- Números do dia: um conjunto só, sem repetir número. Monitorados vai no subtítulo. -->
+          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard title="Vencidos" :value="resumo.vencidos" description="Retirar da venda hoje." icon="fas fa-triangle-exclamation" tone="red" :critical="resumo.vencidos > 0" explicacao="Tirar da venda e registrar a perda no RUB." :itens="store.itens.filter(i => i._prazo === 'vencidos')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
             <StatCard title="Vencem hoje" :value="resumo.hoje" description="Rebaixar e expor na frente." icon="fas fa-sun" tone="amber" :itens="store.itens.filter(i => i._prazo === 'hoje')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
             <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" description="Planejar rebaixa e giro." icon="fas fa-hourglass-half" tone="amber" :itens="store.itens.filter(i => i._prazo === 'ate3')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
+            <CartoesRubValidades />
           </div>
 
-          <CartoesRubValidades />
-
-          <!-- Sector Breakdown (Table) -->
-          <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-            <div class="px-5 pt-5 md:px-6 md:pt-6 pb-3 flex items-center justify-between gap-3">
-              <div>
-                <h2 class="text-base font-bold text-gray-900">Detalhamento por Setor</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Distribuicao de itens por status em cada setor. Clique para ver
-                  detalhes.</p>
-              </div>
-              <span class="text-xs text-slate-400 font-medium">{{ setoresAnalise.length }} setores</span>
-            </div>
-            <div class="px-5 pb-5 md:px-6">
-              <UiTabela id="vencimentos-setores" titulo="Vencimentos por setor" :acoes="acoesSetores" :itens="setoresAnalise" :colunas="colunasSetores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'hoje', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="nome" clicavel :agrupavel="false" @linha="abrirModalSetor($event.nome)" />
-            </div>
-          </div>
         </div>
 
         <!-- Critical Items (Timeline Style) -->
@@ -626,49 +590,18 @@ const acoesSetores = computed(() => [
 
       <template v-if="store.itens.length > 0 && abaAtiva === 'analise'">
 
-        <!-- Sector Breakdown (List) -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 md:p-6">
-          <div class="flex items-center justify-between mb-5">
+        <!-- Por setor (uma tabela só; antes aparecia também na Visão geral) -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+          <div class="px-5 pt-5 md:px-6 md:pt-6 pb-3 flex items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-gray-900">Detalhamento por Setor</h2>
-              <p class="text-xs text-slate-500">Distribuicao de itens por status em cada setor. Clique para ver
+              <p class="text-xs text-slate-500 mt-0.5">Itens por prazo em cada setor. Clique para ver os
                 detalhes.</p>
             </div>
+            <span class="text-xs text-slate-400 font-medium">{{ setoresAnalise.length }} setores</span>
           </div>
-
-          <div class="space-y-3">
-            <div v-for="setor in setoresAnalise" :key="setor.nome" @click="abrirModalSetor(setor.nome)"
-              class="flex items-center gap-4 px-4 py-3.5 rounded-xl border cursor-pointer hover:border-orange-300 hover:shadow-sm transition-all group"
-              :class="setor.vencidos > 0 ? 'bg-red-50/70 border-red-200' : setor.hoje > 0 ? 'bg-orange-50/70 border-orange-200' : setor.ate3 > 0 ? 'bg-yellow-50/70 border-yellow-200' : 'bg-white border-slate-200'">
-
-              <!-- Sector name + total -->
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-bold text-gray-900 truncate group-hover:text-orange-600 transition-colors">{{
-                  setor.nome }}</p>
-                <p class="text-[0.6875rem] text-slate-400 mt-0.5">{{ setor.total }} itens</p>
-              </div>
-
-              <!-- Status badges -->
-              <div class="flex items-center gap-2 shrink-0">
-                <div
-                  class="flex flex-col items-center px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 min-w-[3.25rem]">
-                  <span class="text-sm font-bold text-red-700 tabular-nums">{{ setor.vencidos }}</span>
-                  <span class="text-[0.5625rem] text-red-500 font-medium">Vencidos</span>
-                </div>
-                <div
-                  class="flex flex-col items-center px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 min-w-[3.25rem]">
-                  <span class="text-sm font-bold text-orange-700 tabular-nums">{{ setor.hoje }}</span>
-                  <span class="text-[0.5625rem] text-orange-500 font-medium">Hoje</span>
-                </div>
-                <div
-                  class="flex flex-col items-center px-2.5 py-1 rounded-lg bg-yellow-50 border border-yellow-200 min-w-[3.25rem]">
-                  <span class="text-sm font-bold text-yellow-700 tabular-nums">{{ setor.ate3 }}</span>
-                  <span class="text-[0.5625rem] text-yellow-600 font-medium">Até 3d</span>
-                </div>
-              </div>
-
-              <i class="fas fa-chevron-right text-slate-300 group-hover:text-orange-400 transition-colors shrink-0"></i>
-            </div>
+          <div class="px-5 pb-5 md:px-6">
+            <UiTabela id="vencimentos-setores" titulo="Vencimentos por setor" :acoes="acoesSetores" :itens="setoresAnalise" :colunas="colunasSetores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'hoje', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="nome" clicavel :agrupavel="false" @linha="abrirModalSetor($event.nome)" />
           </div>
         </div>
 

@@ -3,7 +3,6 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiModal from '../components/ui/UiModal.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
-import StatCard from '../components/ui/StatCard.vue'
 import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/listaAuditorias'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { blocoBarras, blocoColunas, blocoDestaques, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
@@ -107,7 +106,7 @@ const COLUNAS_CANCELADAS = [
 // Indicador clicado: abre as auditorias do período que formam o número.
 const kpiAberto = ref(null)
 const EXPLICACAO_KPI = {
-  Auditorias: 'Auditorias do período e dos filtros escolhidos.',
+  Auditorias: 'Auditorias do período e dos filtros escolhidos. As canceladas aparecem embaixo, com o motivo: ficam no histórico, mas não entram nos números desta página.',
   'Taxa na meta': 'Das auditorias fechadas do período, quantas terminaram dentro da meta.',
   '% pendente médio': 'Média do % pendente das auditorias do período. A lista vem da maior para a menor.',
   'Itens auditados': 'Soma do SKU das auditorias do período; os pendentes de cada uma estão na lista.'
@@ -156,7 +155,7 @@ const kpis = computed(() => {
   const r = resumo.value
   const ant = resumoAnterior.value
   return [
-    { titulo: 'Auditorias', valor: String(r.total), detalhe: `${r.fechadas} fechadas · ${r.abertas} abertas`, icone: 'fas fa-clipboard-list', delta: variacao(r.total, ant?.total), formatoDelta: v => `${v > 0 ? '+' : ''}${v}`, melhorQuandoMenor: null },
+    { titulo: 'Auditorias', valor: String(r.total), detalhe: `${r.fechadas} fechadas · ${r.abertas} abertas${canceladasPeriodo.value.length ? ` · ${canceladasPeriodo.value.length} canceladas` : ''}`, icone: 'fas fa-clipboard-list', delta: variacao(r.total, ant?.total), formatoDelta: v => `${v > 0 ? '+' : ''}${v}`, melhorQuandoMenor: null },
     { titulo: 'Taxa na meta', valor: r.taxaMeta === null ? '—' : `${r.taxaMeta.toFixed(0)}%`, detalhe: `${r.dentroMeta} dentro · ${r.foraMeta} fora`, icone: 'fas fa-bullseye', delta: variacao(r.taxaMeta, ant?.taxaMeta), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toFixed(0)} p.p.`, melhorQuandoMenor: false, alerta: r.taxaMeta !== null && r.taxaMeta < 70 },
     { titulo: '% pendente médio', valor: r.mediaPendente === null ? '—' : `${r.mediaPendente.toFixed(2)}%`, detalhe: `Meta: até ${META}%`, icone: 'fas fa-hourglass-half', delta: variacao(r.mediaPendente, ant?.mediaPendente), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toFixed(2)} p.p.`, melhorQuandoMenor: true, alerta: r.mediaPendente !== null && r.mediaPendente > META },
     { titulo: 'Itens auditados', valor: r.itensAuditados.toLocaleString('pt-BR'), detalhe: `${r.itensPendentes.toLocaleString('pt-BR')} ficaram pendentes`, icone: 'fas fa-boxes-stacked', delta: variacao(r.itensAuditados, ant?.itensAuditados), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR')}`, melhorQuandoMenor: null }
@@ -595,7 +594,7 @@ const acoesCabecalho = computed(() => [
     </section>
 
     <!-- KPIs com comparação ao período anterior -->
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <button v-for="k in kpis" :key="k.titulo" type="button" class="ui-card ui-card-hover p-4 text-left" :aria-label="`${k.titulo}: ${k.valor}. Ver as auditorias`" @click="kpiAberto = k">
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs font-semibold text-slate-500">{{ k.titulo }}</p>
@@ -609,25 +608,18 @@ const acoesCabecalho = computed(() => [
         </p>
         <span class="mt-2 flex items-center gap-1 text-[0.6875rem] font-semibold text-blue-700 opacity-70">Ver as auditorias<i class="fas fa-chevron-right text-[0.5625rem]" aria-hidden="true"></i></span>
       </button>
-      <StatCard
-        class="col-span-2 md:col-span-1"
-        title="Canceladas"
-        :value="canceladasPeriodo.length"
-        :description="canceladasPorMotivo.length ? canceladasPorMotivo.map(c => `${c.n} ${c.motivo.toLowerCase()}`).join(' · ') : 'Nenhuma no período.'"
-        icon="fas fa-ban"
-        :tone="canceladasPeriodo.length ? 'amber' : 'green'"
-        explicacao="Auditorias canceladas no período e no tipo escolhidos. Ficam no histórico, mas não entram nos números desta página (meta, médias, gráficos e rankings)."
-        :detalhes="canceladasPorMotivo.map(c => ({ rotulo: c.motivo, valor: c.n }))"
-        :itens="linhasCanceladas"
-        :colunas="COLUNAS_CANCELADAS"
-        :facetas="[{ chave: 'tipo', titulo: 'Tipo' }, { chave: 'motivo', titulo: 'Motivo' }]"
-        :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)"
-      />
     </div>
     <UiModal v-if="kpiAberto" :title="kpiAberto.titulo" :subtitle="`${kpiAberto.valor} · ${kpiAberto.detalhe}`" width="max-w-6xl" @close="kpiAberto = null">
       <div class="space-y-4">
         <p class="text-sm text-slate-600">{{ EXPLICACAO_KPI[kpiAberto.titulo] }}</p>
         <UiListaItens :itens="itensKpi" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :titulo="kpiAberto.titulo" :ordem-inicial="kpiAberto.titulo === '% pendente médio' ? { chave: 'percentual', direcao: 'desc' } : { chave: 'data', direcao: 'desc' }" clicavel @linha="l => { kpiAberto = null; router.push(`/auditoria/${l.id}`) }" />
+        <section v-if="kpiAberto.titulo === 'Auditorias' && canceladasPeriodo.length" class="space-y-2 border-t border-slate-100 pt-4">
+          <h3 class="text-sm font-semibold text-slate-900">Canceladas no período ({{ canceladasPeriodo.length }})</h3>
+          <p class="flex flex-wrap gap-2 text-xs">
+            <span v-for="c in canceladasPorMotivo" :key="c.motivo" class="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{{ c.motivo }}: {{ c.n }}</span>
+          </p>
+          <UiListaItens :itens="linhasCanceladas" :colunas="COLUNAS_CANCELADAS" :facetas="[{ chave: 'tipo', titulo: 'Tipo' }, { chave: 'motivo', titulo: 'Motivo' }]" titulo="Canceladas no período" clicavel @linha="l => { kpiAberto = null; router.push(`/auditoria/${l.id}`) }" />
+        </section>
       </div>
     </UiModal>
 

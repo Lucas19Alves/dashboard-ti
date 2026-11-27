@@ -1,41 +1,25 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
-import { exportarBackupJson, importarBackupJson } from '../utils/backup'
+import { exportarBackupJson } from '../utils/backup'
 import { formatarDataBR } from '../utils/busca'
 import { formatarDataSemana } from '../utils/data'
 import {
   META_PENDENTE_PERCENTUAL,
-  dentroDaMeta,
   metricasAuditoria,
   montarAgendaSemana,
   paraISOLocal,
   serieEvolucao
 } from '../utils/metricasAuditoria'
-import {
-  descreverUltimoBackup,
-  formatarBytes,
-  obterUsoArmazenamento,
-  precisaLembrarBackup,
-  solicitarArmazenamentoPersistente
-} from '../utils/saudeDados'
+import { formatarBytes, precisaLembrarBackup } from '../utils/saudeDados'
 import { estadoBackup } from '../utils/lembreteBackup'
 import { itensParaMeta } from '../utils/analiseHistorica'
 import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
-import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
-import StatCard from '../components/ui/StatCard.vue'
-import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias } from '../utils/listaAuditorias'
-import { TIPOS_PROBLEMA } from '../utils/estoque'
-import UiButton from '../components/ui/UiButton.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
-import { GRUPOS } from '../composables/useAcoes'
-import BackupPastaConfig from '../components/BackupPastaConfig.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
-import ListaProblemasEstoque from '../components/estoque/ListaProblemasEstoque.vue'
-import FichaItemEstoque from '../components/estoque/FichaItemEstoque.vue'
 import AtualizarComRub from '../components/rub/AtualizarComRub.vue'
 import AvisosRub from '../components/rub/AvisosRub.vue'
 
@@ -43,50 +27,14 @@ const router = useRouter()
 const auditoriasStore = useAuditoriasStore()
 const vencStore = useVencimentosStore()
 const estoque = useAnaliseEstoque()
-const fichaCodigo = ref('')
-const problemasDoCodigo = codigo => [...estoque.reincidentes.value, ...estoque.semEstoque.value, ...estoque.parados.value].filter(l => l.codigo === codigo)
-const totalEstoque = computed(() => estoque.resumo.value.reincidentes + estoque.resumo.value.semEstoque + estoque.resumo.value.parados)
 
 // Resultados só com as válidas; a agenda recebe todas para mostrar as canceladas como tal.
 const todasAuditorias = computed(() => (Array.isArray(auditoriasStore.auditorias) ? auditoriasStore.auditorias.filter(Boolean) : []))
 const auditorias = computed(() => auditoriasStore.auditoriasValidas || [])
 const totalAuditorias = computed(() => auditorias.value.length)
-const auditoriasAbertas = computed(() => auditorias.value.filter(a => a.status !== 'fechada').length)
-const auditoriasFechadas = computed(() => auditorias.value.filter(a => a.status === 'fechada'))
-const taxaMeta = computed(() => {
-  const fechadas = auditoriasFechadas.value
-  if (!fechadas.length) return null
-  return Math.round((fechadas.filter(dentroDaMeta).length / fechadas.length) * 100)
-})
+
 
 const resumoVenc = computed(() => vencStore.analise || { total: 0, vencidos: 0, hoje: 0, ate3: 0 })
-const totalCriticosPrazo = computed(() => resumoVenc.value.vencidos + resumoVenc.value.hoje + resumoVenc.value.ate3)
-
-// ---------- Listas dos cartões (cada cartão se expande com os itens) ----------
-const ROTULO_PRAZO = { vencidos: 'Vencido', hoje: 'Hoje', ate3: 'Até 3 dias' }
-const validadesCriticas = computed(() => (vencStore.itens || []).filter(i => ROTULO_PRAZO[i._prazo]))
-const COLUNAS_VALIDADES = [
-  { chave: '_codigo', titulo: 'Código' },
-  { chave: '_produto', titulo: 'Produto', largura: 'max-w-72' },
-  { chave: '_setor', titulo: 'Setor', largura: 'max-w-40' },
-  { chave: '_local', titulo: 'Local' },
-  { chave: '_validadeISO', titulo: 'Validade', valor: i => formatarDataBR(i._validadeISO) },
-  { chave: '_diasParaVencer', titulo: 'Dias', alinhamento: 'right' },
-  { chave: '_estoque', titulo: 'Estoque', alinhamento: 'right' },
-  { chave: 'prazo', titulo: 'Prazo', valor: i => ROTULO_PRAZO[i._prazo], badge: v => (v === 'Vencido' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700') }
-]
-const problemasEstoque = computed(() => [...estoque.reincidentes.value, ...estoque.semEstoque.value, ...estoque.parados.value].map(l => ({ ...l, problema: TIPOS_PROBLEMA[l.tipo]?.rotulo || l.tipo })))
-const COLUNAS_PROBLEMAS = [
-  { chave: 'problema', titulo: 'Problema' },
-  { chave: 'codigo', titulo: 'Código' },
-  { chave: 'produto', titulo: 'Produto', largura: 'max-w-72' },
-  { chave: 'local', titulo: 'Local', valor: l => l.local || '—' },
-  { chave: 'setor', titulo: 'Setor', largura: 'max-w-40' },
-  { chave: 'estoque', titulo: 'Estoque', alinhamento: 'right' },
-  { chave: 'diagnostico', titulo: 'O que fazer', largura: 'max-w-96' }
-]
-const abrirAuditoria = l => router.push(`/auditoria/${l.id}`)
-
 // ---------- Saudação ----------
 const agora = new Date()
 const dataExtenso = (texto => texto.charAt(0).toUpperCase() + texto.slice(1))(`${agora.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${formatarDataBR(agora)}`)
@@ -121,65 +69,6 @@ const evolucao = computed(() => ['Etiqueta', 'Presença', 'Ruptura'].map(tipo =>
     naMeta: atual ? atual.valor <= META_PENDENTE_PERCENTUAL : null
   }
 }))
-
-// ---------- Vencimentos ----------
-const statusValidades = computed(() => {
-  const r = resumoVenc.value
-  if (!r.total) return { titulo: 'Sem dados de validades', classe: 'bg-slate-100 text-slate-600', icone: 'fas fa-circle-info' }
-  if (r.vencidos > 0) return { titulo: 'Risco alto em validades', classe: 'bg-red-50 text-red-700', icone: 'fas fa-circle-exclamation' }
-  if (r.hoje + r.ate3 > 0) return { titulo: 'Atenção aos próximos dias', classe: 'bg-amber-50 text-amber-700', icone: 'fas fa-triangle-exclamation' }
-  return { titulo: 'Validades sob controle', classe: 'bg-emerald-50 text-emerald-700', icone: 'fas fa-circle-check' }
-})
-
-const faixasPrazo = computed(() => {
-  const r = resumoVenc.value
-  return [
-    { chave: 'vencidos', rotulo: 'Vencidos', valor: r.vencidos, dica: 'Ação imediata na gôndola', icone: 'fas fa-exclamation-triangle', cor: 'red' },
-    { chave: 'hoje', rotulo: 'Vencem hoje', valor: r.hoje, dica: 'Quebras e promoções', icone: 'fas fa-sun', cor: 'orange' },
-    { chave: 'ate3', rotulo: 'Até 3 dias', valor: r.ate3, dica: 'Planejar giro e remarcação', icone: 'fas fa-hourglass-half', cor: 'amber' }
-  ]
-})
-const coresFaixa = {
-  red: 'border-red-100 bg-red-50 text-red-700 hover:border-red-300',
-  orange: 'border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-300',
-  amber: 'border-amber-100 bg-amber-50 text-amber-700 hover:border-amber-300'
-}
-
-const setoresCriticos = computed(() => {
-  const mapa = vencStore.analise?.porSetor || {}
-  return Object.entries(mapa)
-    .map(([nome, v]) => ({ nome, vencidos: v?.vencidos || 0, hoje: v?.hoje || 0, ate3: v?.ate3 || 0, total: v?.total || 0 }))
-    .filter(s => s.vencidos || s.hoje || s.ate3)
-    .sort((a, b) => (b.vencidos - a.vencidos) || (b.hoje - a.hoje) || (b.ate3 - a.ate3))
-    .slice(0, 5)
-})
-const maiorCriticoSetor = computed(() => Math.max(1, ...setoresCriticos.value.map(s => s.vencidos + s.hoje + s.ate3)))
-
-const itensCriticos = computed(() => {
-  const rank = { vencidos: 0, hoje: 1, ate3: 2 }
-  return (Array.isArray(vencStore.itens) ? vencStore.itens : [])
-    .filter(i => i?._prazo in rank)
-    .sort((a, b) => (rank[a._prazo] - rank[b._prazo]) || ((a._diasParaVencer ?? 9999) - (b._diasParaVencer ?? 9999)))
-    .slice(0, 6)
-})
-const rotuloPrazo = { vencidos: 'Vencido', hoje: 'Hoje', ate3: 'Até 3 dias' }
-const classePrazo = {
-  vencidos: 'border-red-200 bg-red-50 text-red-700',
-  hoje: 'border-orange-200 bg-orange-50 text-orange-700',
-  ate3: 'border-amber-200 bg-amber-50 text-amber-700'
-}
-const descreverDias = (dias) => {
-  if (dias === null || dias === undefined) return '-'
-  if (dias < 0) return `há ${Math.abs(dias)} dia${Math.abs(dias) === 1 ? '' : 's'}`
-  if (dias === 0) return 'hoje'
-  return `em ${dias} dia${dias === 1 ? '' : 's'}`
-}
-
-// ---------- Últimas auditorias ----------
-const ultimasAuditorias = computed(() => [...auditorias.value]
-  .sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id)
-  .slice(0, 5)
-  .map(a => ({ ...a, metricas: metricasAuditoria(a) })))
 
 // ---------- Prioridades do dia ----------
 // Uma lista curta do que fazer agora, juntando auditorias, validades, estoque e backup.
@@ -224,28 +113,8 @@ const TONS = {
 
 // ---------- Backup e armazenamento ----------
 const ultimoBackup = computed(() => estadoBackup.ultimo)
-const armazenamento = ref(null)
 const temDados = computed(() => totalAuditorias.value > 0 || resumoVenc.value.total > 0)
 const lembrarBackup = computed(() => precisaLembrarBackup(ultimoBackup.value, temDados.value, new Date(), estadoBackup.alteracoes.length))
-const percentualUso = computed(() => {
-  const a = armazenamento.value
-  return a?.cota ? Math.min(100, (a.usado / a.cota) * 100) : 0
-})
-
-onMounted(async () => {
-  armazenamento.value = await obterUsoArmazenamento()
-})
-
-const protegerArmazenamento = async () => {
-  const ok = await solicitarArmazenamentoPersistente()
-  armazenamento.value = await obterUsoArmazenamento()
-  auditoriasStore.addToast(
-    ok ? 'Armazenamento protegido: o navegador não apagará os dados automaticamente.' : 'O navegador não permitiu proteger o armazenamento. Mantenha backups regulares.',
-    ok ? 'success' : 'warning'
-  )
-}
-
-const importarInput = ref(null)
 const exportando = ref(false)
 
 const handleExportarBackup = async () => {
@@ -257,27 +126,6 @@ const handleExportarBackup = async () => {
     auditoriasStore.addToast('Erro ao exportar backup: ' + (err?.message || 'desconhecido'), 'error')
   } finally {
     exportando.value = false
-  }
-}
-
-const handleArquivoBackup = async (e) => {
-  const arquivo = e.target.files?.[0]
-  if (!arquivo) return
-  try {
-    const resultado = await importarBackupJson(arquivo)
-    await auditoriasStore.carregarAuditoriasPersistidas()
-    await vencStore.carregarVencimentosPersistidos()
-    await nvStore.carregar()
-    await useEstoqueTotalStore().carregar()
-    armazenamento.value = await obterUsoArmazenamento()
-    const mensagem = resultado.origem === 'backup-regional'
-      ? `Backup regional convertido: ${resultado.auditorias.length} auditorias importadas.`
-      : 'Backup importado com sucesso!'
-    auditoriasStore.addToast(mensagem, 'success')
-  } catch (err) {
-    auditoriasStore.addToast('Erro ao importar backup: ' + (err?.message || 'desconhecido'), 'error')
-  } finally {
-    e.target.value = ''
   }
 }
 
@@ -302,7 +150,7 @@ const acoesCabecalho = computed(() => [
       <UiAcoes :acoes="acoesCabecalho" contexto="Início" />
     </header>
 
-    <!-- Atualização automática pelo RUB: avisos e passo a passo -->
+    <!-- RUB: avisos só quando há; a atualização numa linha (o passo a passo abre em "Como atualizar") -->
     <AvisosRub />
     <AtualizarComRub />
 
@@ -334,29 +182,9 @@ const acoesCabecalho = computed(() => [
       </button>
     </section>
 
-    <!-- KPIs -->
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard title="Validades críticas" :value="totalCriticosPrazo" :description="`Vencidos, hoje ou até 3 dias, de ${resumoVenc.total} monitorados.`" icon="fas fa-bolt" tone="red" :critical="totalCriticosPrazo > 0" :itens="validadesCriticas" :colunas="COLUNAS_VALIDADES" :facetas="[{ chave: 'prazo', titulo: 'Prazo', valor: i => ROTULO_PRAZO[i._prazo] }, { chave: '_setor', titulo: 'Setor' }]" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" :to="{ path: '/vencimentos', query: { prazo: 'vencidos' } }" rotulo-to="Abrir Vencimentos" />
-      <StatCard title="Problemas de estoque" :value="totalEstoque" :description="`${estoque.resumo.value.reincidentes} sem leitura, ${estoque.resumo.value.semEstoque} zerados, ${estoque.resumo.value.parados} parados.`" icon="fas fa-boxes-stacked" tone="amber" :itens="problemasEstoque" :colunas="COLUNAS_PROBLEMAS" :facetas="[{ chave: 'problema', titulo: 'Problema' }, { chave: 'setor', titulo: 'Setor' }]" :ao-clicar-item="l => (fichaCodigo = l.codigo)" to="/estoque" rotulo-to="Abrir Estoque" />
-      <StatCard title="Auditorias abertas" :value="auditoriasAbertas" :description="`${totalAuditorias} no histórico.`" icon="fas fa-clipboard-list" tone="blue" :itens="linhasAuditorias(auditorias.filter(a => a.status !== 'fechada'))" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="abrirAuditoria" to="/auditorias" rotulo-to="Abrir Auditorias" />
-        <StatCard
-          title="Taxa na meta"
-          :value="taxaMeta === null ? '—' : `${taxaMeta}%`"
-          :description="`Fechadas com até ${META_PENDENTE_PERCENTUAL}% pendente.`"
-          icon="fas fa-bullseye"
-          :tone="taxaMeta === null || taxaMeta >= 80 ? 'blue' : 'amber'"
-          explicacao="Das auditorias fechadas (sem as canceladas), quantas terminaram dentro da meta. Abaixo, cada uma com o seu resultado."
-          :itens="linhasAuditorias(auditoriasFechadas)"
-          :colunas="COLUNAS_AUDITORIAS"
-          :facetas="FACETAS_AUDITORIAS"
-          :ao-clicar-item="abrirAuditoria"
-          to="/auditorias/analise"
-          rotulo-to="Abrir a Análise"
-        />
-    </div>
-
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_26.25rem]">
-      <div class="space-y-6 xl:col-span-2 2xl:col-span-1">
+    <!-- O dia: agenda da semana e evolução. O resto mora na tela de cada assunto (Vencimentos, Estoque, Auditorias, Configurações). -->
+    <div class="space-y-6">
+      <div class="grid grid-cols-1 gap-6">
         <!-- Agenda da semana -->
         <section class="ui-card p-5 md:p-6">
           <div class="flex items-center justify-between gap-2">
@@ -435,197 +263,9 @@ const acoesCabecalho = computed(() => [
           </div>
         </section>
 
-        <!-- Estoque -->
-        <section class="ui-card p-5 md:p-6">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-lg font-bold text-slate-900">Estoque: mais graves</h2>
-              <p class="text-xs text-slate-500">Os itens mais graves das auditorias de Presença e Ruptura. Clique no nome para ver a ficha.</p>
-            </div>
-            <RouterLink to="/estoque" class="text-xs font-semibold text-blue-600 hover:underline">Ver estoque</RouterLink>
-          </div>
-          <div class="mt-4 grid grid-cols-3 gap-3">
-            <RouterLink v-for="c in [
-              { rotulo: 'Sem leitura', valor: estoque.resumo.value.reincidentes, aba: 'reincidencias', cor: 'bg-red-500' },
-              { rotulo: 'Estoque zerado', valor: estoque.resumo.value.semEstoque, aba: 'sem-estoque', cor: 'bg-amber-400' },
-              { rotulo: 'Parados', valor: estoque.resumo.value.parados, aba: 'parados', cor: 'bg-indigo-400' }
-            ]" :key="c.aba" :to="{ path: '/estoque', query: { aba: c.aba } }" class="rounded-xl border border-slate-100 p-3 transition hover:border-blue-300">
-              <p class="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><span class="size-2 rounded-full" :class="c.cor"></span>{{ c.rotulo }}</p>
-              <p class="mt-1 text-2xl font-bold tabular-nums text-slate-900">{{ c.valor }}</p>
-            </RouterLink>
-          </div>
-          <div class="mt-4">
-            <ListaProblemasEstoque :linhas="estoque.prioridades.value" compacto :limite="5" :vazio="estoque.carregando.value ? 'Carregando os itens das auditorias...' : estoque.indice.value.auditorias ? 'Nenhum problema de estoque.' : 'Importe auditorias de Presença ou Ruptura para ver os problemas de estoque.'" @abrir="fichaCodigo = $event" />
-          </div>
-        </section>
-
-        <!-- Validades -->
-        <section class="ui-card p-5 md:p-6">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-lg font-bold text-slate-900">Saúde das validades</h2>
-              <p class="text-xs text-slate-500">{{ resumoVenc.total }} itens monitorados. Clique para filtrar.</p>
-            </div>
-            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" :class="statusValidades.classe">
-              <i :class="statusValidades.icone"></i>{{ statusValidades.titulo }}
-            </span>
-          </div>
-          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <RouterLink
-              v-for="faixa in faixasPrazo"
-              :key="faixa.chave"
-              :to="{ path: '/vencimentos', query: { prazo: faixa.chave } }"
-              class="group rounded-xl border p-4 transition"
-              :class="coresFaixa[faixa.cor]"
-            >
-              <div class="flex items-center justify-between">
-                <p class="text-xs font-semibold">{{ faixa.rotulo }}</p>
-                <i :class="[faixa.icone, 'text-xs opacity-70']"></i>
-              </div>
-              <p class="mt-2 text-3xl font-bold">{{ faixa.valor }}</p>
-              <p class="mt-1 flex items-center justify-between text-[0.6875rem] opacity-80">
-                {{ faixa.dica }}
-              </p>
-            </RouterLink>
-          </div>
-
-          <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div>
-              <div class="mb-2 flex items-center justify-between">
-                <h3 class="text-sm font-semibold text-slate-900">Setores mais críticos</h3>
-                <RouterLink to="/vencimentos" class="text-xs font-medium text-blue-600 hover:underline">Ver todos</RouterLink>
-              </div>
-              <p v-if="!setoresCriticos.length" class="rounded-xl bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">Sem setores críticos.</p>
-              <ul v-else class="space-y-2">
-                <li v-for="s in setoresCriticos" :key="s.nome">
-                  <RouterLink :to="{ path: '/vencimentos', query: { setor: s.nome } }" class="block rounded-lg px-2 py-1.5 transition hover:bg-slate-50">
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                      <span class="truncate font-semibold text-slate-800">{{ s.nome }}</span>
-                      <span class="shrink-0 text-slate-500">{{ s.vencidos }} venc. · {{ s.hoje }} hoje · {{ s.ate3 }} até 3d</span>
-                    </div>
-                    <div class="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-slate-100">
-                      <span v-if="s.vencidos" class="rounded-full bg-red-500" :style="{ width: `${(s.vencidos / maiorCriticoSetor) * 100}%` }"></span>
-                      <span v-if="s.hoje" class="rounded-full bg-orange-400" :style="{ width: `${(s.hoje / maiorCriticoSetor) * 100}%` }"></span>
-                      <span v-if="s.ate3" class="rounded-full bg-amber-300" :style="{ width: `${(s.ate3 / maiorCriticoSetor) * 100}%` }"></span>
-                    </div>
-                  </RouterLink>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <div class="mb-2 flex items-center justify-between">
-                <h3 class="text-sm font-semibold text-slate-900">Itens mais urgentes</h3>
-                <RouterLink :to="{ path: '/vencimentos', query: { prazo: 'vencidos' } }" class="text-xs font-medium text-blue-600 hover:underline">Ver todos</RouterLink>
-              </div>
-              <p v-if="!itensCriticos.length" class="rounded-xl bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">Sem itens críticos.</p>
-              <ul v-else class="divide-y divide-slate-100">
-                <li v-for="i in itensCriticos" :key="i._codigo + '-' + i._validadeISO" class="flex items-center justify-between gap-3 py-2">
-                  <div class="min-w-0">
-                    <p class="truncate text-xs font-semibold text-slate-900">{{ i._produto || i['Produto'] || '-' }}</p>
-                    <p class="truncate text-[0.6875rem] text-slate-500">{{ i._codigo || '-' }} · {{ i._setor || '-' }}</p>
-                  </div>
-                  <div class="shrink-0 text-right">
-                    <span class="inline-flex rounded-full border px-2 py-0.5 text-[0.625rem] font-bold" :class="classePrazo[i._prazo]">{{ rotuloPrazo[i._prazo] }}</span>
-                    <p class="mt-0.5 text-[0.6875rem] text-slate-500">{{ formatarDataBR(i._validadeISO) }} · {{ descreverDias(i._diasParaVencer) }}</p>
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
       </div>
 
-      <aside class="space-y-6">
-        <!-- Últimas auditorias -->
-        <section class="ui-card">
-          <div class="flex items-center justify-between border-b border-slate-100 p-4">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 md:text-base">Últimas auditorias</h2>
-              <p class="text-[0.6875rem] text-slate-500">{{ auditoriasAbertas }} em andamento · {{ auditoriasFechadas.length }} fechadas</p>
-            </div>
-            <RouterLink to="/auditorias" class="text-xs font-medium text-blue-600 hover:underline">Ver todas</RouterLink>
-          </div>
-          <p v-if="!ultimasAuditorias.length" class="p-6 text-center text-sm text-slate-500">Sem auditorias registradas.</p>
-          <ul v-else class="divide-y divide-slate-100">
-            <li v-for="a in ultimasAuditorias" :key="a.id">
-              <RouterLink :to="'/auditoria/' + a.id" class="flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50">
-                <span
-                  class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl"
-                  :class="a.status === 'fechada' ? 'bg-slate-100 text-slate-500' : 'bg-blue-50 text-blue-600'"
-                >
-                  <i :class="a.status === 'fechada' ? 'fas fa-lock' : 'fas fa-clipboard-list'" class="text-xs"></i>
-                </span>
-                <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-semibold text-slate-900">{{ a.tipo || '-' }}</p>
-                  <p class="text-[0.6875rem] text-slate-500">{{ formatarDataBR(a.data) }} · {{ a.status === 'fechada' ? 'Fechada' : 'Em andamento' }}</p>
-                </div>
-                <div class="text-right">
-                  <p class="text-sm font-bold" :class="a.metricas.percentualPendente <= META_PENDENTE_PERCENTUAL ? 'text-emerald-700' : 'text-red-700'">
-                    {{ a.metricas.percentualPendente.toFixed(1) }}%
-                  </p>
-                  <p class="text-[0.625rem] text-slate-400">pendente</p>
-                </div>
-              </RouterLink>
-            </li>
-          </ul>
-        </section>
-
-        <!-- Dados locais -->
-        <section class="ui-card space-y-4 p-5">
-          <div>
-            <h2 class="text-sm font-bold text-slate-900 md:text-base">Dados e backup</h2>
-            <p class="text-[0.6875rem] text-slate-500">Tudo fica salvo apenas neste navegador.</p>
-          </div>
-
-          <div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-            <i class="fas fa-clock-rotate-left text-slate-400"></i>
-            <p class="text-xs font-medium" :class="lembrarBackup ? 'text-amber-700' : 'text-slate-700'">{{ descreverUltimoBackup(ultimoBackup) }}</p>
-          </div>
-
-          <div v-if="armazenamento" class="space-y-1.5">
-            <div class="flex justify-between text-xs">
-              <span class="font-medium text-slate-600">Espaço usado</span>
-              <span class="text-slate-500">{{ formatarBytes(armazenamento.usado) }} de {{ formatarBytes(armazenamento.cota) }}</span>
-            </div>
-            <div class="h-2 overflow-hidden rounded-full bg-slate-100">
-              <div class="h-full rounded-full" :class="percentualUso > 80 ? 'bg-red-500' : 'bg-blue-600'" :style="{ width: `${Math.max(1, percentualUso)}%` }"></div>
-            </div>
-            <p class="flex items-center gap-1.5 text-[0.6875rem]" :class="armazenamento.persistente ? 'text-emerald-700' : 'text-slate-500'">
-              <i :class="armazenamento.persistente ? 'fas fa-lock' : 'fas fa-lock-open'"></i>
-              {{ armazenamento.persistente ? 'Armazenamento protegido contra limpeza automática' : 'O navegador pode apagar os dados se faltar espaço' }}
-            </p>
-            <button
-              v-if="!armazenamento.persistente"
-              type="button"
-              class="text-xs font-semibold text-blue-600 hover:underline"
-              @click="protegerArmazenamento"
-            >
-              Proteger armazenamento
-            </button>
-          </div>
-
-          <BackupPastaConfig />
-
-          <div class="grid grid-cols-2 gap-2">
-            <UiButton variant="success" size="sm" :disabled="exportando" @click="handleExportarBackup">
-              <i :class="exportando ? 'fas fa-spinner fa-spin' : 'fas fa-download'"></i>Exportar
-            </UiButton>
-            <UiButton variant="dark" size="sm" @click="importarInput?.click()">
-              <i class="fas fa-upload"></i>Importar
-            </UiButton>
-          </div>
-          <input
-            ref="importarInput"
-            type="file"
-            accept=".json,.gz,.json.gz,application/json,application/gzip"
-            class="hidden"
-            @change="handleArquivoBackup"
-          >
-        </section>
-      </aside>
     </div>
 
-    <FichaItemEstoque v-if="fichaCodigo" :codigo="fichaCodigo" :indice="estoque.indice.value" :problemas="problemasDoCodigo(fichaCodigo)" @close="fichaCodigo = ''" />
   </div>
 </template>

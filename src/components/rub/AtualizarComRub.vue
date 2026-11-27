@@ -73,7 +73,8 @@ const avisarArrastar = () => auditorias.addToast('Arraste este botão até a bar
       </div>
     </div>
 
-    <div v-if="etapas.length" class="border-b border-slate-100 px-5 py-3">
+    <!-- O resultado de cada parte só aparece aberto, atualizando ou com erro: no dia a dia, uma linha só. -->
+    <div v-if="etapas.length && (aberto || ativa || comErro)" class="border-b border-slate-100 px-5 py-3">
       <p class="mb-1.5 text-xs font-semibold text-slate-500">{{ ativa ? 'Atualizando agora' : 'Última atualização' }}</p>
       <EtapasColeta class="grid gap-x-6 gap-y-1 space-y-0 sm:grid-cols-2 lg:grid-cols-3" :etapas="etapas" />
     </div>

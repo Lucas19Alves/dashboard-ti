@@ -44,6 +44,24 @@ src/
 
 ---
 
+## 🧭 3.1 Organização das telas
+
+Regras que valem para o sistema todo (revisão de 27/11/2026):
+1. **Cada número aparece num lugar só**: na tela que cuida do assunto. As outras só levam até lá.
+2. **No máximo 4 cartões por tela, numa fileira.** Números menores entram na descrição do cartão ou no detalhe que abre ao clicar.
+3. **Nada separado por origem**: o que vem do RUB aparece junto com o resto, no lugar do assunto; a origem fica num selo ("do RUB") ou na explicação.
+4. **A visão geral mostra o que precisa de ação**; as listas completas ficam nas abas.
+
+| Tela | O que mostra | Cartões |
+|---|---|---|
+| Início | Avisos do RUB (só quando há), uma linha de atualização pelo RUB, **O que fazer agora**, agenda da semana, evolução do % pendente | nenhum |
+| Auditorias | Calendário com as em andamento, **Histórico** (todos os tipos, filtro por tipo/situação/meta), Coletores | Total, Ativas, Fechadas, Canceladas |
+| Detalhe da auditoria | Visão geral, Mapa, Usuários, Plano e escala, **Dados** (parcial por setor e por local + listas de itens) | os da auditoria |
+| Análise | Tendências, setores, usuários, mapa, reincidência, ruptura em valor, auditorias, divergências com o RUB | Auditorias (com as canceladas), Taxa na meta, % pendente médio, Itens auditados |
+| Vencimentos | Visão geral (cartões e itens mais urgentes), Explorar, Análise (por setor e fornecedores), Mapa e ruptura | Vencidos, Vencem hoje, Até 3 dias, Tarefas de validade abertas |
+| Estoque | Visão geral (cartões e mais graves), Estoque da loja, Problemas (uma subaba por lista, inclusive falta na gôndola e estoque negativo), Onde agir, **Perdas**, Consultar item | Não achados, Saldo errado, Parados, Sem local (produtos distintos) |
+| Configurações | Aparência, Auditorias (loja, horário, meta), Relatórios, **Backup e dados** (automático, exportar, importar, espaço) | — |
+
 ## 🧠 4. Lógica de Negócio e Módulos
 
 ### 4.1 Sistema de Auditorias (`utils/processamentoAuditoria.js`, `stores/auditoriasStore.js`)
@@ -93,7 +111,7 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
 - **Evolução do % pendente**: série das últimas 10 auditorias por tipo, com a meta de 3% como referência (`utils/metricasAuditoria.js`).
 - **Busca rápida** (`Ctrl/⌘ + K` ou `/`): páginas, ações (nova auditoria do dia, exportar backup), auditorias por tipo/data/ID e produtos com validade.
 - **Vencimentos filtráveis por URL**: `/vencimentos?prazo=vencidos`, `?setor=...`, `?busca=...`; a aba Explorar exporta a lista filtrada em CSV.
-- **Saúde dos dados**: lembrete quando não há backup há 7 dias ou mais, uso do armazenamento do navegador e opção de proteger o IndexedDB contra limpeza automática (`navigator.storage.persist`).
+- **Saúde dos dados** (Configurações › Backup e dados): último backup, uso do armazenamento do navegador e opção de proteger o IndexedDB contra limpeza automática (`navigator.storage.persist`); o lembrete de backup aparece em "O que fazer agora" no Início.
 
 ### 4.5 Desempenho
 - `dados` e `analise` das auditorias são guardados com `markRaw` (sem proxies reativos profundos), pois sempre são substituídos por inteiro.
@@ -115,7 +133,7 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
 
 ### 4.7 Interface, listas e relatórios
 - **Layout**: largura máxima única (`.ui-container` / `.ui-page`, até 1760px) para aproveitar telas grandes; navbar em cor sólida.
-- **Auditorias**: cards de auditorias em andamento sem bordas, com anel de conclusão e "faltam X itens para a meta"; histórico por tipo agrupado por mês, com resumo do tipo, filtro por situação e "mostrar mais".
+- **Auditorias**: cartão de cada auditoria em andamento com o % pendente e a barra da meta (a mesma do histórico; traço = meta), quantos itens faltam, e, se veio do RUB, a hora da atualização e quantos locais já encerraram; o cartão inteiro abre a auditoria e as ações ficam no ⋯. Uma aba **Histórico** com todas as auditorias (tipo, situação e meta como filtros), agrupada por mês. Médias por tipo ficam na Análise.
 - **Aba Usuários** (`components/AbaUsuariosAuditoria.vue`): pódio, leituras do time por hora, cartões/tabela/mapa de horas por usuário (ritmo, pico, período ativo, problemas) e "quem leu cada setor" com alerta de dependência de uma só pessoa. Exporta CSV.
 - **Modais de lista** (`components/ui/UiListaItens.vue`): usa a tabela padrão (seção 4.12); as facetas viram filtros rápidos. Usado em métricas, itens do local, usuário e vencimentos.
 - **Relatório da auditoria** (`components/RelatorioAuditoria.vue`): % pendente em destaque, cards (SKU, lidos, pendentes, com problema e desatualizados na Etiqueta), tabela de % pendente por setor, top 10 locais e locais sem leitura; imprime/salva PDF e salva uma imagem quadrada em alta resolução para compartilhar.
@@ -124,7 +142,7 @@ Utiliza o **IndexedDB** via Dexie para armazenar grandes volumes de dados.
 - **Documentação in-app** (`/documentacao`, `utils/markdown.js`): este documento dentro do sistema, com sumário fixo, busca e links para cada seção (`/documentacao#backup-e-seguranca`). Aberta pelo botão Documentação em "Sobre" ou pela busca rápida.
 
 ### 4.8 Detalhe da auditoria: navegação e mapa da loja
-- **Navegação**: barra de abas fixa (Visão geral, Mapa da loja, Usuários, Dados e Estatísticas; a aba Atenção só aparece pelo endereço `?aba=atencao`), com contadores, setas do teclado e resumo compacto (% pendente) ao rolar. A aba fica na URL (`?aba=mapa`).
+- **Navegação**: barra de abas fixa (Visão geral, Mapa da loja, Usuários, Plano e escala e Dados, que traz a parcial por setor e por local e as listas de itens; `?aba=estatisticas` abre Dados; a aba Atenção só aparece pelo endereço `?aba=atencao`), com contadores, setas do teclado e resumo compacto (% pendente) ao rolar. A aba fica na URL (`?aba=mapa`).
 - **Mapa da loja** (`components/MapaLoja.vue`, `utils/mapaLoja.js`): monta a planta a partir dos locais da auditoria.
   - `G05A` = corredor 05, face A. O número é o corredor; cada corredor tem 4 faces de gôndola (A de frente para B, C de frente para D; C/D no fundo e A/B na frente). Corredores numerados da direita para a esquerda e encostados (vizinhos dividem a mesma gôndola).
   - `PL01` paredão de líquida (extrema direita), `F01..` freezers (esquerda), `PF01` paredão de frios, `EMP01` empório de frios, `ACG` açougue, `FLV`.
@@ -164,7 +182,7 @@ A aba **Estoque** reúne os problemas de estoque calculados a partir das auditor
 
 ### 4.11 Início
 - **O que fazer agora**: lista única do que está pendente, do mais urgente para o menos: vencidos a retirar, auditorias abertas fora da meta (quantos itens faltam), auditoria do dia não criada, reincidências, estoque zerado, não vinculados e backup.
-- Indicadores clicáveis (validades críticas, problemas de estoque, auditorias abertas, taxa na meta) e o bloco **Estoque: mais graves**, com a ficha de cada item.
+- Sem cartões de números: cada assunto tem a sua tela (Vencimentos, Estoque, Auditorias, Análise). O backup fica em Configurações › Backup e dados; o lembrete aparece em "O que fazer agora". A atualização pelo RUB ocupa uma linha (o passo a passo abre em "Como atualizar").
 
 ### 4.12 Botões e ações (`components/ui/UiAcoes.vue`, `UiMenu.vue`, `composables/useAcoes.js`)
 Todas as telas seguem o mesmo padrão de ações, sem tirar nenhuma função:
@@ -178,7 +196,7 @@ Todas as telas seguem o mesmo padrão de ações, sem tirar nenhuma função:
 Para uma ação nova: monte o objeto `{ id, rotulo, icone, executar, nivel?, grupo?, perigo?, confirmar? }` e passe ao `UiAcoes` da tela (ou em `acoes` do `UiTabela`).
 
 ### 4.12.1 Cartões que se expandem (`components/ui/StatCard.vue`)
-Todo cartão de número é clicável e mostra de onde vem o número: com `itens` + `colunas`, abre a lista dos itens (mesma tabela das outras telas, com busca, filtros e CSV); com `detalhes`, o detalhamento (ex.: quantos por data, cada parte da última atualização); com `explicacao`, o que o número quer dizer; `to` põe o botão para a página completa e `aoClicarItem` faz cada linha abrir o item (ex.: a auditoria). Quem já tem um modal próprio usa `@abrir`. Vale para Início, Auditorias, Análise (indicadores), Vencimentos, Estoque (cartões do RUB e Não vinculados), Divergências com o RUB, Coletores, Usuários da auditoria, Ruptura em valor e Ficha do colaborador. As auditorias listadas nos cartões vêm de `utils/listaAuditorias.js`.
+Todo cartão de número é clicável e mostra de onde vem o número: com `itens` + `colunas`, abre a lista dos itens (mesma tabela das outras telas, com busca, filtros e CSV); com `detalhes`, o detalhamento (ex.: quantos por data, cada parte da última atualização); com `explicacao`, o que o número quer dizer; `to` põe o botão para a página completa e `aoClicarItem` faz cada linha abrir o item (ex.: a auditoria). Quem já tem um modal próprio usa `@abrir`. Vale para Auditorias, Análise (indicadores), Vencimentos, Estoque (os 4 cartões abrem a divisão de cada grupo) e Não vinculados, Divergências com o RUB, Coletores, Usuários da auditoria, Ruptura em valor e Ficha do colaborador. As auditorias listadas nos cartões vêm de `utils/listaAuditorias.js`.
 
 ### 4.13 Tabelas e filtros (`components/ui/UiTabela.vue`, `utils/filtroTabela.js`)
 Todas as tabelas e listas de dados usam o mesmo componente, com a mesma barra:
@@ -199,7 +217,7 @@ O painel se preenche sozinho com os dados do RUB (endereço `http://l0<número d
 - **Contínua**: um clique por dia. Enquanto as duas abas ficam abertas, o painel se atualiza a cada 30 minutos. Auditorias: só os dias que mudaram (assinatura por dia, com a versão da regra de contagem); estoque a cada 2 h; validades, não vinculados e listas em todo ciclo; cadastros (locais, usuários, vínculos) a cada 12 h ou na virada do dia. As outras abas do painel recarregam sozinhas (`BroadcastChannel('painel-dados')`).
 - **Mesmas regras do upload manual**: as planilhas do RUB entram pelas mesmas funções (`rub/importacao.js`). O SKU é a base do RUB. Se o painel já tem a auditoria do dia, os dados do RUB substituem os dela; uma cancelada continua cancelada.
 - **O que traz**: auditorias de Presença, Ruptura e Etiqueta (últimos 14 dias), estoque total, não vinculados (filtro do RUB: não vinculados, ativos, com estoque disponível), **validades em risco** do jeito que a loja tira o relatório (só "Em risco – Vencidos" e "Em risco – A vencer", da primeira data das não confirmadas até a última data do quadro Validade), falta na gôndola com estoque no depósito, estoque negativo, itens sem venda, perdas (movimentações), tarefas de validade, coletores, locais, usuários e vínculos.
-- **Onde aparece**: Início (avisos e o passo a passo "Atualizar com o RUB"), Auditorias (aba Coletores e o selo "do RUB"), Análise (aba **Divergências com o RUB**, no fim), Estoque (cartões "Pelo RUB": falta na gôndola, estoque negativo, sem venda, perdas), Vencimentos (cartões "Pelo RUB": tarefas de validade abertas, perda por vencimento, não confirmadas). Dados de equipe ficam guardados para cálculos, sem tabela.
+- **Onde aparece**: Início (avisos e o passo a passo "Atualizar com o RUB"), Auditorias (aba Coletores e o selo "do RUB"), Análise (aba **Divergências com o RUB**, no fim), Estoque (falta na gôndola, estoque negativo, fora da venda e perdas, na mesma grade dos outros cartões), Vencimentos (tarefas de validade abertas e perda por vencimento, idem). Não há seção separada "do RUB" nem número repetido: o "sem venda" do RUB é o mesmo que Estoque parado e as "não confirmadas" repetiam Vencidos e Em risco. Dados de equipe ficam guardados para cálculos, sem tabela.
 - **Andamento**: um quadro no canto da tela mostra cada parte (ex.: "Validades: concluído · Auditorias: pendente").
 - **Avisos**: usuário do RUB sem acesso a alguma tela, parte que falhou, RUB que mudou de formato (coluna esperada que sumiu) e estoque do painel diferente do quadro "Em estoque" do RUB (mais de 1%). Cada aviso some ao dispensar ou quando o problema some.
 - **Divergências**: por dia de auditoria, o % do RUB e o do painel ("Bate", "Diferente", "Em andamento" quando o RUB ainda está aberto, "Falta no painel", "Cancelada no painel").

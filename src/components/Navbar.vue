@@ -11,9 +11,12 @@ import { abrirTutorial } from '../composables/useTutorial'
 const isOpen = ref(false)
 const mostrarSobre = ref(false)
 const mostrarConfiguracoes = ref(false)
+const abaConfiguracoes = ref('aparencia')
 const { podeInstalar, instalar } = useInstalarApp()
-const abrirConfiguracoes = () => {
+// O evento 'abrir-configuracoes' pode dizer a aba (ex.: { detail: 'dados' } abre Backup e dados).
+const abrirConfiguracoes = (e) => {
   isOpen.value = false
+  abaConfiguracoes.value = typeof e?.detail === 'string' ? e.detail : 'aparencia'
   mostrarConfiguracoes.value = true
 }
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
@@ -198,7 +201,7 @@ onBeforeUnmount(() => {
       </transition>
     </div>
 
-    <PainelConfiguracoes v-if="mostrarConfiguracoes" @close="mostrarConfiguracoes = false" />
+    <PainelConfiguracoes v-if="mostrarConfiguracoes" :aba-inicial="abaConfiguracoes" @close="mostrarConfiguracoes = false" />
 
     <UiModal
       v-if="mostrarSobre"

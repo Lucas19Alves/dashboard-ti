@@ -157,7 +157,7 @@ const capturar = async () => {
   // 3. Auditorias.
   await abrir('/auditorias', 2500)
   await fotografar('20-auditorias-calendario')
-  await clicar('Presença', '[role=tab], button')
+  await clicar('Histórico', '[role=tab], button')
   await fotografar('21-auditorias-historico')
   await clicar('Coletores', '[role=tab], button')
   await fotografar('22-auditorias-coletores')
@@ -197,12 +197,14 @@ const capturar = async () => {
   // 5. Vencimentos e Estoque.
   await abrir('/vencimentos', 3000)
   await fotografar('40-vencimentos')
-  await avaliar(`(() => { const h = document.getElementById('titulo-validades-rub'); const s = h && h.closest('section'); if (s) s.id = 'manual-validades-rub'; return Boolean(s) })()`)
-  await fotografar('41-vencimentos-rub', { seletor: '#manual-validades-rub' })
   await abrir('/estoque', 3500)
   await fotografar('50-estoque')
-  await avaliar(`(() => { const h = document.getElementById('titulo-estoque-rub'); const s = h && h.closest('section'); if (s) s.id = 'manual-estoque-rub'; return Boolean(s) })()`)
-  await fotografar('51-estoque-rub', { seletor: '#manual-estoque-rub' })
+  // Divisão de um cartão (Não achados: reincidências + falta na gôndola)
+  await clicar('Não achados', 'button')
+  await fotografar('51-estoque-cartao', { seletor: '[role=dialog]' })
+  await avaliar("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true")
+  await abrir('/estoque?aba=perdas', 3500)
+  await fotografar('54-estoque-perdas')
   await abrir('/estoque?aba=nao-vinculados', 3500)
   await fotografar('52-estoque-nao-vinculados')
   await abrir('/estoque?aba=onde-agir', 3500)
@@ -222,6 +224,10 @@ const capturar = async () => {
   await avaliar("window.dispatchEvent(new CustomEvent('abrir-configuracoes')); true")
   await esperar(900)
   await fotografar('62-configuracoes')
+  await abrir('/', 2500)
+  await avaliar("window.dispatchEvent(new CustomEvent('abrir-configuracoes', { detail: 'dados' })); true")
+  await esperar(900)
+  await fotografar('63-configuracoes-backup', { seletor: '[role=dialog]' })
 
   // 7. Celular.
   await tamanho(390, 844, 2, true)

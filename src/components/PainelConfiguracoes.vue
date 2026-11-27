@@ -7,8 +7,12 @@ import BackupPastaConfig from './BackupPastaConfig.vue'
 import { useAparencia } from '../composables/useAparencia'
 import { CONFIG_PADRAO, useConfiguracoes } from '../composables/useConfiguracoes'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
-import { exportarBackupJson } from '../utils/backup'
-import { formatarBytes } from '../utils/saudeDados'
+import { exportarBackupJson, importarBackupJson } from '../utils/backup'
+import { descreverUltimoBackup, formatarBytes, obterUsoArmazenamento, solicitarArmazenamentoPersistente } from '../utils/saudeDados'
+import { estadoBackup } from '../utils/lembreteBackup'
+import { useVencimentosStore } from '../stores/vencimentosStore'
+import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
+import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 
 // Configurações do sistema: aparência, auditorias, relatórios e backup. Tudo salvo neste navegador.
 const props = defineProps({ abaInicial: { type: String, default: 'aparencia' } })
@@ -41,10 +45,33 @@ const limparLembradas = () => {
   store.addToast('Escolhas dos relatórios apagadas.', 'success')
 }
 
+// Dados e backup (antes no Início): último backup, espaço usado, proteção, exportar e importar.
 const armazenamento = ref(null)
-onMounted(async () => {
-  try { armazenamento.value = await navigator.storage?.estimate?.() } catch {}
-})
+const atualizarArmazenamento = async () => { try { armazenamento.value = await obterUsoArmazenamento() } catch {} }
+onMounted(atualizarArmazenamento)
+const protegerArmazenamento = async () => {
+  const ok = await solicitarArmazenamentoPersistente()
+  await atualizarArmazenamento()
+  store.addToast(ok ? 'Armazenamento protegido: o navegador não apagará os dados sozinho.' : 'O navegador não permitiu proteger o armazenamento. Mantenha o backup em dia.', ok ? 'success' : 'warning')
+}
+const entradaBackup = ref(null)
+const importando = ref(false)
+const importar = async (e) => {
+  const arquivo = e.target.files?.[0]
+  if (!arquivo) return
+  importando.value = true
+  try {
+    const resultado = await importarBackupJson(arquivo)
+    await Promise.all([store.carregarAuditoriasPersistidas(), useVencimentosStore().carregarVencimentosPersistidos(), useNaoVinculadosStore().carregar(), useEstoqueTotalStore().carregar()])
+    await atualizarArmazenamento()
+    store.addToast(resultado?.origem === 'backup-regional' ? `Backup regional convertido: ${resultado.auditorias.length} auditorias.` : 'Backup importado.', 'success')
+  } catch (err) {
+    store.addToast(`Não foi possível importar: ${err?.message || err}`, 'error')
+  } finally {
+    importando.value = false
+    e.target.value = ''
+  }
+}
 const exportando = ref(false)
 const exportar = async () => {
   exportando.value = true
@@ -202,9 +229,22 @@ const TEXTOS = [
         </div>
         <UiButton variant="secondary" size="sm" :disabled="exportando" @click="exportar"><i class="fas fa-download"></i>Exportar</UiButton>
       </div>
-      <p v-if="armazenamento?.usage" class="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-        <i class="fas fa-hard-drive mr-1" aria-hidden="true"></i>Espaço usado neste navegador: <b>{{ formatarBytes(armazenamento.usage) }}</b> de {{ formatarBytes(armazenamento.quota) }}. Os dados não saem deste computador.
-      </p>
+      <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+        <div>
+          <p class="text-sm font-semibold text-slate-800">Importar backup</p>
+          <p class="text-xs text-slate-500">Traz tudo de um arquivo de backup. Substitui os dados deste navegador.</p>
+        </div>
+        <UiButton variant="secondary" size="sm" :disabled="importando" @click="entradaBackup?.click()"><i :class="importando ? 'fas fa-spinner fa-spin' : 'fas fa-upload'"></i>Importar</UiButton>
+        <input ref="entradaBackup" type="file" accept=".json,.gz,.json.gz,application/json,application/gzip" class="hidden" @change="importar">
+      </div>
+      <div class="space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+        <p><i class="fas fa-clock-rotate-left mr-1" aria-hidden="true"></i>{{ descreverUltimoBackup(estadoBackup.ultimo) }}</p>
+        <p v-if="armazenamento"><i class="fas fa-hard-drive mr-1" aria-hidden="true"></i>Espaço usado neste navegador: <b>{{ formatarBytes(armazenamento.usado) }}</b> de {{ formatarBytes(armazenamento.cota) }}. Os dados não saem deste computador.</p>
+        <p v-if="armazenamento" :class="armazenamento.persistente ? 'text-emerald-700' : ''">
+          <i :class="armazenamento.persistente ? 'fas fa-lock' : 'fas fa-lock-open'" class="mr-1" aria-hidden="true"></i>{{ armazenamento.persistente ? 'Protegido contra limpeza automática do navegador.' : 'O navegador pode apagar os dados se faltar espaço.' }}
+          <button v-if="!armazenamento.persistente" type="button" class="ml-1 font-semibold text-blue-700 hover:underline" @click="protegerArmazenamento">Proteger</button>
+        </p>
+      </div>
     </div>
 
     <template #footer>

@@ -117,6 +117,13 @@
   <p>Tudo fica guardado <b>no navegador deste computador</b>. Nada vai para a internet. Isso deixa o painel rápido e privado, mas tem uma consequência importante:</p>
   <div class="caixa atencao"><strong>Se o navegador for limpo, os dados somem.</strong>Por isso o painel pede, logo no primeiro acesso, para ligar o backup automático numa pasta do OneDrive ou da rede da loja (capítulo 10).</div>
 
+  <h2>Cada coisa no seu lugar</h2>
+  <ul>
+    <li><b>Cada número aparece numa tela só</b>, a do assunto: validades em Vencimentos, estoque em Estoque, tendências na Análise.</li>
+    <li><b>No máximo 4 cartões por tela.</b> Clique num cartão para ver os itens que formam o número.</li>
+    <li><b>O que vem do RUB aparece junto com o resto</b>, no lugar do assunto, e não numa seção separada.</li>
+  </ul>
+
   <h2>O menu</h2>
   <table>
     <tr><th style="width:28%">Item</th><th>Para que serve</th></tr>
@@ -124,9 +131,9 @@
     <tr><td>Auditorias</td><td>Calendário, auditorias em andamento, histórico por tipo e coletores.</td></tr>
     <tr><td>Análise</td><td>Várias auditorias juntas: tendência, setores, usuários, mapa e divergências com o RUB.</td></tr>
     <tr><td>Vencimentos</td><td>Validades por prazo e por setor, com os números do RUB.</td></tr>
-    <tr><td>Estoque</td><td>Problemas de estoque, não vinculados, onde agir e consulta de item.</td></tr>
+    <tr><td>Estoque</td><td>Problemas de estoque, não vinculados, onde agir, perdas e consulta de item.</td></tr>
     <tr><td>Buscar (<kbd>Ctrl</kbd> + <kbd>K</kbd>)</td><td>Acha qualquer página, ação, auditoria ou produto pelo nome.</td></tr>
-    <tr><td>Tutorial · ⚙ · ⓘ</td><td>Passo a passo de cada tela, configurações e informações do sistema.</td></tr>
+    <tr><td>Tutorial · ⚙ · ⓘ</td><td>Passo a passo de cada tela, configurações (inclusive backup e dados) e informações do sistema.</td></tr>
   </table>
   <p>No celular, o menu fica no botão de três linhas, no canto de cima (capítulo 9).</p>
 </section>
@@ -216,8 +223,9 @@
     <tr><td>Validades</td><td>Em risco – vencidas e a vencer, do jeito que a loja tira o relatório.</td><td>Vencimentos</td></tr>
     <tr><td>Estoque total</td><td>Todos os produtos com estoque (a cada 2 horas).</td><td>Estoque</td></tr>
     <tr><td>Não vinculados</td><td>Produtos ativos, com estoque e sem local.</td><td>Estoque › Não vinculados</td></tr>
-    <tr><td>Alertas de estoque</td><td>Falta na gôndola com estoque no depósito, estoque negativo, sem venda.</td><td>Estoque</td></tr>
-    <tr><td>Perdas e tarefas</td><td>Movimentações internas (30 dias) e tarefas de validade.</td><td>Estoque, Vencimentos</td></tr>
+    <tr><td>Alertas de estoque</td><td>Falta na gôndola com estoque no depósito e estoque negativo.</td><td>Estoque › Problemas</td></tr>
+    <tr><td>Perdas</td><td>Baixas dos últimos 30 dias (movimentações internas), por motivo, inclusive vencimento.</td><td>Estoque › Perdas</td></tr>
+    <tr><td>Tarefas</td><td>Tarefas de validade abertas.</td><td>Vencimentos</td></tr>
     <tr><td>Coletores</td><td>Cada coletor: logado, offline ou bloqueado.</td><td>Auditorias › Coletores</td></tr>
   </table>
 </section>
@@ -246,16 +254,15 @@
 <section class="pagina">
   <div class="capitulo">Capítulo 4</div>
   <h1>Início</h1>
-  <p class="lead">A primeira tela do dia: o que chegou do RUB, o que está pendente e o que fazer primeiro.</p>
-  <figure><img src="img/10-inicio.jpg" alt=""><figcaption>Início com avisos do RUB, atualização, “O que fazer agora” e indicadores.</figcaption></figure>
+  <p class="lead">A primeira tela do dia: o que fazer agora, a agenda da semana e a evolução das auditorias. Os números de cada assunto ficam na tela dele.</p>
+  <figure><img src="img/10-inicio.jpg" alt=""><figcaption>Início: avisos do RUB, a linha de atualização, “O que fazer agora”, agenda e evolução.</figcaption></figure>
   <table>
     <tr><th style="width:28%">Bloco</th><th>O que mostra</th></tr>
     <tr><td>Avisos da atualização pelo RUB</td><td>O que não veio na última atualização e por quê (capítulo 3).</td></tr>
-    <tr><td>Atualizar com o RUB</td><td>Situação da última atualização, botão <b>Abrir o RUB</b> e o passo a passo.</td></tr>
+    <tr><td>Atualizar com o RUB</td><td>Uma linha: hora da última atualização e botão <b>Abrir o RUB</b>. <b>Como atualizar</b> abre o passo a passo e o resultado de cada parte.</td></tr>
     <tr><td>O que fazer agora</td><td>Lista única do mais urgente para o menos: vencidos a retirar, auditorias fora da meta (quantos itens faltam), auditoria do dia não criada, reincidências, estoque zerado, não vinculados e backup. Clique para ir direto.</td></tr>
-    <tr><td>Indicadores</td><td>Validades críticas, problemas de estoque, auditorias abertas e taxa na meta. Cada um abre a lista.</td></tr>
     <tr><td>Agenda da semana</td><td>Os tipos de auditoria de cada dia e a situação: na meta, fora da meta, em andamento, cancelada ou não criada.</td></tr>
-    <tr><td>Dados e backup</td><td>Exportar e importar backup, backup automático e espaço usado no navegador.</td></tr>
+    <tr><td>Evolução do % pendente</td><td>As últimas 10 auditorias de cada tipo, com a meta.</td></tr>
   </table>
   <div class="exemplo"><b>Exemplo</b><br>“Etiqueta de 23/11/2026: faltam 16 itens para a meta · 6,4% pendente, meta de 3%” quer dizer que, lendo mais 16 itens pendentes, a auditoria fica dentro da meta. Clique para abrir a auditoria.</div>
 </section>
@@ -265,10 +272,11 @@
   <div class="capitulo">Capítulo 5</div>
   <h1>Auditorias</h1>
   <p class="lead">Etiqueta (segunda e quinta), Presença (terça) e Ruptura (quarta). Com o RUB, elas são criadas e atualizadas sozinhas; também dá para criar com uma planilha.</p>
-  <figure><img src="img/20-auditorias-calendario.jpg" alt=""><figcaption>Calendário semanal e auditorias em andamento, com o selo “do RUB”.</figcaption></figure>
+  <figure><img src="img/20-auditorias-calendario.jpg" alt=""><figcaption>Cartões, calendário semanal e auditorias em andamento.</figcaption></figure>
   <ul>
+    <li><b>Cartões</b>: Total, Ativas, Fechadas e Canceladas (o total é a soma das três). Médias e metas ficam na Análise.</li>
     <li><b>Calendário semanal</b>: as setas mudam a semana; cada dia mostra a auditoria e o % pendente.</li>
-    <li><b>Em andamento</b>: o anel mostra quanto já foi lido; embaixo, quantos itens faltam para a meta. <b>Abrir painel</b> leva ao detalhe.</li>
+    <li><b>Em andamento</b>: cada auditoria aberta mostra o % pendente com a barra da meta (o traço é a meta), quantos itens faltam e, se veio do RUB, a hora da atualização e quantos locais já encerraram. Clique no cartão para abrir; as ações ficam no ⋯.</li>
     <li><b>Nova auditoria</b> (à mão): escolha o dia e o tipo, envie a planilha do RUB e informe o SKU. O sistema mostra a conferência antes de salvar.</li>
     <li><b>Fechar</b>: quando a contagem termina. As que vêm do RUB fecham sozinhas quando o RUB encerra.</li>
   </ul>
@@ -277,7 +285,7 @@
     % pendente = 28 ÷ 456 = <b>6,14%</b>. A meta é até 3%: 3% de 456 = 13 itens. Faltam ler 28 − 13 = <b>15 itens</b> para a meta.
   </div>
   <h2>Histórico</h2>
-  <figure><img src="img/21-auditorias-historico.jpg" alt=""><figcaption>Aba Presença: as auditorias por mês, com filtro por situação.</figcaption></figure>
+  <figure><img src="img/21-auditorias-historico.jpg" alt=""><figcaption>Aba Histórico: todas as auditorias por mês, com filtro por tipo, situação (inclusive canceladas) e meta.</figcaption></figure>
 </section>
 
 <section class="pagina">
@@ -290,7 +298,7 @@
     <tr><td>Mapa da loja</td><td>A planta colorida por % pendente ou por leituras. Clique numa área para ver os itens e quem leu.</td></tr>
     <tr><td>Usuários</td><td>Pódio, leituras por hora, ritmo de cada pessoa e quem leu cada setor.</td></tr>
     <tr><td>Plano e escala</td><td>Ações a partir dos pendentes e escala sugerida por setor.</td></tr>
-    <tr><td>Dados · Estatísticas</td><td>A lista completa com filtros, CSV e impressão; números por setor, local e fornecedor.</td></tr>
+    <tr><td>Dados</td><td>Parcial por setor e por local e, embaixo, a lista completa dos itens com filtros, CSV e impressão.</td></tr>
   </table>
 </section>
 
@@ -331,7 +339,7 @@
   <p class="lead">Várias auditorias juntas, para ver tendências e o que se repete.</p>
   <ul>
     <li><b>Filtros</b>: período (30 dias a 12 meses, tudo ou datas), tipo, status e meta. Ficam lembrados.</li>
-    <li><b>Indicadores</b> comparados com o período anterior, destaques automáticos e gráfico mensal (clique num mês para filtrar).</li>
+    <li><b>Quatro indicadores</b> comparados com o período anterior. O de Auditorias mostra também as canceladas; ao clicar, aparecem com o motivo. Destaques automáticos e gráfico mensal (clique num mês para filtrar).</li>
     <li><b>Setores</b> (quantas vezes passaram da meta), <b>Usuários</b> (ranking de leituras), <b>Mapa da loja</b>, <b>Reincidência</b> e <b>Ruptura em valor</b>.</li>
     <li><b>Auditorias</b>: lista com busca, CSV e comparação de duas auditorias lado a lado.</li>
     <li><b>Relatório PDF</b>: resumo, setores, usuários e auditorias em folhas A4 numeradas.</li>
@@ -356,11 +364,11 @@
   <div class="capitulo">Capítulo 7</div>
   <h1>Vencimentos</h1>
   <p class="lead">As validades em risco chegam do RUB a cada atualização, do mesmo jeito que a loja tira o relatório.</p>
-  <figure><img src="img/40-vencimentos.jpg" alt=""><figcaption>Visão geral: vencidos, vencem hoje, em até 3 dias e os cartões do RUB.</figcaption></figure>
+  <figure><img src="img/40-vencimentos.jpg" alt=""><figcaption>Visão geral: vencidos, vencem hoje, em até 3 dias e tarefas de validade abertas.</figcaption></figure>
   <ul>
     <li><b>Vencidos</b>: retirar da venda hoje e registrar a perda. <b>Vencem hoje</b>: rebaixar e expor na frente. <b>Até 3 dias</b>: planejar rebaixa e giro.</li>
-    <li><b>Pelo RUB</b>: tarefas de validade abertas, perda por vencimento (30 dias) e as não confirmadas do quadro Validade do RUB.</li>
-    <li><b>Explorar</b>: filtre por setor, fornecedor, prazo ou busca e exporte em CSV. <b>Análise</b>: setores e fornecedores mais críticos. <b>Mapa e ruptura</b>: onde estão os itens e quais vencem no depósito enquanto faltam na gôndola.</li>
+    <li><b>Tarefas de validade abertas</b>: conferências pedidas pelo RUB e ainda não feitas. Quantos itens são monitorados aparece no subtítulo da tela. As baixas por vencimento ficam em Estoque › Perdas.</li>
+    <li><b>Explorar</b>: filtre por setor, fornecedor, prazo ou busca e exporte em CSV. <b>Análise</b>: a tabela por setor e os fornecedores mais críticos. <b>Mapa e ruptura</b>: onde estão os itens e quais vencem no depósito enquanto faltam na gôndola.</li>
   </ul>
   <div class="exemplo"><b>Exemplo · o período do relatório do RUB</b><br>Se a validade mais antiga das “não confirmadas” é 18/11 e a última data do quadro Validade é 11/12, o painel pede ao RUB “Em risco – Vencidos” e “Em risco – A vencer” de 18/11 a 11/12, igual ao que a loja faz à mão.</div>
   <p>Ainda dá para enviar a planilha à mão em <b>Nova importação</b>; a nova substitui a anterior.</p>
@@ -371,20 +379,31 @@
   <div class="capitulo">Capítulo 8</div>
   <h1>Estoque</h1>
   <p class="lead">Problemas de estoque cruzando o estoque total do RUB com as auditorias de Presença e Ruptura, as validades e os não vinculados.</p>
-  <figure><img src="img/50-estoque.jpg" alt=""><figcaption>Visão geral do Estoque.</figcaption></figure>
-  <figure><img src="img/51-estoque-rub.jpg" alt=""><figcaption>Cartões “Pelo RUB”: clique num número para ver a lista.</figcaption></figure>
+  <figure><img src="img/50-estoque.jpg" alt=""><figcaption>Visão geral: quatro cartões por tipo de ação e os itens mais graves.</figcaption></figure>
+  <div class="duas">
+    <figure><img src="img/51-estoque-cartao.jpg" alt=""><figcaption>Clique num cartão para ver a divisão e abrir cada lista.</figcaption></figure>
+    <div>
+      <p>Os cartões juntam o que o painel calcula e o que vem do RUB, por tipo de ação. O número é de <b>produtos distintos</b>: um item que está em duas listas conta uma vez.</p>
+      <ul>
+        <li><b>Não achados</b>: reincidências + falta na gôndola.</li>
+        <li><b>Saldo errado</b>: estoque zerado na gôndola + estoque negativo.</li>
+        <li><b>Parados</b>: com estoque e sem venda.</li>
+        <li><b>Sem local</b>: não vinculados + nunca lidos.</li>
+      </ul>
+    </div>
+  </div>
 </section>
 
 <section class="pagina">
+  <p>Em <b>Problemas</b>, cada lista tem a sua subaba:</p>
   <table>
     <tr><th style="width:26%">Lista</th><th>O que é e o que fazer</th></tr>
     <tr><td>Falta na gôndola</td><td>Tem estoque no depósito e nada na área de venda: abastecer, começando pelo que mais vende.</td></tr>
     <tr><td>Estoque negativo</td><td>Saldo abaixo de zero no sistema: conferir e ajustar o estoque.</td></tr>
     <tr><td>Reincidências</td><td>Itens com estoque que não são lidos há 14 dias ou mais. O diagnóstico diz se vende, se foi achado em outro local ou se o estoque provavelmente não existe.</td></tr>
     <tr><td>Estoque zerado</td><td>Lidos na gôndola com estoque zero no sistema: falta lançar a entrada ou ajustar.</td></tr>
-    <tr><td>Parados · Sem venda</td><td>Com estoque e muitos dias sem venda, cruzados com a validade.</td></tr>
+    <tr><td>Parados</td><td>Com estoque e muitos dias sem venda, cruzados com a validade.</td></tr>
     <tr><td>Nunca lidos</td><td>Com estoque e que nunca apareceram numa auditoria.</td></tr>
-    <tr><td>Perdas (30 dias)</td><td>Movimentações internas por motivo (as de vencimento ficam em Vencimentos).</td></tr>
   </table>
   <h2>Não vinculados</h2>
   <figure><img src="img/52-estoque-nao-vinculados.jpg" alt=""><figcaption>Estoque › Não vinculados: produtos sem local, com o local sugerido.</figcaption></figure>
@@ -399,6 +418,8 @@
     1) Em <b>Onde agir</b>, ordene por local e veja o corredor com mais problemas. 2) Gere a <b>Lista de conferência</b> desse corredor. 3) Na loja, confira cada item: achou, abastece; não achou, avise para ajustar o estoque. 4) Na próxima Presença, os itens resolvidos saem das listas sozinhos.
   </div>
   <p><b>Consultar item</b> mostra a ficha de um produto em todas as auditorias, validades e não vinculados.</p>
+  <h2>Perdas</h2>
+  <figure><img src="img/54-estoque-perdas.jpg" alt=""><figcaption>Estoque › Perdas: baixas por motivo (inclusive vencimento), produtos fora da venda e a lista das baixas.</figcaption></figure>
 </section>
 
 <!-- 9. FERRAMENTAS -->
@@ -419,7 +440,8 @@
   <figure class="media"><img src="img/62-configuracoes.jpg" alt=""><figcaption>A engrenagem do menu.</figcaption></figure>
   <ul>
     <li><b>Aparência</b>: tema e tamanho do texto. <b>Auditoria</b>: número da loja, horário de início e fim e meta de % pendente.</li>
-    <li><b>Relatórios</b>: orientação da folha, nome da empresa e da unidade e campos de assinatura. <b>Backup automático</b>: pasta escolhida.</li>
+    <li><b>Relatórios</b>: orientação da folha, nome da empresa e da unidade e campos de assinatura.</li>
+    <li><b>Backup e dados</b>: backup automático numa pasta, exportar, importar, data do último backup, espaço usado e proteção do armazenamento (capítulo 10).</li>
   </ul>
 </section>
 
@@ -447,16 +469,17 @@
 <section class="pagina">
   <div class="capitulo">Capítulo 10</div>
   <h1>Backup e segurança</h1>
-  <p class="lead">Como os dados ficam só no navegador, o backup é o que protege o histórico da loja.</p>
+  <p class="lead">Como os dados ficam só no navegador, o backup é o que protege o histórico da loja. Tudo fica em Configurações (engrenagem) › Backup e dados.</p>
+  <figure class="media"><img src="img/63-configuracoes-backup.jpg" alt=""><figcaption>Configurações › Backup e dados.</figcaption></figure>
   <table>
     <tr><th style="width:26%">Como</th><th>O que fazer</th></tr>
-    <tr><td>Backup automático</td><td>Configurado no primeiro acesso ou em Início › Dados e backup. Grava <i>dashboard-loja-backup.json.gz</i> na pasta escolhida a cada mudança grande e uma vez por dia. Ao reabrir o navegador, se aparecer <b>Permitir acesso</b>, clique.</td></tr>
-    <tr><td>Exportar à mão</td><td>Início › Dados e backup › <b>Exportar</b> (ou <kbd>Ctrl</kbd> + <kbd>K</kbd> → “exportar backup”). Guarde o arquivo no OneDrive ou na rede.</td></tr>
-    <tr><td>Importar</td><td>Em outro computador ou depois de limpar o navegador: primeiro acesso › <b>Importar backup</b>, ou Dados e backup › Importar. Substitui os dados atuais.</td></tr>
+    <tr><td>Backup automático</td><td>Configurado no primeiro acesso ou em Configurações › Backup e dados. Grava <i>dashboard-loja-backup.json.gz</i> na pasta escolhida a cada mudança grande e uma vez por dia. Ao reabrir o navegador, se aparecer <b>Permitir acesso</b>, clique.</td></tr>
+    <tr><td>Exportar à mão</td><td>Configurações › Backup e dados › <b>Exportar</b> (ou <kbd>Ctrl</kbd> + <kbd>K</kbd> → “exportar backup”). Guarde o arquivo no OneDrive ou na rede.</td></tr>
+    <tr><td>Importar</td><td>Em outro computador ou depois de limpar o navegador: primeiro acesso › <b>Importar backup</b>, ou Configurações › Backup e dados › Importar. Substitui os dados atuais.</td></tr>
     <tr><td>Lembrete</td><td>O painel avisa quando há mudanças sem backup ou quando faz 7 dias sem backup.</td></tr>
   </table>
   <div class="exemplo"><b>Exemplo · trocar de computador</b><br>
-    1) No computador antigo, confira em Dados e backup a data do último backup (ou clique em Exportar). 2) No novo, abra o painel: no primeiro acesso, informe a loja e clique em <b>Importar backup</b>. 3) Escolha <i>dashboard-loja-backup.json.gz</i> na pasta do OneDrive. 4) Termine os passos e arraste de novo o botão do RUB para a barra de favoritos.
+    1) No computador antigo, confira em Configurações › Backup e dados a data do último backup (ou clique em Exportar). 2) No novo, abra o painel: no primeiro acesso, informe a loja e clique em <b>Importar backup</b>. 3) Escolha <i>dashboard-loja-backup.json.gz</i> na pasta do OneDrive. 4) Termine os passos e arraste de novo o botão do RUB para a barra de favoritos.
   </div>
   <div class="caixa"><strong>Privacidade</strong>O painel não envia dados para nenhum servidor. A atualização pelo RUB acontece entre duas abas do seu navegador, dentro da rede da loja.</div>
 </section>

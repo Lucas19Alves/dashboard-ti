@@ -2,7 +2,7 @@
 import { desativarPasta, escolherPasta, estadoPasta, permitirPasta, salvarNaPasta } from '../utils/backupPasta'
 import { formatarDataHora } from '../utils/data'
 
-// Configuração do backup automático em pasta (card "Dados e backup" do Início).
+// Configuração do backup automático em pasta (Configurações › Backup e dados e primeiro acesso).
 const quando = d => formatarDataHora(d, 'ainda não')
 </script>
 

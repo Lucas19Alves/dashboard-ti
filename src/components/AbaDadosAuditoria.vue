@@ -14,36 +14,6 @@ const emit = defineEmits(['abrir-setor-local'])
 const auditoria = computed(() => props.auditoria)
 const abrirModalSetorLocal = (...args) => emit('abrir-setor-local', ...args)
 
-// =========== DADOS ===========
-const mapaSeteores = computed(() => {
-  if (!auditoria.value?.dados || !auditoria.value?.analise) return {}
-  
-  const analise = auditoria.value.analise
-  if (!analise.porSetor) return {}
-  const setores = {}
-
-  Object.entries(analise.porSetor).forEach(([setor, dados]) => {
-    const lidos = Number(dados?.lidos || 0)
-    const pendentes = Number(dados?.pendentes || 0)
-    const comProblema = Number(dados?.comProblema || 0)
-    const total = lidos + pendentes + comProblema
-    const percentualConclusao = total > 0 ? Math.round((lidos / total) * 100) : 0
-    const percentualPendente = total > 0 ? parseFloat(((pendentes / total) * 100).toFixed(2)) : 0
-
-    setores[setor] = {
-      nome: setor,
-      lidos,
-      pendentes,
-      comProblema,
-      total,
-      percentualConclusao,
-      percentualPendente,
-      percentualLido: percentualConclusao
-    }
-  })
-
-  return setores
-})
 
 // Setor de um item dos detalhes da análise (que nem sempre trazem o setor).
 const setorPorCodigo = computed(() => {
@@ -126,62 +96,6 @@ const id = computed(() => auditoria.value?.id ?? 'atual')
 
 <template>
   <div class="space-y-8">
-    <!-- Mapa de Setores e Corredores -->
-    <div>
-      <h2 class="text-2xl font-bold text-gray-800 mb-6">
-        <i class="fas fa-map text-blue-600 mr-2"></i>Mapa de Setores e Corredores
-      </h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        <div
-          v-for="(setor, nome) in mapaSeteores"
-          :key="nome"
-          @click="abrirModalSetorLocal('setor', [setor])"
-          class="group bg-white rounded-xl p-5 cursor-pointer transition-all duration-200 border border-gray-100 hover:border-gray-200"
-        >
-          <!-- Nome e seta -->
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-semibold text-gray-800 text-[0.9375rem] truncate mr-2">{{ setor.nome }}</h3>
-            <i class="fas fa-chevron-right text-xs text-gray-300 group-hover:text-blue-700" aria-hidden="true"></i>
-          </div>
-
-          <!-- Progresso circular + métricas -->
-          <div class="flex items-center gap-4">
-            <!-- Círculo de progresso -->
-            <div class="relative flex-shrink-0">
-              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 60 60">
-                <circle cx="30" cy="30" r="25" fill="none" stroke="#f1f5f9" stroke-width="5"/>
-                <circle
-                  cx="30" cy="30" r="25" fill="none" stroke-width="5" stroke-linecap="round"
-                  :stroke="setor.percentualConclusao >= 75 ? '#10b981' : setor.percentualConclusao >= 50 ? '#f59e0b' : '#ef4444'"
-                  :stroke-dasharray="157"
-                  :stroke-dashoffset="157 - (157 * setor.percentualConclusao / 100)"
-                />
-              </svg>
-              <div class="absolute inset-0 flex items-center justify-center">
-                <span class="text-sm font-bold text-gray-700">{{ setor.percentualConclusao }}%</span>
-              </div>
-            </div>
-
-            <!-- Números -->
-            <div class="flex-1 space-y-1.5 min-w-0">
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-400">Total</span>
-                <span class="text-sm font-semibold text-gray-700">{{ setor.total }}</span>
-              </div>
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-emerald-500">Lidos</span>
-                <span class="text-sm font-semibold text-emerald-600">{{ setor.lidos }}</span>
-              </div>
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-orange-400">Pendentes</span>
-                <span class="text-sm font-semibold text-orange-500">{{ setor.pendentes }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <section class="space-y-6">
       <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 space-y-3">
         <div><h2 class="text-sm font-bold text-slate-800"><i class="fas fa-list mr-2 text-slate-400"></i>Itens da auditoria</h2><p class="text-xs text-slate-500">Todos os itens, com filtros por fornecedor, setor, status, estoque e mais.</p></div>

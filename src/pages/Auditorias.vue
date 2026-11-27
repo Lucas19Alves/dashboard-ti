@@ -4,13 +4,12 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { criarPreviaPlanilha } from '../utils/planilha'
-import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria, serieEvolucao } from '../utils/metricasAuditoria'
-import { itensParaMeta, resumirAuditorias, rotuloMes } from '../utils/analiseHistorica'
+import { META_PENDENTE_PERCENTUAL, dentroDaMeta, metricasAuditoria } from '../utils/metricasAuditoria'
+import { itensParaMeta, rotuloMes } from '../utils/analiseHistorica'
 import StatCard from '../components/ui/StatCard.vue'
 import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias } from '../utils/listaAuditorias'
 import UiModal from '../components/ui/UiModal.vue'
 import UiButton from '../components/ui/UiButton.vue'
-import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import UiPageHeader from '../components/ui/UiPageHeader.vue'
 import UiTabs from '../components/ui/UiTabs.vue'
 import UiTabela from '../components/ui/UiTabela.vue'
@@ -27,9 +26,7 @@ const route = useRoute()
 const abaAtiva = ref('calendario')
 const abasAuditoria = [
   { value: 'calendario', label: 'Calendário', icon: 'fas fa-calendar' },
-  { value: 'Etiqueta', label: 'Etiqueta', icon: 'fas fa-tag' },
-  { value: 'Presença', label: 'Presença', icon: 'fas fa-check-square' },
-  { value: 'Ruptura', label: 'Ruptura', icon: 'fas fa-exclamation-triangle' },
+  { value: 'historico', label: 'Histórico', icon: 'fas fa-clock-rotate-left' },
   { value: 'coletores', label: 'Coletores', icon: 'fas fa-barcode' }
 ]
 const semanaOffset = ref(0) // 0 = atual, -1 = anterior, 1 = próxima
@@ -309,8 +306,8 @@ const auditoriasFiltradas = computed(() => {
     // No calendário mostra apenas as ativas para não poluir
     auditorias = store.auditorias.filter(a => a.status === 'em_andamento')
   } else {
-    // Nas abas de tipo, mostra TUDO (ativas + histórico)
-    auditorias = store.auditorias.filter(a => a.tipo === abaAtiva.value)
+    // No histórico, todas (ativas, fechadas e canceladas)
+    auditorias = [...store.auditorias]
   }
 
   // Filtro de Texto
@@ -384,7 +381,6 @@ const COLUNAS_CANCELADAS = [
 ]
 
 // Média do % pendente derivada do SKU atual (igual aos cards).
-const parcialMediaGeral = computed(() => resumirAuditorias(store.auditoriasValidas || []).mediaPendente ?? 0)
 
 // Cancelamento (ver ModalCancelarAuditoria.vue)
 const auditoriaParaCancelar = ref(null)
@@ -611,25 +607,23 @@ const novaAuditoriaHoje = () => {
 // ---------- Listas: ativas (calendário) e histórico por tipo ----------
 const META = META_PENDENTE_PERCENTUAL
 const coresTipo = {
-  'Etiqueta': { chip: 'bg-violet-50 text-violet-700', barra: 'bg-violet-500', icone: 'fas fa-tag' },
-  'Presença': { chip: 'bg-sky-50 text-sky-700', barra: 'bg-sky-500', icone: 'fas fa-check-square' },
-  'Ruptura': { chip: 'bg-orange-50 text-orange-700', barra: 'bg-orange-500', icone: 'fas fa-exclamation-triangle' }
+  'Etiqueta': { chip: 'bg-violet-50 text-violet-700', barra: 'bg-violet-500', icone: 'fas fa-tag', texto: 'text-violet-700' },
+  'Presença': { chip: 'bg-sky-50 text-sky-700', barra: 'bg-sky-500', icone: 'fas fa-check-square', texto: 'text-sky-700' },
+  'Ruptura': { chip: 'bg-orange-50 text-orange-700', barra: 'bg-orange-500', icone: 'fas fa-exclamation-triangle', texto: 'text-orange-700' }
 }
-const corTipo = tipo => coresTipo[tipo] || { chip: 'bg-slate-100 text-slate-600', barra: 'bg-slate-400', icone: 'fas fa-clipboard' }
+const corTipo = tipo => coresTipo[tipo] || { chip: 'bg-slate-100 text-slate-600', barra: 'bg-slate-400', icone: 'fas fa-clipboard', texto: 'text-slate-600' }
 
-// Anel de progresso (SVG): circunferência para r=26.
-const CIRCUNFERENCIA = 2 * Math.PI * 26
-const tracoAnel = percentual => `${(Math.min(100, Math.max(0, percentual)) / 100) * CIRCUNFERENCIA} ${CIRCUNFERENCIA}`
 const faltamParaMeta = a => itensParaMeta(a)
 
 // Histórico de um tipo na tabela padrão: busca, filtros (situação, meta, data, % pendente...), ordem,
 // agrupamento por mês e paginação.
-const linhasHistorico = computed(() => (['calendario', 'coletores'].includes(abaAtiva.value) ? [] : store.auditorias.filter(a => a?.tipo === abaAtiva.value).map((a) => {
+const linhasHistorico = computed(() => (abaAtiva.value !== 'historico' ? [] : store.auditorias.filter(Boolean).map((a) => {
   const m = getMetricasCard(a)
   const data = String(a.data).slice(0, 10)
   return {
     auditoria: a,
     id: a.id,
+    tipo: a.tipo,
     data,
     mes: rotuloMes(data.slice(0, 7)),
     status: a.cancelamento ? 'Cancelada' : a.status === 'fechada' ? 'Fechada' : 'Em andamento',
@@ -644,6 +638,7 @@ const linhasHistorico = computed(() => (['calendario', 'coletores'].includes(aba
 const COLUNAS_HISTORICO = [
   { chave: 'data', titulo: 'Data', tipo: 'data' },
   { chave: 'id', titulo: 'Nº', tipo: 'numero', formato: v => `#${v}` },
+  { chave: 'tipo', titulo: 'Tipo', tipo: 'categoria', rapido: true },
   { chave: 'mes', titulo: 'Mês', tipo: 'categoria', ordenavel: false },
   { chave: 'status', titulo: 'Situação', tipo: 'categoria', rapido: true },
   { chave: 'meta', titulo: 'Meta', tipo: 'categoria', rapido: true },
@@ -655,14 +650,10 @@ const COLUNAS_HISTORICO = [
 const ATALHOS_HISTORICO = [
   { rotulo: 'Em andamento', icone: 'fas fa-spinner', condicoes: [{ chave: 'status', op: 'em', valor: ['Em andamento'] }] },
   { rotulo: 'Fora da meta', icone: 'fas fa-times', condicoes: [{ chave: 'meta', op: 'em', valor: ['Fora da meta'] }] },
+  { rotulo: 'Canceladas', icone: 'fas fa-ban', condicoes: [{ chave: 'status', op: 'em', valor: ['Cancelada'] }] },
   { rotulo: 'Últimos 30 dias', icone: 'fas fa-calendar-days', condicoes: [{ chave: 'data', op: 'ultimos', valor: '30' }] }
 ]
 
-const resumoTipo = computed(() => {
-  if (abaAtiva.value === 'calendario' || abaAtiva.value === 'coletores') return null
-  const doTipo = (store.auditoriasValidas || []).filter(a => a.tipo === abaAtiva.value)
-  return { ...resumirAuditorias(doTipo), serie: serieEvolucao(doTipo, abaAtiva.value, 15) }
-})
 
 
 
@@ -700,13 +691,12 @@ const acoesDaAuditoria = a => [
         </template>
       </UiPageHeader>
 
-      <!-- Total = ativas + fechadas + canceladas; o pendente médio conta só as válidas. -->
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <!-- Total = ativas + fechadas + canceladas. Médias e metas ficam na Análise. -->
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard title="Total de auditorias" :value="totalAuditorias" description="Ativas, fechadas e canceladas." icon="fas fa-clipboard-list" tone="indigo" explicacao="Todas as auditorias registradas: as ativas, as fechadas e as canceladas (que ficam no histórico, mas não contam nos resultados)." :itens="linhasAuditorias(store.auditorias)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
         <StatCard title="Ativas" :value="auditoriasAbertas.length" description="Em andamento no momento." icon="fas fa-play" tone="blue" :itens="linhasAuditorias(auditoriasAbertas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
         <StatCard title="Fechadas" :value="auditoriasFechadas.length" description="Concluídas; contam nos resultados." icon="fas fa-lock" tone="green" :itens="linhasAuditorias(auditoriasFechadas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
         <StatCard title="Canceladas" :value="auditoriasCanceladas.length" description="No histórico, fora dos resultados." icon="fas fa-ban" :tone="auditoriasCanceladas.length ? 'amber' : 'green'" explicacao="Auditorias canceladas, com o motivo. Não contam na meta, nas médias nem nas análises; dá para desfazer o cancelamento no menu de cada uma." :itens="linhasCanceladas" :colunas="COLUNAS_CANCELADAS" :facetas="[{ chave: 'tipo', titulo: 'Tipo' }, { chave: 'motivo', titulo: 'Motivo' }]" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" />
-        <StatCard class="col-span-2 md:col-span-1" title="Pendente médio" :value="`${parcialMediaGeral.toFixed(1)}%`" :description="`Média das válidas. Meta: até ${META}%.`" icon="fas fa-chart-line" :tone="parcialMediaGeral > META ? 'amber' : 'green'" explicacao="Média do % pendente das auditorias válidas (as canceladas ficam de fora). Abaixo, o % de cada uma." :itens="linhasAuditorias(store.auditoriasValidas)" :colunas="COLUNAS_AUDITORIAS" :facetas="FACETAS_AUDITORIAS" :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)" :ordem-inicial="{ chave: 'percentual', direcao: 'desc' }" />
       </div>
 
       <UiTabs v-model="abaAtiva" :items="abasAuditoria" />
@@ -1016,59 +1006,12 @@ const acoesDaAuditoria = a => [
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 class="text-lg font-bold text-slate-900">
-            {{ abaAtiva === 'calendario' ? 'Auditorias em andamento' : `Histórico de ${abaAtiva}` }}
+            {{ abaAtiva === 'calendario' ? 'Em andamento' : 'Histórico' }}
           </h2>
           <p class="text-xs text-slate-500">
-            <template v-if="abaAtiva === 'calendario'">{{ auditoriasFiltradas.length }} aberta(s). Feche quando a contagem terminar.</template>
-            <template v-else>{{ resumoTipo?.total || 0 }} auditorias</template>
+            <template v-if="abaAtiva === 'calendario'">{{ auditoriasFiltradas.length ? `${auditoriasFiltradas.length} aberta(s). Feche quando a contagem terminar.` : 'Nenhuma aberta.' }}</template>
+            <template v-else>Todas as auditorias, de todos os tipos. Filtre por tipo, situação ou meta. Médias e evolução ficam na Análise.</template>
           </p>
-        </div>
-        <div v-if="abaAtiva === 'calendario'" class="flex flex-wrap items-center gap-2">
-          <div class="relative min-w-0 flex-1 sm:w-60 sm:flex-none">
-            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
-            <input v-model="filtroTexto" type="search" placeholder="ID, data ou SKU..." class="ui-input py-2 pl-8 text-sm">
-          </div>
-
-          <div class="relative">
-            <button
-              type="button"
-              class="ui-btn-secondary py-2"
-              :class="filtroDataTipo !== 'todas' ? '!border-blue-300 !bg-blue-50 !text-blue-700' : ''"
-              @click="mostrarFiltroData = !mostrarFiltroData"
-            >
-              <i class="fas fa-calendar-alt text-xs"></i>
-              {{ filtroDataTipo !== 'todas' ? 'Data filtrada' : 'Data' }}
-              <i class="fas fa-chevron-down text-[0.625rem] opacity-60"></i>
-            </button>
-            <div v-if="mostrarFiltroData" class="fixed inset-0 z-40" @click="mostrarFiltroData = false"></div>
-            <div v-if="mostrarFiltroData" class="ui-pop-in absolute right-0 top-full z-50 mt-2 w-72 rounded-xl bg-white p-4 shadow-2xl ring-1 ring-slate-900/5">
-              <p class="mb-3 text-sm font-bold text-slate-800">Filtrar por data</p>
-              <div class="space-y-3">
-                <select v-model="filtroDataTipo" class="ui-input py-2 text-sm">
-                  <option value="todas">Todas as datas</option>
-                  <option value="especifica">Data específica</option>
-                  <option value="periodo">Período (entre)</option>
-                  <option value="apartir">A partir de</option>
-                  <option value="antes">Antes de</option>
-                </select>
-                <template v-if="filtroDataTipo !== 'todas'">
-                  <input :value="filtroDataInicioExibicao" type="text" placeholder="DD/MM/AAAA" maxlength="10" class="ui-input py-2 text-sm" @input="(e) => handleFiltroDataInput(e, 'inicio')">
-                  <input v-if="filtroDataTipo === 'periodo'" :value="filtroDataFimExibicao" type="text" placeholder="Data final DD/MM/AAAA" maxlength="10" class="ui-input py-2 text-sm" @input="(e) => handleFiltroDataInput(e, 'fim')">
-                </template>
-                <div class="flex justify-end gap-2 pt-1">
-                  <UiButton variant="ghost" size="sm" @click="filtroDataTipo = 'todas'; mostrarFiltroData = false">Limpar</UiButton>
-                  <UiButton size="sm" @click="mostrarFiltroData = false">Aplicar</UiButton>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <select v-model="ordenacao" class="ui-input w-auto py-2 text-sm" aria-label="Ordenação">
-            <option value="data_desc">Mais recentes</option>
-            <option value="data_asc">Mais antigas</option>
-            <option value="progresso_desc">Maior progresso</option>
-            <option value="progresso_asc">Menor progresso</option>
-          </select>
         </div>
       </div>
 
@@ -1081,57 +1024,46 @@ const acoesDaAuditoria = a => [
         </div>
 
         <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <!-- Cartão em andamento: o % pendente com a mesma barra do histórico (traço = meta), quanto falta
+               e, se veio do RUB, a hora da atualização. O cartão inteiro abre a auditoria; ações no ⋯. -->
           <article
             v-for="auditoria in auditoriasFiltradas"
             :key="auditoria.id"
-            class="group relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm shadow-slate-900/5 transition duration-200"
+            class="group relative rounded-xl bg-white shadow-sm ring-1 ring-slate-900/5 transition hover:ring-blue-300"
           >
-            <router-link :to="`/auditoria/${auditoria.id}`" class="flex flex-1 flex-col p-5">
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <span class="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.6875rem] font-bold" :class="corTipo(auditoria.tipo).chip">
-                    <i :class="[corTipo(auditoria.tipo).icone, 'text-[0.5625rem]']"></i>{{ auditoria.tipo }}
-                  </span>
-                  <p class="mt-2 text-lg font-bold text-slate-900">{{ formatarDataISO(String(auditoria.data).slice(0, 10)) }}</p>
-                  <p class="text-xs text-slate-500">#{{ auditoria.id }} · SKU {{ Number(auditoria.sku || 0).toLocaleString('pt-BR') }}<template v-if="auditoria.origem === 'rub'"> · <span class="font-semibold text-blue-700" title="Atualizada automaticamente pelo RUB">do RUB</span></template></p>
-                </div>
-                <!-- Anel de conclusão -->
-                <div class="relative size-16 shrink-0">
-                  <svg viewBox="0 0 64 64" class="size-16 -rotate-90">
-                    <circle cx="32" cy="32" r="26" fill="none" stroke="#f1f5f9" stroke-width="6" />
-                    <circle cx="32" cy="32" r="26" fill="none" stroke-width="6" stroke-linecap="round"
-                      :stroke="getMetricasCard(auditoria).percentualPendente <= META ? '#059669' : '#2563eb'"
-                      :stroke-dasharray="tracoAnel(getMetricasCard(auditoria).percentualConclusao)" class="transition-all duration-700" />
-                  </svg>
-                  <span class="absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-800">{{ getMetricasCard(auditoria).percentualConclusao.toFixed(0) }}%</span>
-                </div>
+            <router-link :to="`/auditoria/${auditoria.id}`" class="flex h-full flex-col gap-3 p-5">
+              <div class="min-w-0 pr-8">
+                <span class="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.6875rem] font-bold" :class="corTipo(auditoria.tipo).chip">
+                  <i :class="[corTipo(auditoria.tipo).icone, 'text-[0.5625rem]']"></i>{{ auditoria.tipo }}
+                </span>
+                <p class="mt-1.5 font-semibold text-slate-900">{{ formatarDataISO(String(auditoria.data).slice(0, 10)) }}</p>
+                <p class="text-[0.6875rem] text-slate-500">#{{ auditoria.id }}<template v-if="auditoria.origem === 'rub'"> · do RUB</template></p>
               </div>
 
-              <div v-if="getMetricasCard(auditoria).total > 0" class="mt-4 grid grid-cols-3 gap-2 text-center">
-                <div class="rounded-xl bg-slate-50 py-2">
-                  <p class="text-base font-bold text-slate-900">{{ getMetricasCard(auditoria).lidos.toLocaleString('pt-BR') }}</p>
-                  <p class="text-xs text-slate-500">Lidos</p>
+              <template v-if="getMetricasCard(auditoria).total > 0">
+                <div>
+                  <div class="flex items-baseline justify-between gap-2">
+                    <p class="text-3xl font-semibold tabular-nums tracking-tight" :class="getMetricasCard(auditoria).percentualPendente <= META ? 'text-emerald-700' : 'text-red-700'">{{ getMetricasCard(auditoria).percentualPendente.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}%</p>
+                    <p class="text-xs text-slate-500">pendente · meta {{ META }}%</p>
+                  </div>
+                  <div class="relative mt-2 h-2 rounded-full bg-slate-100" :title="`Traço = meta de ${META}%`">
+                    <span class="absolute inset-y-0 left-0 rounded-full" :class="getMetricasCard(auditoria).percentualPendente <= META ? 'bg-emerald-500' : 'bg-red-500'" :style="{ width: `${Math.min(100, (getMetricasCard(auditoria).percentualPendente / (META * 3)) * 100)}%` }"></span>
+                    <span class="absolute -top-1 bottom-[-0.25rem] w-px bg-slate-500" style="left: 33.33%"></span>
+                  </div>
+                  <p class="mt-1.5 text-xs text-slate-500">{{ getMetricasCard(auditoria).pendentes.toLocaleString('pt-BR') }} pendentes de {{ getMetricasCard(auditoria).total.toLocaleString('pt-BR') }} itens</p>
                 </div>
-                <div class="rounded-xl bg-slate-50 py-2">
-                  <p class="text-base font-bold text-slate-900">{{ getMetricasCard(auditoria).pendentes.toLocaleString('pt-BR') }}</p>
-                  <p class="text-xs text-slate-500">Pendentes</p>
-                </div>
-                <div class="rounded-xl py-2" :class="getMetricasCard(auditoria).percentualPendente <= META ? 'bg-emerald-50' : 'bg-red-50'">
-                  <p class="text-base font-bold" :class="getMetricasCard(auditoria).percentualPendente <= META ? 'text-emerald-700' : 'text-red-700'">{{ getMetricasCard(auditoria).percentualPendente.toFixed(1) }}%</p>
-                  <p class="text-xs text-slate-500">Pendente</p>
-                </div>
-              </div>
-              <p v-else class="mt-4 rounded-xl bg-slate-50 py-4 text-center text-xs text-slate-500"><i class="fas fa-inbox mr-1"></i>Sem dados importados</p>
+                <p v-if="faltamParaMeta(auditoria) !== null" class="flex items-center gap-1.5 text-sm font-semibold" :class="faltamParaMeta(auditoria) > 0 ? 'text-amber-700' : 'text-emerald-700'">
+                  <i :class="faltamParaMeta(auditoria) > 0 ? 'fas fa-flag-checkered' : 'fas fa-circle-check'" class="text-xs"></i>
+                  {{ faltamParaMeta(auditoria) > 0 ? `Faltam ${faltamParaMeta(auditoria).toLocaleString('pt-BR')} itens para a meta` : 'Na meta: pode ser fechada' }}
+                </p>
+              </template>
+              <p v-else class="rounded-xl bg-slate-50 py-4 text-center text-xs text-slate-500"><i class="fas fa-inbox mr-1"></i>Sem dados importados</p>
 
-              <p v-if="faltamParaMeta(auditoria) !== null" class="mt-3 text-xs font-medium" :class="faltamParaMeta(auditoria) > 0 ? 'text-amber-700' : 'text-emerald-700'">
-                <i :class="faltamParaMeta(auditoria) > 0 ? 'fas fa-flag-checkered' : 'fas fa-circle-check'" class="mr-1"></i>
-                {{ faltamParaMeta(auditoria) > 0 ? `Faltam ${faltamParaMeta(auditoria).toLocaleString('pt-BR')} itens para a meta` : 'Dentro da meta' }}
+              <p v-if="auditoria.rub?.atualizadoEm" class="mt-auto border-t border-slate-100 pt-2 text-[0.6875rem] text-slate-400">
+                RUB às {{ new Date(auditoria.rub.atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}<template v-if="auditoria.rub.auditorias"> · {{ auditoria.rub.encerradas }} de {{ auditoria.rub.auditorias }} locais encerrados</template>
               </p>
             </router-link>
-            <div class="flex items-center gap-1 bg-slate-50/80 px-3 py-2">
-              <router-link :to="`/auditoria/${auditoria.id}`" class="mr-auto rounded-lg px-2 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50">
-                Abrir painel
-              </router-link>
+            <div class="absolute right-2 top-2">
               <UiMenu :acoes="acoesDaAuditoria(auditoria)" rotulo="" estilo="ferramenta" titulo="Ações da auditoria" />
             </div>
           </article>
@@ -1143,31 +1075,7 @@ const acoesDaAuditoria = a => [
 
       <!-- ===== Histórico por tipo ===== -->
       <template v-else>
-        <!-- Resumo do tipo -->
-        <div v-if="resumoTipo?.total" class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2fr)]">
-          <div class="rounded-xl bg-white p-4 shadow-sm">
-            <p class="text-xs font-semibold text-slate-500">Auditorias</p>
-            <p class="mt-1 text-2xl font-bold text-slate-900">{{ resumoTipo.total }}</p>
-            <p class="text-xs text-slate-500">{{ resumoTipo.fechadas }} fechadas</p>
-          </div>
-          <div class="rounded-xl bg-white p-4 shadow-sm">
-            <p class="text-xs font-semibold text-slate-500">Na meta</p>
-            <p class="mt-1 text-2xl font-bold" :class="(resumoTipo.taxaMeta ?? 100) < 70 ? 'text-amber-700' : 'text-emerald-700'">{{ resumoTipo.taxaMeta === null ? '—' : resumoTipo.taxaMeta.toFixed(0) + '%' }}</p>
-            <p class="text-xs text-slate-500">{{ resumoTipo.dentroMeta }} de {{ resumoTipo.fechadas }} fechadas</p>
-          </div>
-          <div class="rounded-xl bg-white p-4 shadow-sm">
-            <p class="text-xs font-semibold text-slate-500">Pendente médio</p>
-            <p class="mt-1 text-2xl font-bold" :class="(resumoTipo.mediaPendente ?? 0) > META ? 'text-red-700' : 'text-emerald-700'">{{ resumoTipo.mediaPendente === null ? '—' : resumoTipo.mediaPendente.toFixed(2) + '%' }}</p>
-            <p class="text-xs text-slate-500">Meta: até {{ META }}%</p>
-          </div>
-          <div class="col-span-2 rounded-xl bg-white p-4 shadow-sm lg:col-span-1">
-            <p class="text-xs font-semibold text-slate-500">Últimas {{ resumoTipo.serie.length }} · % pendente</p>
-            <SparklineMeta v-if="resumoTipo.serie.length > 1" class="mt-2" altura-classe="h-12" :pontos="resumoTipo.serie" :meta="META" @selecionar="p => router.push(`/auditoria/${p.id}`)" />
-            <p v-else class="mt-4 text-xs text-slate-400">Poucos dados para o gráfico.</p>
-          </div>
-        </div>
-
-        <UiTabela :id="`auditorias-historico-${abaAtiva}`" :key="abaAtiva" modo="lista" :titulo="`Auditorias de ${abaAtiva}`" :itens="linhasHistorico" :colunas="COLUNAS_HISTORICO" :atalhos="ATALHOS_HISTORICO" :ordem-inicial="{ chave: 'data', direcao: 'desc' }" agrupar-inicial="mes" chave-item="id" :tamanho-pagina="25" vazio="Nenhuma auditoria deste tipo." placeholder="Nº, data, situação...">
+        <UiTabela id="auditorias-historico" modo="lista" titulo="Histórico de auditorias" :itens="linhasHistorico" :colunas="COLUNAS_HISTORICO" :atalhos="ATALHOS_HISTORICO" :ordem-inicial="{ chave: 'data', direcao: 'desc' }" agrupar-inicial="mes" chave-item="id" :tamanho-pagina="25" vazio="Nenhuma auditoria." placeholder="Nº, data, tipo, situação...">
           <template #item="{ item: l }">
             <div class="group flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-blue-50/40 sm:flex-nowrap">
               <router-link :to="`/auditoria/${l.id}`" class="flex min-w-0 flex-1 items-center gap-4">
@@ -1176,7 +1084,7 @@ const acoesDaAuditoria = a => [
                 </span>
                 <div class="w-28 shrink-0">
                   <p class="text-sm font-bold text-slate-900">{{ formatarDataISO(l.data) }}</p>
-                  <p class="text-[0.6875rem] text-slate-500">#{{ l.id }} · {{ l.status }}</p>
+                  <p class="text-[0.6875rem] text-slate-500"><span class="font-semibold" :class="corTipo(l.tipo).texto || 'text-slate-600'">{{ l.tipo }}</span> · #{{ l.id }} · {{ l.status }}</p>
                 </div>
                 <!-- % pendente com barra relativa à meta (escala até 3x a meta) -->
                 <div class="hidden min-w-0 flex-1 md:block">
@@ -1195,8 +1103,8 @@ const acoesDaAuditoria = a => [
                 </div>
               </router-link>
               <div class="flex w-32 shrink-0 items-center justify-end gap-1">
-                <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" :class="l.meta === 'Na meta' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'">
-                  <i :class="l.meta === 'Na meta' ? 'fas fa-check' : 'fas fa-times'" class="text-[0.5625rem]"></i>{{ l.meta === 'Na meta' ? 'Meta' : 'Fora' }}
+                <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" :class="l.meta === 'Na meta' ? 'bg-emerald-50 text-emerald-700' : l.meta === 'Não conta' ? 'bg-slate-100 text-slate-500' : 'bg-red-50 text-red-700'">
+                  <i :class="l.meta === 'Na meta' ? 'fas fa-check' : l.meta === 'Não conta' ? 'fas fa-ban' : 'fas fa-times'" class="text-[0.5625rem]"></i>{{ l.meta === 'Na meta' ? 'Meta' : l.meta === 'Não conta' ? 'Cancelada' : 'Fora' }}
                 </span>
                 <UiMenu :acoes="acoesDaAuditoria(l.auditoria)" rotulo="" estilo="ferramenta" titulo="Ações da auditoria" />
               </div>

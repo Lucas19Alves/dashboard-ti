@@ -116,7 +116,8 @@ const colunasDados = computed(() => {
 // A aba fica na URL (?aba=mapa): recarregar ou compartilhar o link mantém a seção.
 const ABAS_VALIDAS = ['dashboard', 'mapa', 'usuarios', 'plano', 'dados', 'estatisticas', 'atencao']
 const abaAtiva = computed({
-  get: () => (ABAS_VALIDAS.includes(route.query.aba) ? route.query.aba : 'dashboard'),
+  // Estatísticas virou parte de Dados (links antigos com ?aba=estatisticas abrem Dados).
+  get: () => (route.query.aba === 'estatisticas' ? 'dados' : ABAS_VALIDAS.includes(route.query.aba) ? route.query.aba : 'dashboard'),
   set: valor => {
     const query = { ...route.query }
     if (valor === 'dashboard') delete query.aba
@@ -186,7 +187,6 @@ const abasDetalhes = computed(() => {
     { value: 'usuarios', label: 'Usuários', icon: 'fas fa-users', badge: usuarios || null },
     { value: 'plano', label: 'Plano e escala', icon: 'fas fa-list-check' },
     { value: 'dados', label: 'Dados', icon: 'fas fa-database' },
-    { value: 'estatisticas', label: 'Estatísticas', icon: 'fas fa-chart-bar' },
     // Aba de uso restrito: só aparece quando aberta pelo endereço (?aba=atencao).
     ...(abaAtiva.value === 'atencao' ? [{ value: 'atencao', label: 'Atenção', icon: 'fas fa-triangle-exclamation', badge: alertas || null, tom: 'alerta' }] : [])
   ]
@@ -1351,11 +1351,11 @@ const acoesCabecalho = computed(() => [
         </div>
       </div>
 
-      <!-- DADOS -->
-      <AbaDadosAuditoria v-if="abaAtiva === 'dados'" :auditoria="auditoria" :itens-lido-nao-pertence="itensLidoNaoPertence" @abrir-setor-local="abrirModalSetorLocal" :imprimir="handlePrintCard" />
-
-      <!-- ESTATÍSTICAS -->
-      <AbaEstatisticasAuditoria v-if="abaAtiva === 'estatisticas'" :setores="setoresComAnalise" :locais="locaisComAnalise" @abrir-setor-local="abrirModalSetorLocal" :imprimir="handlePrintCard" />
+      <!-- DADOS: setores e locais (antes "Estatísticas") e as listas de itens -->
+      <div v-if="abaAtiva === 'dados'" class="space-y-6">
+        <AbaEstatisticasAuditoria :setores="setoresComAnalise" :locais="locaisComAnalise" @abrir-setor-local="abrirModalSetorLocal" :imprimir="handlePrintCard" />
+        <AbaDadosAuditoria :auditoria="auditoria" :itens-lido-nao-pertence="itensLidoNaoPertence" @abrir-setor-local="abrirModalSetorLocal" :imprimir="handlePrintCard" />
+      </div>
     </div>
 
     <!-- ModalMetrica -->

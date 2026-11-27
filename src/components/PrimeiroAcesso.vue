@@ -203,13 +203,13 @@ const voltar = () => { if (passo.value > 0) passo.value-- }
               <p v-if="estadoPasta.erro" class="text-sm text-red-700">{{ estadoPasta.erro }}</p>
               <label v-if="!(estadoPasta.configurada && estadoPasta.permissao === 'granted')" class="flex items-start gap-2 text-xs text-slate-500">
                 <input v-model="backupManual" type="checkbox" class="mt-0.5 size-3.5 accent-blue-600">
-                <span>Não consigo escolher uma pasta neste computador. Vou fazer o backup à mão pelo botão <strong>Exportar</strong>, no Início.</span>
+                <span>Não consigo escolher uma pasta neste computador. Vou fazer o backup à mão pelo botão <strong>Exportar</strong>, em Configurações › Backup e dados.</span>
               </label>
             </template>
 
             <div v-else class="rounded-xl border border-slate-200 p-3 text-sm text-slate-700">
               <p class="font-semibold text-slate-900">Este navegador não grava backup em pasta</p>
-              <p class="mt-0.5">O backup automático funciona no <strong>Chrome</strong> ou no <strong>Edge</strong> do computador. Aqui, faça o backup à mão: no Início, em “Dados e backup”, clique em <strong>Exportar</strong> e guarde o arquivo no OneDrive ou na rede da loja.</p>
+              <p class="mt-0.5">O backup automático funciona no <strong>Chrome</strong> ou no <strong>Edge</strong> do computador. Aqui, faça o backup à mão: em Configurações (engrenagem) › Backup e dados, clique em <strong>Exportar</strong> e guarde o arquivo no OneDrive ou na rede da loja.</p>
             </div>
           </div>
 

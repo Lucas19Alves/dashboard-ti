@@ -13,6 +13,7 @@ const PASSOS = [
     resumo: 'O sistema transforma os dados do RUB (auditorias, validades, estoque e itens sem local) em listas, gráficos, relatórios e imagens para o time.',
     itens: [
       ['Menu de cima', 'Início, Auditorias, Análise, Vencimentos e Estoque. No celular, abra pelo botão de três linhas.'],
+      ['Cada coisa num lugar', 'Cada número aparece na tela do assunto dele (validades em Vencimentos, estoque em Estoque, tendências na Análise). Toda tela tem até 4 cartões; clique num cartão para ver os itens.'],
       ['Atualização pelo RUB', 'O jeito do dia a dia: abra o RUB, entre e clique em "Atualizar painel" na barra de favoritos. O painel se preenche sozinho (próximo passo do tutorial).'],
       ['Dados no navegador', 'Tudo fica salvo neste navegador, neste computador. Nada vai para a internet. Por isso, deixe o backup automático ligado (último passo do tutorial).'],
       ['Planilhas', 'Ainda dá para enviar planilhas à mão: exporte do RUB em .xlsx ou .csv e arraste para a tela certa. O sistema acha o cabeçalho sozinho.'],
@@ -39,15 +40,14 @@ const PASSOS = [
     titulo: 'Início',
     rota: '/',
     icone: 'fas fa-home',
-    resumo: 'O painel do dia: o que já foi feito, o que falta e o que precisa de atenção.',
+    resumo: 'O dia: o que fazer agora, a agenda da semana e a evolução das auditorias. Os números de cada assunto ficam na tela dele.',
     itens: [
-      ['Atualizar com o RUB', 'O passo a passo desenhado para atualizar o painel e o botão para arrastar até a barra de favoritos. Fica recolhido depois que o painel já foi atualizado no dia.'],
+      ['Atualizar com o RUB', 'Uma linha com a hora da última atualização e o botão Abrir o RUB. "Como atualizar" abre o passo a passo e o resultado de cada parte.'],
       ['Avisos do RUB', 'O que não veio na última atualização e por quê (ex.: sem acesso a uma tela). Dispense o aviso ou resolva e ele some.'],
+      ['O que fazer agora', 'A lista do dia, do mais urgente para o menos: vencidos a retirar, auditorias fora da meta, auditoria do dia, estoque e backup. Clique para ir direto.'],
       ['Agenda da semana', 'Mostra os tipos de auditoria de cada dia e a situação: na meta, fora da meta, em andamento, cancelada ou não criada. Clique para abrir ou criar.'],
       ['Evolução do % pendente', 'As últimas auditorias de cada tipo comparadas com a meta.'],
-      ['Saúde das validades', 'Setores mais críticos e itens mais urgentes da última planilha de vencimentos.'],
-      ['Últimas auditorias', 'Atalho para as auditorias mais recentes.'],
-      ['Dados e backup', 'Exportar e importar backup, e o espaço usado no navegador.']
+      ['Onde foi o resto', 'Validades estão em Vencimentos, problemas de estoque em Estoque, as últimas auditorias em Auditorias e o backup em Configurações (engrenagem).']
     ]
   },
   {
@@ -60,9 +60,10 @@ const PASSOS = [
       ['Calendário semanal', 'Escolha o dia (setas mudam a semana) e clique em Criar no tipo desejado, ou arraste a planilha.'],
       ['SKU total', 'Informe quantos itens deveriam ser auditados. É a base do % pendente. Pode ser corrigido depois no detalhe.'],
       ['Conferência da planilha', 'Antes de salvar, o sistema mostra o que encontrou e o que vale conferir. Confirme para salvar.'],
-      ['Em andamento', 'Cada auditoria aberta mostra quanto falta para a meta. Envie planilhas novas ao longo do dia para atualizar.'],
+      ['Cartões', 'Total, Ativas, Fechadas e Canceladas (o total é a soma das três). Médias e metas ficam na Análise.'],
+      ['Em andamento', 'Cada auditoria aberta mostra o % pendente com a barra da meta, quantos itens faltam e, se veio do RUB, a hora da atualização e quantos locais já encerraram. Clique no cartão para abrir; ações no ⋯.'],
       ['Fechar', 'Quando a contagem terminar, feche a auditoria. Ela vai para o histórico.'],
-      ['Histórico', 'Abas Etiqueta, Presença e Ruptura listam as auditorias por mês, com filtro por situação.'],
+      ['Histórico', 'Uma aba só com todas as auditorias, por mês. Filtre por tipo, situação (inclusive canceladas) ou meta.'],
       ['Ruptura', 'Continua a Presença da mesma semana: o local e o % por setor vêm da Presença.'],
       ['Cancelar', 'No menu ⋯ da auditoria: escolha o motivo (Problema sistêmico, Alinhado com liderança ou Falta de equipe). Ela fica no histórico, mas sai da meta, das médias e das análises. "Desfazer cancelamento" volta a contar.'],
       ['Coletores', 'A aba Coletores mostra cada coletor do RUB: logado, offline ou bloqueado.']
@@ -79,8 +80,7 @@ const PASSOS = [
       ['Mapa da loja', 'A planta da loja colorida por % pendente ou por leituras. Clique numa área para ver quem leu e os itens.'],
       ['Usuários', 'Pódio, leituras por hora, ritmo de cada pessoa e quem leu cada setor. Clique num nome para abrir a ficha.'],
       ['Plano e escala', 'Ações geradas dos pendentes (a fazer, em andamento, resolvida) e escala sugerida por setor.'],
-      ['Dados', 'A lista completa com busca, filtros por setor, local e usuário, CSV e impressão.'],
-      ['Estatísticas', 'Números por setor, local, fornecedor e situação.'],
+      ['Dados', 'Parcial por setor e por local e, embaixo, a lista completa dos itens com busca, filtros, CSV e impressão.'],
       ['Relatório', 'Gera o PDF da auditoria ou salva uma imagem quadrada para o WhatsApp.']
     ]
   },
@@ -104,7 +104,7 @@ const PASSOS = [
     resumo: 'Visão de várias auditorias juntas para ver tendências e reincidências.',
     itens: [
       ['Filtros', 'Período (30 dias a 12 meses ou datas), tipo, status e meta. Ficam lembrados neste navegador.'],
-      ['Visão geral', 'Indicadores comparados com o período anterior, destaques automáticos e gráfico mensal (clique num mês para filtrar).'],
+      ['Visão geral', 'Quatro indicadores comparados com o período anterior (o de Auditorias mostra também as canceladas, com o motivo), destaques automáticos e gráfico mensal.'],
       ['Setores e Usuários', 'Quantas vezes cada setor passou da meta e o ranking de leituras por pessoa.'],
       ['Mapa, Reincidência e Ruptura em valor', 'Onde os pendentes se repetem e quanto a ruptura custa.'],
       ['Auditorias', 'Lista com busca, CSV e comparação de duas auditorias lado a lado.'],
@@ -128,12 +128,13 @@ const PASSOS = [
     icone: 'fas fa-calendar-alt',
     resumo: 'Controle das validades a partir da planilha do sistema.',
     itens: [
-      ['Pelo RUB', 'A atualização traz as validades em risco do jeito que a loja tira o relatório (vencidas e a vencer, da primeira não confirmada até o fim do quadro Validade), além de tarefas de validade abertas e perda por vencimento.'],
+      ['Cartões', 'Vencidos, vencem hoje, em até 3 dias e tarefas de validade abertas. Clique para ver os itens. Quantos itens são monitorados aparece no subtítulo. As validades vêm do RUB do jeito que a loja tira o relatório (vencidas e a vencer).'],
       ['Importar à mão', 'Clique em Nova importação e envie a planilha de validades. A nova substitui a anterior.'],
-      ['Visão geral', 'Vencidos, que vencem hoje e em até 3 dias, com os itens mais urgentes.'],
+      ['Visão geral', 'Os cartões e os itens mais urgentes.'],
       ['Explorar', 'Filtre por setor, fornecedor, prazo ou busca. Exporte a lista filtrada em CSV.'],
-      ['Análise', 'Setores e fornecedores com mais itens críticos.'],
+      ['Análise', 'A tabela por setor e os fornecedores com mais itens críticos.'],
       ['Mapa e ruptura', 'Onde estão os itens perto de vencer e quais vencem no estoque enquanto faltam na gôndola.'],
+      ['Perdas', 'As baixas por vencimento ficam em Estoque › Perdas, junto com as outras baixas.'],
       ['Compartilhar', 'Relatório em PDF, CSV da lista filtrada e imagem quadrada para o WhatsApp.']
     ]
   },
@@ -143,12 +144,12 @@ const PASSOS = [
     icone: 'fas fa-boxes-stacked',
     resumo: 'Problemas de estoque a partir da planilha de estoque total da loja, cruzada com as auditorias de Presença e Ruptura, as validades e os não vinculados.',
     itens: [
-      ['Pelo RUB', 'Cartões com falta na gôndola (estoque no depósito), estoque negativo, itens sem venda e perdas dos últimos 30 dias. Clique para ver a lista. O estoque total também vem do RUB.'],
+      ['Cartões', 'Quatro, por tipo de ação: Não achados (reincidências e falta na gôndola), Saldo errado (estoque zerado e negativo), Parados e Sem local (não vinculados e nunca lidos). O número é de produtos distintos; clique para ver a divisão e abrir cada lista.'],
       ['Importar estoque total', 'Ou envie à mão o relatório de produtos com estoque do sistema (Código, Nome, Estoque, Dias sem venda...). Ele passa a ser a base: só entram os itens dele, com o estoque e os dias sem venda dele. Importe de novo para atualizar.'],
-      ['Visão geral', 'Quantos problemas há de cada tipo, os itens mais graves e os locais com mais problemas.'],
+      ['Visão geral', 'Os quatro cartões e os itens mais graves. "Ver por local, setor ou fornecedor" leva ao Onde agir.'],
       ['Estoque da loja', 'Todos os itens da planilha com local, situação na última auditoria, validade e problemas. Filtre por situação, setor e local e exporte em CSV. As subabas Insumos e Histórico ficam aqui.'],
       ['Histórico', 'Cada planilha importada vira uma foto do estoque. Veja se os parados e o valor parado sobem ou descem, a projeção para as próximas 4 semanas e quantos dias o estoque de cada item dura. Planilhas de dias anteriores também podem ser importadas.'],
-      ['Problemas', 'Reincidências, estoque zerado, parados, nunca lidos e não vinculados ficam agrupados em Problemas, cada um na sua subaba.'],
+      ['Problemas', 'Uma subaba para cada lista: reincidências, falta na gôndola, estoque zerado, estoque negativo, parados, nunca lidos e não vinculados.'],
       ['Reincidências', 'Itens com estoque que não são lidos há 14 dias ou mais (dá para mudar para 21, 30 ou 60). O diagnóstico diz se o item vende, se foi achado em outro local ou se o estoque provavelmente não existe.'],
       ['Estoque zerado', 'Itens lidos na gôndola com estoque zerado no sistema: falta lançar a entrada ou ajustar.'],
       ['Parados', 'Itens com estoque e 30+ dias sem venda, cruzados com as validades.'],
@@ -157,6 +158,7 @@ const PASSOS = [
       ['Filtros das listas', 'Toda tabela do sistema tem a mesma barra: busca, filtros rápidos por coluna, atalhos, Filtros (condições por qualquer coluna), Exibição (ordem, agrupamento e colunas), Mais (CSV e impressão) e paginação.'],
       ['Botões', 'Cada tela tem uma ação principal em destaque; as outras ficam em "⋯ Mais" (Dados, Exportar; Limpar sempre por último). Todas também aparecem na busca rápida (Ctrl+K), em "Nesta tela".'],
       ['Onde agir', 'Os problemas somados por local, setor ou fornecedor. Clique num número para ver os itens. Lista de conferência imprime os itens de cada local, na ordem dos corredores, para conferir na loja.'],
+      ['Perdas', 'Todas as baixas dos últimos 30 dias no RUB, por motivo (inclusive vencimento), e os produtos em locais fora da venda (troca, reserva, trânsito...).'],
       ['Consultar item', 'Busque um código ou nome para ver a ficha do produto em todas as auditorias.']
     ]
   },
@@ -205,18 +207,19 @@ const PASSOS = [
       ['Aparência', 'Tema claro ou escuro e tamanho do texto.'],
       ['Auditoria', 'Número da loja (usado pelo RUB), horário de início e fim das auditorias e a meta de % pendente.'],
       ['Relatórios', 'Orientação padrão da folha, nome da empresa e da unidade no cabeçalho e campos de assinatura.'],
-      ['Backup automático', 'Escolha uma pasta (ex.: OneDrive) e o sistema grava o backup sozinho.']
+      ['Backup e dados', 'Backup automático numa pasta (ex.: OneDrive), exportar, importar, último backup, espaço usado e proteção do armazenamento.']
     ]
   },
   {
     titulo: 'Backup e segurança',
-    rota: '/',
-    rotaTexto: 'Ir para Dados e backup',
+    acao: 'configuracoes',
+    abaConfiguracoes: 'dados',
+    rotaTexto: 'Abrir Configurações › Backup e dados',
     icone: 'fas fa-shield-halved',
     resumo: 'Como os dados ficam só neste navegador, o backup é o que protege o histórico.',
     itens: [
-      ['Backup automático', 'Configurado no primeiro acesso ou em Dados e backup: escolha uma pasta do OneDrive ou da rede e permita editar os arquivos. O painel grava dashboard-loja-backup.json.gz sozinho. Ao reabrir o navegador, clique em "Permitir acesso" se ele pedir.'],
-      ['Exportar backup', 'No Início (Dados e backup) ou na busca rápida. Gera um arquivo .json.gz com tudo.'],
+      ['Backup automático', 'Configurado no primeiro acesso ou em Configurações › Backup e dados: escolha uma pasta do OneDrive ou da rede e permita editar os arquivos. O painel grava dashboard-loja-backup.json.gz sozinho. Ao reabrir o navegador, clique em "Permitir acesso" se ele pedir.'],
+      ['Exportar backup', 'Em Configurações › Backup e dados ou na busca rápida. Gera um arquivo .json.gz com tudo.'],
       ['Importar backup', 'Recupera tudo em outro computador ou depois de limpar o navegador. Substitui os dados atuais.'],
       ['Lembrete', 'O sistema avisa quando há mudanças sem backup ou quando faz 7 dias sem backup.'],
       ['Instalar app', 'Quando o navegador permitir, o botão "Instalar app" abre o sistema em janela própria e funciona sem internet.'],
@@ -233,7 +236,7 @@ const ir = (i) => { atual.value = Math.max(0, Math.min(PASSOS.length - 1, i)) }
 const abrirPagina = () => {
   if (passo.value.acao === 'configuracoes') {
     fechar()
-    window.dispatchEvent(new CustomEvent('abrir-configuracoes'))
+    window.dispatchEvent(new CustomEvent('abrir-configuracoes', { detail: passo.value.abaConfiguracoes || 'aparencia' }))
     return
   }
   if (!passo.value.rota) return
