@@ -104,7 +104,9 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
         return 'semAcesso'
       }
       ciclo.falhas.push(item.rotulo || item.chave)
-      avisar(`Não deu para buscar: ${item.rotulo || item.chave}`, m.mensagem || 'Erro no RUB.')
+      // Coletor de versão anterior ainda aberto no RUB: não conhece o pedido.
+      const desatualizado = /pedido desconhecido/i.test(m.mensagem || '')
+      avisar(`Não deu para buscar: ${item.rotulo || item.chave}`, desatualizado ? 'O coletor aberto no RUB é de uma versão anterior do painel. Recarregue a página do RUB (F5) e clique no botão de atalho de novo.' : (m.mensagem || 'Erro no RUB.'))
       return 'falhou'
     }
     const vazio = m.tipo === MSG.DADOS && m.vazio
@@ -205,6 +207,12 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
           ciclo.falhas.push(m.item?.rotulo || chave)
           avisar(`Erro ao aplicar: ${m.item?.rotulo || chave}`, String(e?.message || e))
           final = 'falhou'
+        }
+        // Deu certo agora: some o aviso de falha que esse item tinha deixado antes.
+        if (final === 'concluido') {
+          const rotulo = m.item?.rotulo || chave
+          rub.dispensarAviso(`falha|Não deu para buscar: ${rotulo}`)
+          rub.dispensarAviso(`falha|Erro ao aplicar: ${rotulo}`)
         }
         marcar(chave, final, `${m.item?.rotulo || chave}: ${final === 'concluido' ? 'concluído' : final === 'semAcesso' ? 'sem acesso' : 'falhou'}`)
       }
