@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiModal from '../components/ui/UiModal.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
+import StatCard from '../components/ui/StatCard.vue'
 import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/listaAuditorias'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { blocoBarras, blocoColunas, blocoDestaques, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
@@ -86,6 +87,23 @@ const passaFiltrosNaoTemporais = (a) => {
 
 const auditoriasBase = computed(() => (store.auditoriasValidas || []))
 const auditoriasFiltradas = computed(() => auditoriasBase.value.filter(a => dentroDoIntervalo(a, intervalo.value) && passaFiltrosNaoTemporais(a)))
+// Canceladas do período (e do tipo escolhido): ficam fora dos resultados, mas aparecem aqui com o motivo.
+const canceladasPeriodo = computed(() => (store.auditorias || []).filter(a => a?.cancelamento && dentroDoIntervalo(a, intervalo.value) && (filtros.tipo === 'todos' || a.tipo === filtros.tipo)))
+const canceladasPorMotivo = computed(() => {
+  const m = {}
+  for (const a of canceladasPeriodo.value) { const k = a.cancelamento.motivo || 'Sem motivo'; m[k] = (m[k] || 0) + 1 }
+  return Object.entries(m).sort((x, y) => y[1] - x[1]).map(([motivo, n]) => ({ motivo, n }))
+})
+const linhasCanceladas = computed(() => linhasDoCartao(canceladasPeriodo.value).map((l) => {
+  const c = canceladasPeriodo.value.find(a => a.id === l.id)?.cancelamento || {}
+  return { ...l, motivo: c.motivo || 'Sem motivo' }
+}))
+const COLUNAS_CANCELADAS = [
+  { chave: 'data', titulo: 'Data', formato: v => formatarDataBR(v) },
+  { chave: 'tipo', titulo: 'Tipo' },
+  { chave: 'motivo', titulo: 'Motivo' },
+  { chave: 'origem', titulo: 'Origem' }
+]
 // Indicador clicado: abre as auditorias do período que formam o número.
 const kpiAberto = ref(null)
 const EXPLICACAO_KPI = {
@@ -408,7 +426,13 @@ const gerarRelatorioPDF = () => {
           ],
           linhas: tipos.value
         }),
-        comparacaoAnterior
+        comparacaoAnterior,
+        canceladasPeriodo.value.length ? blocoTabela({
+          titulo: `Auditorias canceladas no período (${canceladasPeriodo.value.length})`,
+          subtitulo: 'Não entram nos números deste relatório.',
+          colunas: [{ chave: 'data', titulo: 'Data', format: v => formatarDataBR(v) }, { chave: 'tipo', titulo: 'Tipo' }, { chave: 'motivo', titulo: 'Motivo' }],
+          linhas: linhasCanceladas.value
+        }) : ''
       ].filter(Boolean).join('') },
       { id: 'setores', titulo: `Setores (${setoresOrd.length})`, descricao: `Ordenados pelo % pendente. "Acima da meta" = em quantas auditorias passou de ${META}%.`, novaPagina: true, gerar: () => [
         reincidentes.length ? `<div class="secao painel"><h2>Setores reincidentes (acima da meta em metade ou mais das auditorias)</h2><div class="chips">${reincidentes.map(s => `<span>${escapeHtml(s.setor)} · ${s.acimaDaMeta}/${s.auditorias}</span>`).join('')}</div></div>` : '',
@@ -571,7 +595,7 @@ const acoesCabecalho = computed(() => [
     </section>
 
     <!-- KPIs com comparação ao período anterior -->
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <button v-for="k in kpis" :key="k.titulo" type="button" class="ui-card ui-card-hover p-4 text-left" :aria-label="`${k.titulo}: ${k.valor}. Ver as auditorias`" @click="kpiAberto = k">
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs font-semibold text-slate-500">{{ k.titulo }}</p>
@@ -585,6 +609,20 @@ const acoesCabecalho = computed(() => [
         </p>
         <span class="mt-2 flex items-center gap-1 text-[0.6875rem] font-semibold text-blue-700 opacity-70">Ver as auditorias<i class="fas fa-chevron-right text-[0.5625rem]" aria-hidden="true"></i></span>
       </button>
+      <StatCard
+        class="col-span-2 md:col-span-1"
+        title="Canceladas"
+        :value="canceladasPeriodo.length"
+        :description="canceladasPorMotivo.length ? canceladasPorMotivo.map(c => `${c.n} ${c.motivo.toLowerCase()}`).join(' · ') : 'Nenhuma no período.'"
+        icon="fas fa-ban"
+        :tone="canceladasPeriodo.length ? 'amber' : 'green'"
+        explicacao="Auditorias canceladas no período e no tipo escolhidos. Ficam no histórico, mas não entram nos números desta página (meta, médias, gráficos e rankings)."
+        :detalhes="canceladasPorMotivo.map(c => ({ rotulo: c.motivo, valor: c.n }))"
+        :itens="linhasCanceladas"
+        :colunas="COLUNAS_CANCELADAS"
+        :facetas="[{ chave: 'tipo', titulo: 'Tipo' }, { chave: 'motivo', titulo: 'Motivo' }]"
+        :ao-clicar-item="l => router.push(`/auditoria/${l.id}`)"
+      />
     </div>
     <UiModal v-if="kpiAberto" :title="kpiAberto.titulo" :subtitle="`${kpiAberto.valor} · ${kpiAberto.detalhe}`" width="max-w-6xl" @close="kpiAberto = null">
       <div class="space-y-4">

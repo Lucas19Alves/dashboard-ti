@@ -1,5 +1,5 @@
 /* Coletor do RUB para o painel da loja (protocolo em src/rub/protocolo.js).
-   Roda DENTRO da página do RUB já logada, carregado pelo favorito "Atualizar painel".
+   Roda DENTRO da página do RUB já logada, carregado pelo botão de atalho "Atualizar painel".
    Só lê: abre telas, lista registros e gera os mesmos relatórios/planilhas dos botões do RUB.
    Nunca chama ações que alteram dados (encerrar auditoria, gerar tarefa/etiqueta, vincular...).
    O painel decide o que buscar; aqui só se busca e se entrega por postMessage. */
@@ -9,7 +9,7 @@
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
-  // Clicou no favorito de novo nesta mesma aba: reaproveita o coletor que já está rodando.
+  // Clicou no botão de atalho de novo nesta mesma aba: reaproveita o coletor que já está rodando.
   if (window.__coletorRUB) { window.__coletorRUB.reativar(); return }
 
   var estado = {
@@ -38,7 +38,7 @@
 
   async function garantirToken () {
     for (var i = 0; i < 60 && !estado.token; i++) await esperar(250)
-    if (!estado.token) throw ErroColeta('Não achei a sessão do RUB. Entre no RUB e clique no favorito de novo.', 'sessao')
+    if (!estado.token) throw ErroColeta('Não achei a sessão do RUB. Entre no RUB e clique no botão de atalho de novo.', 'sessao')
   }
 
   async function req (caminho, corpo) {
@@ -50,7 +50,7 @@
       var r = await fetch('/rest/' + caminho, { method: 'POST', headers: headers, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: controle.signal })
       var j = await r.json()
       if (Array.isArray(j) && j.some(function (x) { return x.tipo === 'LOGOUT' || (x.tipo === 'ERROR' && /401|sess/i.test(String(x.error))) })) {
-        throw ErroColeta('A sessão do RUB expirou. Entre no RUB de novo e clique no favorito.', 'sessao')
+        throw ErroColeta('A sessão do RUB expirou. Entre no RUB de novo e clique no botão de atalho.', 'sessao')
       }
       var erro = Array.isArray(j) && j.find(function (x) { return x.tipo === 'ERROR' })
       if (erro) {
@@ -302,7 +302,7 @@
     var repetir = setInterval(tentar, 700)
     try {
       var m = await pronto
-      if (m.versao !== PROTOCOLO) throw ErroColeta('O painel foi atualizado. Recarregue a página do RUB e clique no favorito de novo.', 'versao')
+      if (m.versao !== PROTOCOLO) throw ErroColeta('O painel foi atualizado. Recarregue a página do RUB e clique no botão de atalho de novo.', 'versao')
       estado.config = Object.assign({}, estado.config, m.config || {})
     } finally { clearInterval(repetir) }
   }
@@ -477,6 +477,6 @@
     if (!estado.alvo) mostrar('O navegador bloqueou a janela do painel. Clique em "Abrir painel".', null, 'erro')
     else ciclo()
   }).catch(function () {
-    alert('O favorito "Atualizar painel" só funciona com o RUB aberto e logado.')
+    alert('O botão de atalho "Atualizar painel" só funciona com o RUB aberto e logado.')
   })
 })()

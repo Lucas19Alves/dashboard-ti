@@ -237,8 +237,8 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
     }
     if (m.tipo === MSG.RESUMO) {
       if (m.versao !== VERSAO_PROTOCOLO) {
-        responder({ tipo: MSG.ERRO, mensagem: 'O painel foi atualizado. Recarregue a página do RUB e clique no favorito de novo.' })
-        rub.atualizarColeta({ estado: 'erro', texto: 'Versões diferentes do coletor e do painel. Recarregue a página do RUB e clique no favorito de novo.' })
+        responder({ tipo: MSG.ERRO, mensagem: 'O painel foi atualizado. Recarregue a página do RUB e clique no botão de atalho de novo.' })
+        rub.atualizarColeta({ estado: 'erro', texto: 'Versões diferentes do coletor e do painel. Recarregue a página do RUB e clique no botão de atalho de novo.' })
         return
       }
       grupos = agruparAuditoriasRub(m)

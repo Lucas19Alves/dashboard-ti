@@ -61,7 +61,7 @@ export const enderecoRub = numero => {
 // logo após um clique) e carrega o coletor deste mesmo endereço do painel.
 export const montarFavorito = (origemPainel) => {
   const origem = String(origemPainel || '').replace(/\/+$/, '')
-  if (!/^https?:\/\/[^\s'"\\]+$/.test(origem)) throw new Error('Endereço do painel inválido para o favorito.')
+  if (!/^https?:\/\/[^\s'"\\]+$/.test(origem)) throw new Error('Endereço do painel inválido para o botão de atalho.')
   const codigo = `(()=>{var p='${origem}';var w=window.open(p+'/?${PARAMETRO_RECEBER}=1','${NOME_JANELA_PAINEL}');window.__painelRUB=w;var s=document.createElement('script');s.src=p+'${CAMINHO_COLETOR}?v='+Date.now();s.setAttribute('data-painel',p);document.body.appendChild(s)})()`
   return `javascript:${codigo}`
 }

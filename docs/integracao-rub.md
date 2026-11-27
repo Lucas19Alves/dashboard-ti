@@ -22,7 +22,7 @@ e os números bateram com os do próprio RUB.
 | Filtros | Mesmo formato da tela. Operadores: 1 igual, 2 diferente, 3 maior que, 4 menor que, 5 maior ou igual, 6 menor ou igual. Exige a ordenação como texto (`"DATA_HORA_INI desc"`) e a lista de colunas, senão a resposta vem vazia. |
 | Planilhas | O botão gera o arquivo e devolve um link `rest/file/<código>/<nome>.xlsx` **de uso único**. Baixar pela API não abre janela de download. |
 | CORS | `Access-Control-Allow-Origin: *`, aceitando o cabeçalho de login. |
-| CSP | Nenhuma: a página do RUB aceita script carregado de fora (favorito ou extensão). |
+| CSP | Nenhuma: a página do RUB aceita script carregado de fora (botão de atalho ou extensão). |
 
 ## O que o painel usa hoje × de onde vem no RUB
 
@@ -94,7 +94,7 @@ o pacote à aba do painel.
 
 | Opção | Como o usuário usa | Prós | Contras |
 |---|---|---|---|
-| **A. Favorito "Atualizar painel"** (recomendada) | Loga no RUB e clica no favorito. O favorito carrega o coletor hospedado no próprio painel, mostra o progresso e abre o painel já recebendo os dados (`postMessage`). | Nada para instalar; funciona em qualquer loja; atualizar o coletor é só publicar o painel | Criar o favorito uma vez por computador; o painel precisa ser aberto no clique (senão o navegador bloqueia a janela) |
+| **A. Botão de atalho "Atualizar painel"** (na barra de favoritos) (recomendada) | Loga no RUB e clica no botão de atalho. O botão carrega o coletor hospedado no próprio painel, mostra o progresso e abre o painel já recebendo os dados (`postMessage`). | Nada para instalar; funciona em qualquer loja; atualizar o coletor é só publicar o painel | Criar o favorito uma vez por computador; o painel precisa ser aberto no clique (senão o navegador bloqueia a janela) |
 | **B. Favorito + arquivo** | Igual à A, mas baixa um `.json.gz` (4 MB) que é importado no painel | Mais simples de construir; funciona até sem internet no momento | Um passo manual a mais; abre janela de download |
 | **C. Extensão do navegador** (própria ou Tampermonkey) | Instala uma vez; atualiza sozinho sempre que o RUB estiver aberto | Totalmente automático com o RUB aberto | Instalação pode ser bloqueada pela política da empresa |
 | **D. Coletor agendado sem navegador** (PC da loja) | Um script no Agendador do Windows faz login sozinho e envia para a nuvem (Vercel Blob, como no link por loja) | Sem ninguém abrir nada; base para o painel regional | Precisa guardar usuário/senha de um login do RUB; **login por API ainda não testado**; precisa de um PC sempre ligado |
@@ -121,7 +121,7 @@ por proteção de dados. Ele está guardado intacto no ramo local `reserva/link-
 
 ## Implementação (26/11/2026, ramo integracao-rub)
 
-Escolhida a **opção A contínua**: um clique no favorito por dia; depois o coletor continua rodando na aba do RUB e
+Escolhida a **opção A contínua**: um clique no botão de atalho por dia; depois o coletor continua rodando na aba do RUB e
 atualiza o painel a cada 30 minutos enquanto as duas abas estiverem abertas.
 
 ### Como funciona

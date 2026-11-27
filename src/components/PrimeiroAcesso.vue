@@ -233,10 +233,10 @@ const voltar = () => { if (passo.value > 0) passo.value-- }
                 <div class="text-sm text-slate-700">
                   <p class="font-semibold text-slate-900">Arraste este botão até a barra</p>
                   <div class="mt-2 flex flex-wrap items-center gap-3">
-                    <a v-if="favorito" data-foco :href="favorito" class="inline-flex cursor-grab items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm active:cursor-grabbing" title="Arraste até a barra de favoritos" @click.prevent="avisarArrastar"><i class="fas fa-grip-vertical text-xs" aria-hidden="true"></i>Atualizar painel</a>
+                    <a v-if="favorito" data-foco :href="favorito" class="inline-flex cursor-grab items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm active:cursor-grabbing" title="Arraste até a barra de favoritos" @click.prevent="avisarArrastar"><i class="fas fa-grip-vertical text-xs" aria-hidden="true"></i>🔄 Atualizar painel</a>
                     <button type="button" class="text-xs font-semibold text-blue-700 hover:underline" @click="copiar">{{ copiado ? 'Copiado' : 'Não deu para arrastar? Copiar' }}</button>
                   </div>
-                  <p class="mt-2 text-xs text-slate-500">Se copiou: clique com o botão direito na barra de favoritos, escolha “Adicionar página”, dê o nome <strong>Atualizar painel</strong> e cole no campo do endereço.</p>
+                  <p class="mt-2 text-xs text-slate-500">Se copiou: clique com o botão direito na barra de favoritos, escolha “Adicionar página”, dê o nome <strong>🔄 Atualizar painel</strong> (o símbolo vira o ícone do botão) e cole no campo do endereço.</p>
                 </div>
               </li>
               <li class="flex gap-3 rounded-xl border border-slate-200 p-3">

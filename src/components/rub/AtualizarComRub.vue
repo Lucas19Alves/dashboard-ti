@@ -167,14 +167,14 @@ const avisarArrastar = () => auditorias.addToast('Arraste este botão até a bar
                   class="inline-flex cursor-grab items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm active:cursor-grabbing"
                   title="Arraste até a barra de favoritos"
                   @click.prevent="avisarArrastar"
-                ><i class="fas fa-grip-vertical text-[0.625rem]" aria-hidden="true"></i>Atualizar painel</a>
+                ><i class="fas fa-grip-vertical text-[0.625rem]" aria-hidden="true"></i>🔄 Atualizar painel</a>
                 <i class="fas fa-arrow-up text-slate-400" aria-hidden="true"></i>
                 <button type="button" class="text-xs font-semibold text-blue-700 hover:underline" @click="copiarFavorito">{{ copiado ? 'Copiado' : 'Não deu para arrastar? Copiar' }}</button>
               </div>
             </div>
           </div>
         </div>
-        <p class="mt-3 text-xs text-slate-500">Se copiou: clique com o botão direito na barra de favoritos, escolha “Adicionar página”, dê o nome <strong>Atualizar painel</strong> e cole no campo do endereço.</p>
+        <p class="mt-3 text-xs text-slate-500">Se copiou: clique com o botão direito na barra de favoritos, escolha “Adicionar página”, dê o nome <strong>🔄 Atualizar painel</strong> (o símbolo vira o ícone do botão) e cole no campo do endereço.</p>
       </div>
 
       <p class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">

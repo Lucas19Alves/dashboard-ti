@@ -26,7 +26,7 @@ const PASSOS = [
     icone: 'fas fa-rotate',
     resumo: 'Um botão na barra de favoritos traz os dados do RUB para o painel. O RUB é a fonte verdadeira; o painel só lê, nada é alterado lá.',
     itens: [
-      ['Uma vez por computador', 'Mostre a barra de favoritos (Ctrl + Shift + B) e arraste o botão "Atualizar painel" do Início (ou do primeiro acesso) até ela.'],
+      ['Uma vez por computador', 'Mostre a barra de favoritos (Ctrl + Shift + B) e arraste o botão de atalho "🔄 Atualizar painel" do Início (ou do primeiro acesso) até ela. O 🔄 vira o ícone dele na barra.'],
       ['Todo dia', 'Abra o RUB, entre com o seu usuário e clique em "Atualizar painel". O painel abre numa janela própria.'],
       ['Sozinho a cada 30 minutos', 'Deixe o RUB e o painel abertos: o painel se atualiza sozinho. As outras abas do painel acompanham.'],
       ['Andamento', 'Um quadro no canto da tela mostra cada parte: Auditorias, Estoque, Validades, Não vinculados... com pendente, buscando ou concluído.'],

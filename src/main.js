@@ -49,7 +49,7 @@ demo.then(() => Promise.all([
 ])).finally(() => {
   app.mount('#app')
   iniciarBackupAutomatico()
-  // Aberto pelo favorito "Atualizar painel" (aba do RUB): passa a receber os dados do RUB.
+  // Aberto pelo botão de atalho "Atualizar painel" (aba do RUB): passa a receber os dados do RUB.
   // Só no `npm run dev`: com ?rubteste o painel também aceita estar num quadro dentro da página do RUB
   // (para testar o fluxo inteiro num navegador que abre janelas novas na mesma aba).
   const embutidoTeste = import.meta.env.DEV && window.parent !== window && new URLSearchParams(location.search).has('rubteste')
