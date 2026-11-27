@@ -160,6 +160,6 @@ atualiza o painel a cada 30 minutos enquanto as duas abas estiverem abertas.
 ### Testar localmente
 - Rodar `npm run dev` e abrir `http://localhost:5173` no Chrome ou Edge: o botão do bloco "Atualizar com o RUB" já aponta
   para o endereço local. Arrastar para a barra de favoritos, abrir o RUB, entrar e clicar.
-- O navegador integrado do Claude abre janelas novas na mesma aba; para ele há o modo de teste `?rubteste` (só no
+- Para navegadores embutidos que abrem janelas novas na mesma aba há o modo de teste `?rubteste` (só no
   `npm run dev`), em que o painel aceita estar num quadro dentro da página do RUB.
 

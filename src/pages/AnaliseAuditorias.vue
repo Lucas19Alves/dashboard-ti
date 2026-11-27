@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiModal from '../components/ui/UiModal.vue'
 import UiListaItens from '../components/ui/UiListaItens.vue'
+import InsightsTela from '../components/InsightsTela.vue'
 import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/listaAuditorias'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { blocoBarras, blocoColunas, blocoDestaques, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
@@ -622,6 +623,8 @@ const acoesCabecalho = computed(() => [
         </section>
       </div>
     </UiModal>
+
+    <InsightsTela tela="auditorias" />
 
     <UiTabs v-model="aba" :items="abas" sticky />
 

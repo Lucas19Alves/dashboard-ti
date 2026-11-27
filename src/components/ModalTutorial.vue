@@ -44,7 +44,8 @@ const PASSOS = [
     itens: [
       ['Atualizar com o RUB', 'Uma linha com a hora da última atualização e o botão Abrir o RUB. "Como atualizar" abre o passo a passo e o resultado de cada parte.'],
       ['Avisos do RUB', 'O que não veio na última atualização e por quê (ex.: sem acesso a uma tela). Dispense o aviso ou resolva e ele some.'],
-      ['O que fazer agora', 'A lista do dia, do mais urgente para o menos: vencidos a retirar, auditorias fora da meta, auditoria do dia, estoque e backup. Clique para ir direto.'],
+      ['O que fazer agora', 'A lista do dia, do mais urgente para o menos: vencidos a retirar, auditorias fora da meta, auditoria do dia, o que vai vencer antes de vender, o que vai faltar, estoque e backup. Clique para ir direto.'],
+      ['Resumo da semana', 'Em Mais: relatório desta semana contra a anterior (auditorias, perdas, validades, estoque), as previsões com o acerto e a previsão da próxima Presença.'],
       ['Agenda da semana', 'Mostra os tipos de auditoria de cada dia e a situação: na meta, fora da meta, em andamento, cancelada ou não criada. Clique para abrir ou criar.'],
       ['Evolução do % pendente', 'As últimas auditorias de cada tipo comparadas com a meta.'],
       ['Onde foi o resto', 'Validades estão em Vencimentos, problemas de estoque em Estoque, as últimas auditorias em Auditorias e o backup em Configurações (engrenagem).']
@@ -159,7 +160,23 @@ const PASSOS = [
       ['Botões', 'Cada tela tem uma ação principal em destaque; as outras ficam em "⋯ Mais" (Dados, Exportar; Limpar sempre por último). Todas também aparecem na busca rápida (Ctrl+K), em "Nesta tela".'],
       ['Onde agir', 'Os problemas somados por local, setor ou fornecedor. Clique num número para ver os itens. Lista de conferência imprime os itens de cada local, na ordem dos corredores, para conferir na loja.'],
       ['Perdas', 'Todas as baixas dos últimos 30 dias no RUB, por motivo (inclusive vencimento), e os produtos em locais fora da venda (troca, reserva, trânsito...).'],
-      ['Consultar item', 'Busque um código ou nome para ver a ficha do produto em todas as auditorias.']
+      ['Consultar item', 'Busque um código ou nome para ver a ficha do produto: onde ele está (sem local, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia e a linha do tempo com entradas, vendas, quedas, auditorias e validades.']
+    ]
+  },
+  {
+    titulo: 'Previsões e alertas',
+    rota: '/estoque',
+    icone: 'fas fa-wand-magic-sparkles',
+    resumo: 'O painel avisa o que está para acontecer, sempre dizendo em que se baseia. Tudo é calculado neste navegador; nenhum dado sai dele.',
+    itens: [
+      ['De onde vem', 'Das fotos diárias do estoque (cada atualização pelo RUB guarda uma), das auditorias, das validades e das baixas do RUB. Quanto mais dias de fotos, melhores as previsões.'],
+      ['Vai faltar', 'Itens que vendem todo dia e cujo estoque acaba em até 3 dias. Confirme pedido ou transferência.'],
+      ['Vence antes de vender', 'No ritmo atual de venda sobra estoque na data da validade. Rebaixe ou exponha na frente agora.'],
+      ['Saiu sem venda', 'O estoque caiu sem venda e sem compra: perda, troca, ajuste ou furto que não aparece nas baixas.'],
+      ['Próxima Presença', 'Setores que, pela média e tendência das últimas Presenças, devem passar da meta. Reforce a equipe neles.'],
+      ['Fora do normal', 'Setor com pendência muito acima do normal dele, ou perdas da semana bem acima das semanas anteriores.'],
+      ['Acerto', 'Cada previsão é guardada e conferida depois. O alerta mostra quanto ela acertou até agora; com poucas conferidas, a confiança aparece como "poucos dados".'],
+      ['Onde ver', 'Até 3 alertas no topo de Estoque, Vencimentos e Análise; clique para ver os itens. O Início traz as previsões em "O que fazer agora" e o "Resumo da semana" (em Mais) junta tudo num relatório.']
     ]
   },
   {

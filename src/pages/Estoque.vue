@@ -23,6 +23,7 @@ import ImportarEstoqueTotal from '../components/estoque/ImportarEstoqueTotal.vue
 import UiModal from '../components/ui/UiModal.vue'
 import { COLUNAS_MOVIMENTACAO_RUB, COLUNAS_PRODUTO_RUB, brl, useListasRub } from '../composables/useListasRub'
 import StatCard from '../components/ui/StatCard.vue'
+import InsightsTela from '../components/InsightsTela.vue'
 import { useRubStore } from '../stores/rubStore'
 import { formatarData, formatarDataHora } from '../utils/data'
 
@@ -297,6 +298,7 @@ const relatorioGeral = () => abrirRelatorio({
         <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo">
           <StatCard v-for="c in cartoes" :key="c.rotulo" :title="c.rotulo" :value="int(c.valor)" :description="c.nota" :icon="c.icone" :tone="c.valor ? c.tom : 'green'" @abrir="abrirCartao(c)" />
         </section>
+        <InsightsTela tela="estoque" />
         <UiModal v-if="cartaoAberto" :title="cartaoAberto.rotulo" :subtitle="`${int(cartaoAberto.valor)} produtos distintos`" width="max-w-lg" @close="cartaoAberto = null">
           <p class="mb-3 text-sm text-slate-600">{{ cartaoAberto.explicacao }} Um item que está nas duas listas conta uma vez no total.</p>
           <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200">

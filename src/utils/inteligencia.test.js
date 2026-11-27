@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import {
+  anomaliaDePerdas, anomaliasDeSetor, conferirPrevisao, diagnosticoDoItem, etapaDoItem, linhaDoTempo, movimentoEntreFotos,
+  perdasSemExplicacao, previsaoPerdaDoMes, previsaoProximaAuditoria, previsaoVenceAntes, taxaDeAcerto, vendaDiaria
+} from './inteligencia'
+
+// Fotos de um item: estoque (e), dias sem venda (d), última compra (u)
+const f = (data, e, d, u = '2026-11-01') => ({ data, e, d, u })
+
+describe('movimento entre fotos', () => {
+  it('separa venda, compra e queda sem venda', () => {
+    expect(movimentoEntreFotos(f('2026-11-01', 10, 0), f('2026-11-02', 7, 0), 1)).toMatchObject({ vendeu: true, quedaSemVenda: 0 })
+    expect(movimentoEntreFotos(f('2026-11-01', 10, 3), f('2026-11-03', 6, 5), 2)).toMatchObject({ vendeu: false, quedaSemVenda: 4 })
+    expect(movimentoEntreFotos(f('2026-11-01', 2, 0), f('2026-11-02', 20, 0, '2026-11-02'), 1)).toMatchObject({ comprou: true, quedaSemVenda: 0 })
+  })
+  it('venda diária só com intervalos de venda (sem compra nem queda sem venda)', () => {
+    const fotos = [f('2026-11-01', 30, 0), f('2026-11-03', 26, 0), f('2026-11-05', 22, 0), f('2026-11-06', 40, 0, '2026-11-06')]
+    expect(vendaDiaria(fotos)).toEqual({ venda: 2, dias: 4 })
+  })
+})
+
+describe('linha do tempo e diagnóstico', () => {
+  it('monta eventos de estoque, auditoria e validade em ordem', () => {
+    const ev = linhaDoTempo({
+      fotosItem: [f('2026-11-01', 10, 3), f('2026-11-03', 6, 5), f('2026-11-04', 30, 0, '2026-11-04')],
+      auditorias: [{ data: '2026-11-02', tipo: 'Presença', situacao: 'pendente', local: 'G05A', auditoriaId: 1 }],
+      validades: [{ _validadeISO: '2026-11-20', _estoque: 12 }],
+      hoje: '2026-11-10'
+    })
+    expect(ev.map(e => e.tipo)).toEqual(['validade', 'entrada', 'queda', 'auditoria'])
+    expect(ev[0].futuro).toBe(true)
+  })
+  it('acha onde o item travou', () => {
+    const fotosItem = [f('2026-11-01', 40, 0), f('2026-11-08', 26, 0), f('2026-11-15', 12, 0)]
+    const diag = diagnosticoDoItem({
+      t: { codigo: '1', estoque: 12, diasSemVenda: 0, ultimaCompra: '2026-11-01' },
+      r: { codigo: '1', situacao: 'pendente', seguidasSemLeitura: 2 },
+      fotosItem,
+      validades: [{ _codigo: '1', _validadeISO: '2026-11-30', _estoque: 12 }],
+      hoje: '2026-11-16'
+    }).map(d => d.regra)
+    expect(diag).toContain('nao-achado')
+    expect(diag).not.toContain('vence-antes') // vende 2/dia: 12 un. acabam antes de 30/11
+    const zero = diagnosticoDoItem({ t: { codigo: '2', estoque: 0 }, r: { codigo: '2', situacao: 'lidoSemEstoque', semEstoqueVezes: 2, ultimaLeitura: '2026-11-15' }, hoje: '2026-11-16' })
+    expect(zero[0].regra).toBe('gondola-sem-sistema')
+    const deposito = diagnosticoDoItem({ t: { codigo: '3', estoque: 50, ultimaCompra: '2026-11-14' }, faltaGondola: new Set(['3']), hoje: '2026-11-16' })
+    expect(deposito[0].regra).toBe('chegou-nao-subiu')
+    expect(etapaDoItem({ t: { codigo: '3', estoque: 50 }, faltaGondola: new Set(['3']) }).etapa).toBe('deposito')
+  })
+})
+
+describe('perdas sem explicação', () => {
+  it('soma as quedas sem venda e sem compra de cada item, com o valor pelo custo', () => {
+    const fotos = [
+      { data: '2026-11-01', itens: [{ c: 'A', e: 10, d: 2, u: 'x', s: 'S' }, { c: 'B', e: 5, d: 0, u: 'x' }] },
+      { data: '2026-11-03', itens: [{ c: 'A', e: 7, d: 4, u: 'x', s: 'S' }, { c: 'B', e: 3, d: 0, u: 'x' }] }
+    ]
+    const r = perdasSemExplicacao({ fotos, custos: new Map([['A', 2.5]]) })
+    expect(r).toEqual([expect.objectContaining({ codigo: 'A', quantidade: 3, valor: 7.5 })])
+  })
+})
+
+describe('previsões', () => {
+  it('vence antes de vender', () => {
+    const r = previsaoVenceAntes({ validades: [{ _codigo: '1', _validadeISO: '2026-11-20', _estoque: 40 }, { _codigo: '2', _validadeISO: '2026-11-20', _estoque: 5 }], vendas: new Map([['1', 2], ['2', 2]]), hoje: '2026-11-10' })
+    expect(r).toEqual([expect.objectContaining({ codigo: '1', sobra: 20, dias: 10 })])
+  })
+  it('perda do mês projeta o ritmo', () => {
+    const baixas = Array.from({ length: 10 }, (_, i) => ({ inicio: `2026-11-${String(i + 1).padStart(2, '0')}`, custo: 10 }))
+    const r = previsaoPerdaDoMes(baixas, '2026-11-10')
+    expect(r.ate).toBe(100)
+    expect(r.projetado).toBe(300)
+    expect(r.confiavel).toBe(true)
+  })
+  it('próxima auditoria por setor com tendência', () => {
+    const aud = [1, 2, 3, 4].map(i => ({ tipo: 'Presença', data: `2026-11-0${i}`, analise: { porSetor: { DOCE: { lidos: 100 - i * 2, pendentes: i * 2 } } } }))
+    const [s] = previsaoProximaAuditoria(aud)
+    expect(s.setor).toBe('DOCE')
+    expect(s.tendencia).toBe('piorando')
+    expect(s.previsto).toBeGreaterThan(s.ultimo)
+  })
+  it('confere as previsões e calcula a taxa de acerto', () => {
+    const p = { tipo: 'vai-faltar', feitaEm: '2026-11-01', alvo: '2026-11-03', dados: { ultimaCompra: 'x' } }
+    expect(conferirPrevisao(p, [{ data: '2026-11-03', e: 0, u: 'x' }], '2026-11-10')).toBe('acertou')
+    expect(conferirPrevisao(p, [{ data: '2026-11-08', e: 5, u: 'x' }], '2026-11-10')).toBe('errou')
+    expect(conferirPrevisao(p, [{ data: '2026-11-04', e: 9, u: 'y' }], '2026-11-10')).toBe('anulada')
+    const v = { tipo: 'vence-antes', feitaEm: '2026-11-01', alvo: '2026-11-05' }
+    expect(conferirPrevisao(v, [{ data: '2026-11-05', e: 3 }], '2026-11-06')).toBe('acertou')
+    expect(conferirPrevisao(v, [{ data: '2026-11-03', e: 0 }], '2026-11-04')).toBe('errou')
+    const t = taxaDeAcerto([{ tipo: 'a', resultado: 'acertou' }, { tipo: 'a', resultado: 'errou' }, { tipo: 'a', resultado: 'aguardando' }])
+    expect(t.a).toMatchObject({ acertou: 1, errou: 1, conferidas: 2, taxa: 0.5, confianca: 'poucos dados' })
+  })
+})
+
+describe('anomalias', () => {
+  it('setor fora do normal e perdas acima do comum', () => {
+    const aud = [2, 3, 2, 3, 2, 12].map((p, i) => ({ id: i, tipo: 'Presença', data: `2026-11-0${i + 1}`, analise: { porSetor: { BAZAR: { lidos: 100 - p, pendentes: p } } } }))
+    expect(anomaliasDeSetor(aud)[0]).toMatchObject({ setor: 'BAZAR' })
+    const baixas = [{ inicio: '2026-11-28', custo: 900 }, { inicio: '2026-11-20', custo: 100 }, { inicio: '2026-11-13', custo: 120 }, { inicio: '2026-11-06', custo: 80 }]
+    expect(anomaliaDePerdas(baixas, '2026-11-30')).toMatchObject({ atual: 900 })
+  })
+})

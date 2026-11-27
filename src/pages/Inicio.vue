@@ -18,6 +18,8 @@ import { estadoBackup } from '../utils/lembreteBackup'
 import { itensParaMeta } from '../utils/analiseHistorica'
 import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
+import { useInteligencia } from '../composables/useInteligencia'
+import { useResumoSemana } from '../composables/useResumoSemana'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import AtualizarComRub from '../components/rub/AtualizarComRub.vue'
@@ -74,6 +76,9 @@ const evolucao = computed(() => ['Etiqueta', 'Presença', 'Ruptura'].map(tipo =>
 // Uma lista curta do que fazer agora, juntando auditorias, validades, estoque e backup.
 // tom: urgente (vermelho) · atencao (âmbar) · info (azul)
 const nvStore = useNaoVinculadosStore()
+// Previsões (o que está para acontecer): detalhes e evidência nos alertas de cada tela.
+const ia = useInteligencia()
+const { abrirResumoSemana } = useResumoSemana()
 const curtoBR = iso => formatarDataBR(iso)
 const plural = (n, um, varios) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
 const prioridades = computed(() => {
@@ -101,6 +106,12 @@ const prioridades = computed(() => {
   const hoje = paraISOLocal(agora)
   const nvHoje = nvStore.itens.filter(i => i.status !== 'resolvido' && i.primeiroVisto === hoje).length
   if (e.naoVinculados) lista.push({ tom: 'info', icone: 'fas fa-link-slash', titulo: `Vincular ${plural(e.naoVinculados, 'item sem local', 'itens sem local')}`, detalhe: nvHoje ? `${nvHoje} chegaram hoje.` : 'Ficam fora da auditoria até ter local.', to: { path: '/estoque', query: { aba: 'nao-vinculados' } }, ordem: 5 })
+  const venceAntes = ia.venceAntes.value.length
+  if (venceAntes) lista.push({ tom: 'atencao', icone: 'fas fa-calendar-xmark', titulo: `Rebaixar ${plural(venceAntes, 'item que vai', 'itens que vão')} vencer antes de vender`, detalhe: 'Previsão pela venda diária: sobra estoque na data da validade.', to: '/vencimentos', ordem: 2.5 })
+  const vaiFaltar = ia.vaiFaltar.value.length
+  if (vaiFaltar) lista.push({ tom: 'atencao', icone: 'fas fa-hourglass-end', titulo: `${plural(vaiFaltar, 'item vai', 'itens vão')} faltar em até 3 dias`, detalhe: 'Previsão pela venda diária. Confirmar pedido ou transferência.', to: '/estoque', ordem: 3.5 })
+  const piores = ia.proximaPresenca.value.filter(s => s.acimaDaMeta)
+  if (piores.length) lista.push({ tom: 'info', icone: 'fas fa-chart-line', titulo: `Reforçar ${piores.slice(0, 2).map(s => s.setor.replace(/^d+s*-s*/, '')).join(' e ')} na próxima Presença`, detalhe: `Previsão: ${plural(piores.length, 'setor deve', 'setores devem')} passar da meta.`, to: '/auditorias/analise', ordem: 5.5 })
   if (lembrarBackup.value) lista.push({ tom: 'info', icone: 'fas fa-download', titulo: 'Fazer backup', detalhe: `${estadoBackup.alteracoes.length} alterações desde o último backup.`, acao: handleExportarBackup, ordem: 7 })
   return lista.sort((a, b) => a.ordem - b.ordem)
 })
@@ -132,7 +143,8 @@ const handleExportarBackup = async () => {
 // --- Ações do cabeçalho: a auditoria do dia em destaque (Validades e Estoque já estão na barra do topo) ---
 const acoesCabecalho = computed(() => [
   ...tiposHoje.value.map(tipo => ({ id: `nova-${tipo}`, rotulo: `Nova auditoria de ${tipo}`, icone: 'fas fa-plus', nivel: 'principal', termos: 'criar hoje', executar: () => router.push({ path: '/auditorias', query: { data: paraISOLocal(agora), tipo } }) })),
-  ...(tiposHoje.value.length ? [] : [{ id: 'nova', rotulo: 'Nova auditoria', icone: 'fas fa-plus', nivel: 'secundaria', termos: 'criar importar planilha', executar: () => router.push('/auditorias') }])
+  ...(tiposHoje.value.length ? [] : [{ id: 'nova', rotulo: 'Nova auditoria', icone: 'fas fa-plus', nivel: 'secundaria', termos: 'criar importar planilha', executar: () => router.push('/auditorias') }]),
+  { id: 'resumo-semana', rotulo: 'Resumo da semana', detalhe: 'Relatório: esta semana contra a anterior, previsões e acerto', icone: 'fas fa-file-lines', nivel: 'secundaria', termos: 'relatorio semanal pdf imprimir previsoes perdas', executar: () => abrirResumoSemana() }
 ])
 </script>
 

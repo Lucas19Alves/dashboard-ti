@@ -43,10 +43,11 @@ export const useEstoqueTotalStore = defineStore('estoqueTotal', () => {
   }
 
   // Itens completos das fotos (só quando a aba Histórico abre: pode ser bastante coisa).
-  const itensDasFotos = async () => {
-    const registros = await db.estoqueFotoItens.toArray()
-    const porId = new Map(registros.map(r => [r.id, r.itens]))
-    return fotos.value.map(f => ({ ...f, itens: porId.get(f.id) || [] }))
+  // `desde` (AAAA-MM-DD): só as fotos a partir dessa data (a inteligência usa as recentes).
+  const itensDasFotos = async ({ desde = '' } = {}) => {
+    const lista = fotos.value.filter(f => !desde || f.data >= desde)
+    const registros = await db.estoqueFotoItens.bulkGet(lista.map(f => f.id))
+    return lista.map((f, k) => ({ ...f, itens: registros[k]?.itens || [] }))
   }
 
   const importar = async (file) => {

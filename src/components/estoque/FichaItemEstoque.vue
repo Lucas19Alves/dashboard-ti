@@ -1,13 +1,13 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useVencimentosStore } from '../../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../../stores/naoVinculadosStore'
 import { TIPOS_PROBLEMA } from '../../utils/estoque'
 import { formatarQuantidade } from '../../utils/estoqueTotal'
 import { useAnaliseEstoque } from '../../composables/useAnaliseEstoque'
 import UiModal from '../ui/UiModal.vue'
-import UiTabela from '../ui/UiTabela.vue'
 import { formatarData } from '../../utils/data'
+import { useInteligencia } from '../../composables/useInteligencia'
 
 // Tudo o que o sistema sabe de um código: estoque total, situação atual, histórico nas auditorias
 // de leitura, validades e não vinculado.
@@ -24,7 +24,20 @@ const planilha = computed(() => total.value?.get(props.codigo) || null)
 const validades = computed(() => useVencimentosStore().itens.filter(v => String(v._codigo).trim() === props.codigo).sort((a, b) => String(a._validadeISO).localeCompare(String(b._validadeISO))))
 const naoVinculado = computed(() => useNaoVinculadosStore().itens.find(i => i.codigo === props.codigo) || null)
 const titulo = computed(() => registro.value?.produto || planilha.value?.produto || naoVinculado.value?.produto || validades.value[0]?._produto || props.codigo)
-const historico = computed(() => [...(registro.value?.historico || [])].reverse())
+// Inteligência: etapa (depósito, gôndola, sem local...), diagnóstico e linha do tempo do item.
+const { analiseDoItem } = useInteligencia()
+const analise = computed(() => analiseDoItem(props.codigo))
+// Os problemas das listas do Estoque já trazem o diagnóstico deles; os da inteligência que dizem o mesmo não se repetem.
+const MESMO_PROBLEMA = { reincidencia: ['nao-achado', 'estoque-fantasma'], semEstoque: ['gondola-sem-sistema'], parado: ['parado'] }
+const diagnosticos = computed(() => {
+  const cobertos = new Set(props.problemas.flatMap(p => MESMO_PROBLEMA[p.tipo] || []))
+  return analise.value.diagnosticos.filter(d => !cobertos.has(d.regra))
+})
+const mostrarTudo = ref(false)
+const eventos = computed(() => (mostrarTudo.value ? analise.value.linhaDoTempo : analise.value.linhaDoTempo.slice(0, 12)))
+const COR_ETAPA = { 'sem-local': 'bg-blue-50 text-blue-800', deposito: 'bg-amber-50 text-amber-800', 'nao-achado': 'bg-red-50 text-red-700', gondola: 'bg-emerald-50 text-emerald-700', estoque: 'bg-slate-100 text-slate-700', 'sem-estoque': 'bg-slate-100 text-slate-500' }
+const COR_EVENTO = { bom: 'bg-emerald-500', ruim: 'bg-red-500', alerta: 'bg-amber-500', neutro: 'bg-slate-400' }
+const GRAVIDADE = { 3: 'border-red-200 bg-red-50/60', 2: 'border-amber-200 bg-amber-50/60', 1: 'border-slate-200 bg-slate-50' }
 
 const br = iso => formatarData(iso, '—')
 const dadosPlanilha = computed(() => {
@@ -41,20 +54,6 @@ const dadosPlanilha = computed(() => {
     { rotulo: 'Gerenciado', valor: t.gerenciado ? 'Sim' : 'Não' }
   ]
 })
-const SITUACAO = {
-  lido: { rotulo: 'Lido', classe: 'text-emerald-700' },
-  pendente: { rotulo: 'Não lido com estoque', classe: 'text-red-700' },
-  lidoSemEstoque: { rotulo: 'Lido, estoque zerado', classe: 'text-amber-700' },
-  semEstoque: { rotulo: 'Sem estoque', classe: 'text-slate-500' }
-}
-const COLUNAS_HISTORICO = [
-  { chave: 'data', titulo: 'Data', tipo: 'data' },
-  { chave: 'tipo', titulo: 'Tipo', tipo: 'categoria', oculta: true },
-  { chave: 'local', titulo: 'Local', tipo: 'categoria' },
-  { chave: 'situacao', titulo: 'Situação', tipo: 'categoria', rapido: true, valor: h => SITUACAO[h.situacao]?.rotulo || h.situacao },
-  { chave: 'estoque', titulo: 'Estoque', tipo: 'numero' },
-  { chave: 'diasSemVenda', titulo: 'Sem venda', tipo: 'numero' }
-]
 const resumo = computed(() => {
   const r = registro.value
   if (!r) return []
@@ -73,12 +72,23 @@ const resumo = computed(() => {
 <template>
   <UiModal :title="titulo" :subtitle="`${codigo}${(registro || planilha) ? ` · ${(registro || planilha).setor}` : ''}${(registro || planilha)?.fornecedor ? ` · ${(registro || planilha).fornecedor}` : ''}`" width="max-w-3xl" @close="emit('close')">
     <div class="space-y-5">
-      <div v-if="problemas.length" class="space-y-2">
+      <!-- Onde o item está e o que fazer -->
+      <section class="space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="COR_ETAPA[analise.etapa.etapa]"><i class="fas fa-location-crosshairs mr-1" aria-hidden="true"></i>{{ analise.etapa.rotulo }}</span>
+          <span v-if="analise.giro" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ analise.giro.venda > 0 ? `Vende ~${analise.giro.venda.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}/dia${analise.giro.cobertura !== null ? ` · dura ~${Math.round(analise.giro.cobertura)} dias` : ''}` : 'Sem giro nas fotos' }}</span>
+          <span class="text-[0.6875rem] text-slate-400">{{ analise.fotos ? `${analise.fotos} fotos do estoque` : 'Sem fotos do estoque ainda' }}</span>
+        </div>
         <article v-for="p in problemas" :key="p.tipo" class="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2.5">
           <p class="text-xs font-semibold text-slate-600"><i :class="[TIPOS_PROBLEMA[p.tipo].icone, 'mr-1']"></i>{{ TIPOS_PROBLEMA[p.tipo].rotulo }}</p>
           <p class="text-sm text-slate-800">{{ p.diagnostico }}</p>
         </article>
-      </div>
+        <article v-for="d in diagnosticos" :key="d.regra" class="rounded-lg border px-3 py-2.5" :class="GRAVIDADE[d.gravidade]">
+          <p class="text-xs font-semibold text-slate-600">{{ d.titulo }}</p>
+          <p class="text-sm text-slate-800">{{ d.detalhe }} <b class="font-semibold">{{ d.acao }}</b></p>
+        </article>
+        <p v-if="!problemas.length && !diagnosticos.length" class="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><i class="fas fa-circle-check mr-1" aria-hidden="true"></i>Nada de errado com este item.</p>
+      </section>
 
       <section v-if="planilha">
         <h3 class="mb-2 text-sm font-semibold text-slate-900">Estoque total <span class="text-xs font-normal text-slate-500">planilha de {{ br(infoEstoqueTotal?.importadoEm?.slice(0, 10)) }}</span></h3>
@@ -111,13 +121,18 @@ const resumo = computed(() => {
         </div>
       </section>
 
-      <section v-if="historico.length">
-        <h3 class="mb-2 text-sm font-semibold text-slate-900">Presença e Ruptura</h3>
-        <UiTabela :id="`ficha-historico`" :titulo="`Histórico de ${codigo}`" :itens="historico" :colunas="COLUNAS_HISTORICO" :ordem-inicial="{ chave: 'data', direcao: 'desc' }" :chave-item="h => h.auditoriaId" :tamanho-pagina="10" :agrupavel="false">
-          <template #celula-data="{ item: h }"><RouterLink :to="`/auditoria/${h.auditoriaId}`" class="tabular-nums hover:text-blue-700 hover:underline">{{ br(h.data) }}</RouterLink> <span class="text-xs font-normal text-slate-500">{{ h.tipo }}</span></template>
-          <template #celula-local="{ item: h }">{{ h.local || '—' }}<span v-if="h.localLido" class="text-xs text-blue-700"> · achado em {{ h.localLido }}</span></template>
-          <template #celula-situacao="{ item: h }"><span class="font-medium" :class="SITUACAO[h.situacao]?.classe">{{ SITUACAO[h.situacao]?.rotulo }}</span></template>
-        </UiTabela>
+      <!-- Linha do tempo: estoque (fotos), auditorias, validades, local e tarefas -->
+      <section v-if="analise.linhaDoTempo.length">
+        <h3 class="mb-2 text-sm font-semibold text-slate-900">Linha do tempo</h3>
+        <ol class="relative space-y-3 border-l border-slate-200 pl-5">
+          <li v-for="(e, k) in eventos" :key="k" class="relative">
+            <span class="absolute -left-[1.6rem] top-1.5 size-2.5 rounded-full ring-2 ring-white" :class="COR_EVENTO[e.tom]"></span>
+            <p class="text-xs text-slate-500"><span class="tabular-nums">{{ br(e.data) }}</span><span v-if="e.futuro" class="ml-1 rounded bg-amber-50 px-1 font-semibold text-amber-700">a vencer</span></p>
+            <p class="text-sm font-semibold text-slate-900"><RouterLink v-if="e.auditoriaId" :to="`/auditoria/${e.auditoriaId}`" class="hover:text-blue-700 hover:underline">{{ e.titulo }}</RouterLink><template v-else>{{ e.titulo }}</template></p>
+            <p class="text-xs text-slate-600">{{ e.detalhe }}</p>
+          </li>
+        </ol>
+        <button v-if="analise.linhaDoTempo.length > 12" type="button" class="mt-2 text-xs font-semibold text-blue-700 hover:underline" @click="mostrarTudo = !mostrarTudo">{{ mostrarTudo ? 'Mostrar menos' : `Ver os ${analise.linhaDoTempo.length} eventos` }}</button>
       </section>
     </div>
   </UiModal>

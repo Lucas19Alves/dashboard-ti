@@ -12,6 +12,7 @@ import UiAcoes from '../components/ui/UiAcoes.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import StatCard from '../components/ui/StatCard.vue'
 import CartoesRubValidades from '../components/rub/CartoesRubValidades.vue'
+import InsightsTela from '../components/InsightsTela.vue'
 import ImagemVencimentos from '../components/ImagemVencimentos.vue'
 import UiEmptyState from '../components/ui/UiEmptyState.vue'
 import UiModal from '../components/ui/UiModal.vue'
@@ -440,12 +441,10 @@ const exportarDetalhamentoSetor = async () => {
 const acoesCabecalho = computed(() => (store.itens.length ? [
   { id: 'venc-importar', rotulo: 'Nova importação', icone: 'fas fa-file-upload', nivel: 'principal', termos: 'importar planilha validade', executar: () => { mostrarUpload.value = true } },
   { id: 'venc-relatorio', rotulo: 'Relatório de vencimentos', icone: 'fas fa-file-pdf', grupo: GRUPOS.exportar, termos: 'pdf imprimir', executar: imprimirRelatorio },
+  // Imagem para o WhatsApp no cabeçalho, como nos não vinculados (a imagem é da página: cartões, setores e urgentes).
+  { id: 'venc-imagem', rotulo: 'Salvar imagem', detalhe: 'Imagem quadrada para o WhatsApp', icone: gerandoImagemVenc.value ? 'fas fa-spinner fa-spin' : 'fas fa-image', grupo: GRUPOS.exportar, desativado: gerandoImagemVenc.value, termos: 'whatsapp foto setor vencimentos', executar: exportarDetalhamentoSetor },
   { id: 'venc-limpar', rotulo: 'Limpar vencimentos', icone: 'fas fa-trash-alt', perigo: true, executar: limparDados }
 ] : []))
-// "Salvar imagem" fica no menu da tabela por setor (é a imagem dela).
-const acoesSetores = computed(() => [
-  { id: 'venc-imagem', rotulo: 'Salvar imagem', detalhe: 'Imagem quadrada para o WhatsApp', icone: gerandoImagemVenc.value ? 'fas fa-spinner fa-spin' : 'fas fa-image', grupo: GRUPOS.exportar, desativado: gerandoImagemVenc.value, termos: 'whatsapp foto setor vencimentos', executar: exportarDetalhamentoSetor }
-])
 </script>
 
 <template>
@@ -512,6 +511,7 @@ const acoesSetores = computed(() => [
             <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" description="Planejar rebaixa e giro." icon="fas fa-hourglass-half" tone="amber" :itens="store.itens.filter(i => i._prazo === 'ate3')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
             <CartoesRubValidades />
           </div>
+          <InsightsTela tela="vencimentos" />
 
         </div>
 
@@ -601,7 +601,7 @@ const acoesSetores = computed(() => [
             <span class="text-xs text-slate-400 font-medium">{{ setoresAnalise.length }} setores</span>
           </div>
           <div class="px-5 pb-5 md:px-6">
-            <UiTabela id="vencimentos-setores" titulo="Vencimentos por setor" :acoes="acoesSetores" :itens="setoresAnalise" :colunas="colunasSetores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'hoje', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="nome" clicavel :agrupavel="false" @linha="abrirModalSetor($event.nome)" />
+            <UiTabela id="vencimentos-setores" titulo="Vencimentos por setor" :itens="setoresAnalise" :colunas="colunasSetores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'hoje', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="nome" clicavel :agrupavel="false" @linha="abrirModalSetor($event.nome)" />
           </div>
         </div>
 

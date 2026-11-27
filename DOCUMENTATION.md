@@ -181,7 +181,8 @@ A aba **Estoque** reúne os problemas de estoque calculados a partir das auditor
 - Relatório PDF geral e por lista (com agrupamento por local) e CSV.
 
 ### 4.11 Início
-- **O que fazer agora**: lista única do que está pendente, do mais urgente para o menos: vencidos a retirar, auditorias abertas fora da meta (quantos itens faltam), auditoria do dia não criada, reincidências, estoque zerado, não vinculados e backup.
+- **O que fazer agora**: lista única do que está pendente, do mais urgente para o menos: vencidos a retirar, auditorias abertas fora da meta (quantos itens faltam), auditoria do dia não criada, itens que vão vencer antes de vender, reincidências, itens que vão faltar em até 3 dias, estoque zerado, setores que devem passar da meta na próxima Presença, não vinculados e backup.
+- **Resumo da semana** (em "Mais" e no Ctrl+K): relatório dos últimos 7 dias contra os 7 anteriores (`composables/useResumoSemana.js`, contas em `utils/resumoSemana.js`): auditorias por tipo, perdas por motivo, validades, estoque, previsões com a taxa de acerto e a previsão da próxima Presença por setor.
 - Sem cartões de números: cada assunto tem a sua tela (Vencimentos, Estoque, Auditorias, Análise). O backup fica em Configurações › Backup e dados; o lembrete aparece em "O que fazer agora". A atualização pelo RUB ocupa uma linha (o passo a passo abre em "Como atualizar").
 
 ### 4.12 Botões e ações (`components/ui/UiAcoes.vue`, `UiMenu.vue`, `composables/useAcoes.js`)
@@ -230,6 +231,18 @@ Num navegador sem dados e ainda não configurado, o sistema abre quatro páginas
 3. **Backup automático**: explica que os dados ficam só neste navegador e guia a escolha de uma pasta do OneDrive ou da rede (`utils/backupPasta.js`), a permissão de editar arquivos e o que acontece depois. Só avança com o backup ativo; em navegador sem gravação em pasta, ou com a opção "Não consigo escolher uma pasta neste computador", orienta o backup à mão pelo Exportar.
 4. **Atualização pelo RUB**: mostrar a barra de favoritos (Ctrl + Shift + B), arrastar o botão "Atualizar painel" e o que fazer todo dia.
 Quem já tem dados neste navegador não vê o primeiro acesso.
+
+### 4.16 Previsões e alertas (`utils/inteligencia.js`, `composables/useInteligencia.js`, `components/InsightsTela.vue`)
+Regras simples e explicáveis sobre os dados que já estão no navegador; nada é enviado para fora e nenhum serviço externo é usado.
+- **Base**: as fotos diárias do estoque (cada atualização pelo RUB guarda uma por dia; dos últimos 60 dias), as auditorias, as validades, os não vinculados e as listas do RUB (baixas, falta na gôndola, negativo, tarefas de validade).
+- **Movimento entre duas fotos**: se os dias sem venda não cresceram tudo o que o intervalo permite, houve venda; se a última compra mudou, houve entrada; se o estoque caiu sem venda e sem compra, é uma **saída sem explicação** (perda, troca, ajuste ou furto que não aparece nas baixas).
+- **Venda diária**: queda do estoque nos intervalos só com venda. **Cobertura** = estoque ÷ venda diária.
+- **Previsões**: vai faltar em até 3 dias; vai vencer antes de vender (validade × venda diária, com a sobra); perda do mês (ritmo das baixas do mês, só com 7+ dias e 5+ baixas); próxima Presença por setor (média e tendência das últimas 4).
+- **Taxa de acerto**: cada previsão de "vai faltar" e "vence antes" é guardada (`db.config`, chave `inteligenciaPrevisoes`, até 6000) e conferida nas fotos seguintes: acertou, errou, aguardando ou anulada (quando houve compra no meio). O alerta mostra a taxa e a confiança (poucos dados abaixo de 10 conferidas).
+- **Anomalias**: setor com pendência acima da média + 2 desvios das Presenças anteriores; perdas da semana acima de 1,8× a média das 3 semanas anteriores.
+- **Onde aparece**: até 3 alertas por tela, sempre com a evidência (Estoque: vai faltar, saídas sem explicação, perdas; Vencimentos: vence antes de vender, vence logo e não vende; Análise: próxima Presença e setor fora do normal). O Início leva as previsões para "O que fazer agora".
+- **Ficha do item**: etapa (sem local, só no depósito, na gôndola, não achado, sem estoque), diagnóstico de onde o item travou com o que fazer, venda diária e cobertura, e a linha do tempo (entradas, vendas, quedas, auditorias, validades, local e tarefas).
+- **Crescimento**: as fotos do estoque não são apagadas; cada uma ocupa pouco (código, estoque, dias sem venda, última compra), cerca de 19 MB por ano no backup compactado.
 
 ---
 
@@ -288,4 +301,4 @@ Quem já tem dados neste navegador não vê o primeiro acesso.
 - Portfólio: [Portfolio Lucas Alves](https://portfolio-lucasalves.vercel.app/)
 
 ---
-*Documentação ampliada e atualizada em 26/11/2026. Manual de uso com imagens: `docs/manual-dashboard-loja.pdf`.*
+*Documentação ampliada e atualizada em 27/11/2026. Manual de uso com imagens: `docs/manual-dashboard-loja.pdf`.*

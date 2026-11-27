@@ -86,11 +86,11 @@
     <li>Antes de começar<span>O que é o painel, onde ficam os dados e o menu</span></li>
     <li>Primeiro acesso<span>Loja, aparência, backup automático e o botão do RUB</span></li>
     <li>Atualização pelo RUB<span>O dia a dia em três passos, o que vem do RUB, avisos e contagem igual à do RUB</span></li>
-    <li>Início<span>O painel do dia: o que fazer agora, agenda e indicadores</span></li>
+    <li>Início<span>O painel do dia: o que fazer agora, agenda, evolução e resumo da semana</span></li>
     <li>Auditorias<span>Calendário, histórico, detalhe, mapa, usuários, coletores e cancelamento</span></li>
     <li>Análise de auditorias<span>Tendências, setores, usuários e divergências com o RUB</span></li>
     <li>Vencimentos<span>Validades, tarefas do RUB e perda por vencimento</span></li>
-    <li>Estoque<span>Problemas de estoque, cartões do RUB, não vinculados e onde agir</span></li>
+    <li>Estoque<span>Problemas de estoque, não vinculados, onde agir, perdas, ficha do item e previsões</span></li>
     <li>Ferramentas<span>Busca rápida, tutorial, configurações, relatórios, tabelas e celular</span></li>
     <li>Backup e segurança</li>
     <li>Perguntas frequentes e problemas comuns</li>
@@ -260,7 +260,8 @@
     <tr><th style="width:28%">Bloco</th><th>O que mostra</th></tr>
     <tr><td>Avisos da atualização pelo RUB</td><td>O que não veio na última atualização e por quê (capítulo 3).</td></tr>
     <tr><td>Atualizar com o RUB</td><td>Uma linha: hora da última atualização e botão <b>Abrir o RUB</b>. <b>Como atualizar</b> abre o passo a passo e o resultado de cada parte.</td></tr>
-    <tr><td>O que fazer agora</td><td>Lista única do mais urgente para o menos: vencidos a retirar, auditorias fora da meta (quantos itens faltam), auditoria do dia não criada, reincidências, estoque zerado, não vinculados e backup. Clique para ir direto.</td></tr>
+    <tr><td>O que fazer agora</td><td>Lista única do mais urgente para o menos: vencidos a retirar, auditorias fora da meta (quantos itens faltam), auditoria do dia não criada, itens que vão vencer antes de vender, reincidências, itens que vão faltar em até 3 dias, estoque zerado, setores que devem passar da meta, não vinculados e backup. Clique para ir direto.</td></tr>
+    <tr><td>Resumo da semana</td><td>Em <b>Mais</b>: relatório dos últimos 7 dias contra os 7 anteriores, com auditorias, perdas, validades, estoque, as previsões com a taxa de acerto e a previsão da próxima Presença por setor.</td></tr>
     <tr><td>Agenda da semana</td><td>Os tipos de auditoria de cada dia e a situação: na meta, fora da meta, em andamento, cancelada ou não criada.</td></tr>
     <tr><td>Evolução do % pendente</td><td>As últimas 10 auditorias de cada tipo, com a meta.</td></tr>
   </table>
@@ -417,9 +418,28 @@
   <div class="exemplo"><b>Exemplo · rotina de 15 minutos</b><br>
     1) Em <b>Onde agir</b>, ordene por local e veja o corredor com mais problemas. 2) Gere a <b>Lista de conferência</b> desse corredor. 3) Na loja, confira cada item: achou, abastece; não achou, avise para ajustar o estoque. 4) Na próxima Presença, os itens resolvidos saem das listas sozinhos.
   </div>
-  <p><b>Consultar item</b> mostra a ficha de um produto em todas as auditorias, validades e não vinculados.</p>
+  <p><b>Consultar item</b> abre a ficha do produto: onde ele está (sem local, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia, quantos dias o estoque dura e a <b>linha do tempo</b> com entradas, vendas, quedas de estoque, auditorias, validades e local.</p>
   <h2>Perdas</h2>
   <figure><img src="img/54-estoque-perdas.jpg" alt=""><figcaption>Estoque › Perdas: baixas por motivo (inclusive vencimento), produtos fora da venda e a lista das baixas.</figcaption></figure>
+</section>
+
+<section class="pagina">
+  <h2>Previsões e alertas</h2>
+  <p>No topo de Estoque, Vencimentos e Análise aparecem até três alertas sobre o que está para acontecer. Cada um diz o que fazer e em que se baseia; clique para ver os itens. Tudo é calculado neste navegador: nenhum dado sai dele.</p>
+  <table>
+    <tr><th style="width:26%">Alerta</th><th>Como é calculado e o que fazer</th></tr>
+    <tr><td>Vai faltar em até 3 dias</td><td>Venda diária pela queda do estoque entre as fotos diárias; o estoque acaba antes de 3 dias. Confirmar pedido ou transferência.</td></tr>
+    <tr><td>Vence antes de vender</td><td>Validade × venda diária: sobra estoque na data. Rebaixar ou expor na frente agora.</td></tr>
+    <tr><td>Vence logo e não vende</td><td>Vence em até 3 dias e o estoque não cai: conferir na gôndola, a rebaixa sozinha pode não resolver.</td></tr>
+    <tr><td>Saiu sem venda</td><td>O estoque caiu sem venda e sem compra nos últimos 30 dias: perda, troca, ajuste ou furto que não aparece nas baixas.</td></tr>
+    <tr><td>Perdas do mês</td><td>Ritmo das baixas do RUB no mês, projetado até o fim; ou aviso quando a semana passa muito da média.</td></tr>
+    <tr><td>Próxima Presença</td><td>Média e tendência das últimas 4 Presenças de cada setor: quem deve passar da meta. Reforçar a equipe nesses setores.</td></tr>
+    <tr><td>Setor fora do normal</td><td>Pendência bem acima da média do próprio setor nas Presenças anteriores.</td></tr>
+  </table>
+  <div class="exemplo"><b>Exemplo · a previsão confere a si mesma</b><br>
+    Hoje o painel prevê que 8 itens vão faltar até sexta. Nas fotos dos dias seguintes ele confere: se o estoque zerou, acertou; se não zerou, errou; se chegou mercadoria no meio, a previsão é anulada. O alerta passa a mostrar “Acerto desta previsão: 75% em 40 conferidas (confiança alta)”.
+  </div>
+  <p>As previsões melhoram com o tempo: cada atualização pelo RUB guarda uma foto do estoque por dia, e são essas fotos que mostram o que vendeu, o que entrou e o que sumiu.</p>
 </section>
 
 <!-- 9. FERRAMENTAS -->
