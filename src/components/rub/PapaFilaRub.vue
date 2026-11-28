@@ -5,24 +5,34 @@ import UiTabela from '../ui/UiTabela.vue'
 import { useRubStore } from '../../stores/rubStore'
 import { cancelamentoAlto, cestaRub, resumoPapaFila, ultimoUso } from '../../utils/papaFila'
 import { rotuloUsuario } from '../../utils/colaboradores/usuario'
-import { formatarData, formatarDataHora } from '../../utils/data'
+import { formatarData, formatarDataHora, hojeISO, somarDias } from '../../utils/data'
 import { inteiro, numero, reais } from '../../utils/formato'
-import { intervaloDoPeriodo } from '../../utils/auditoria/analiseHistorica'
 
 // RUB › Papa-Fila: cestas montadas na fila do caixa (tela Cartão Cesta do RUB). Um colaborador
 // com coletor passa os produtos do carrinho do cliente; no caixa, o operador lê o cartão da cesta.
 // Tem o próprio período; sem cestas nele, oferece o último período de uso (o Papa-Fila
 // costuma ser usado nos picos, como no fim de ano).
 // Período próprio desta aba (a página RUB não tem o filtro da Análise).
+// Hoje, 7 e 30 dias contam com o dia de hoje; "Datas" usa o de/até escolhido.
 const PERIODOS = [
-  { valor: '1m', rotulo: '30 dias' },
-  { valor: '3m', rotulo: '3 meses' },
-  { valor: '6m', rotulo: '6 meses' },
-  { valor: '12m', rotulo: '12 meses' },
-  { valor: 'todos', rotulo: 'Tudo' }
+  { valor: 'hoje', rotulo: 'Hoje', dias: 1 },
+  { valor: '7d', rotulo: '7 dias', dias: 7 },
+  { valor: '30d', rotulo: '30 dias', dias: 30 },
+  { valor: 'todos', rotulo: 'Tudo' },
+  { valor: 'datas', rotulo: 'Datas' }
 ]
-const periodoEscolhido = ref('12m')
-const intervalo = computed(() => intervaloDoPeriodo({ tipo: 'rapido', periodo: periodoEscolhido.value }))
+const periodoEscolhido = ref('30d')
+const dataInicio = ref(somarDias(hojeISO(), -29))
+const dataFim = ref(hojeISO())
+const intervalo = computed(() => {
+  const p = PERIODOS.find(x => x.valor === periodoEscolhido.value)
+  if (p?.dias) return { inicio: somarDias(hojeISO(), -(p.dias - 1)), fim: hojeISO() }
+  if (periodoEscolhido.value === 'datas') {
+    const [a, b] = [dataInicio.value || null, dataFim.value || null]
+    return a && b && a > b ? { inicio: b, fim: a } : { inicio: a, fim: b }
+  }
+  return { inicio: null, fim: null }
+})
 const rub = useRubStore()
 const temLista = computed(() => Boolean(rub.listas.papaFila))
 const cestas = computed(() => rub.lista('papaFila').map(cestaRub))
@@ -30,7 +40,7 @@ const uso = computed(() => ultimoUso(cestas.value))
 
 // Período: o escolhido ou, a pedido, o do último uso.
 const usarUltimoUso = ref(false)
-watch(periodoEscolhido, () => { usarUltimoUso.value = false })
+watch([periodoEscolhido, dataInicio, dataFim], () => { usarUltimoUso.value = false })
 const periodo = computed(() => (usarUltimoUso.value && uso.value ? uso.value.periodo : intervalo.value))
 const r = computed(() => resumoPapaFila(cestas.value, periodo.value))
 const altos = computed(() => cancelamentoAlto(r.value))
@@ -71,7 +81,11 @@ const COLUNAS = [
       <p class="mt-1 max-w-[95ch] text-sm leading-relaxed text-slate-600">Cestas montadas na fila do caixa: um colaborador com coletor passa os produtos do carrinho do cliente e eles ficam numa cesta ligada a um cartão; no caixa, o operador lê o cartão e a compra entra de uma vez. Ajuda a ver os horários de fila, quem atende e quanto foi adiantado.</p>
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Período">
-          <button v-for="p in PERIODOS" :key="p.valor" type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition" :class="periodoEscolhido === p.valor && !usarUltimoUso ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'" @click="periodoEscolhido = p.valor; usarUltimoUso = false">{{ p.rotulo }}</button>
+          <button v-for="p in PERIODOS" :key="p.valor" type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition" :class="periodoEscolhido === p.valor && !usarUltimoUso ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'" @click="periodoEscolhido = p.valor; usarUltimoUso = false"><i v-if="p.valor === 'datas'" class="fas fa-calendar-days mr-1" aria-hidden="true"></i>{{ p.rotulo }}</button>
+        </div>
+        <div v-if="periodoEscolhido === 'datas' && !usarUltimoUso" class="flex flex-wrap items-end gap-2">
+          <label class="text-xs text-slate-600"><span class="ui-label">De</span><input v-model="dataInicio" type="date" class="ui-input py-1.5 text-sm" /></label>
+          <label class="text-xs text-slate-600"><span class="ui-label">Até</span><input v-model="dataFim" type="date" class="ui-input py-1.5 text-sm" /></label>
         </div>
         <p v-if="temLista && uso" class="text-xs text-slate-500">{{ inteiro(cestas.length) }} cestas no RUB, de {{ formatarData(uso.primeira) }} a {{ formatarData(uso.ultima) }} · atualizado em {{ formatarDataHora(rub.listas.papaFila.em) }}</p>
       </div>

@@ -203,7 +203,7 @@ const PASSOS = [
     resumo: 'O que vem do RUB e não pertence a uma tela de assunto: coletores, Papa-Fila e a conferência das auditorias com o RUB.',
     itens: [
       ['Coletores', 'Cada coletor do RUB: logado (e por quem), offline ou bloqueado. Bom para ver, antes da auditoria, quantos estão prontos.'],
-      ['Papa-Fila', 'Cestas montadas na fila do caixa: o colaborador passa os produtos do carrinho com o coletor e o caixa lê o cartão da cesta. Mostra as finalizadas e o valor adiantado, o % de canceladas, horários e dias de pico e quem atendeu. Tem o próprio período; sem cestas nele, abre o último período de uso.'],
+      ['Papa-Fila', 'Cestas montadas na fila do caixa: o colaborador passa os produtos do carrinho com o coletor e o caixa lê o cartão da cesta. Mostra as finalizadas e o valor adiantado, o % de canceladas, horários e dias de pico e quem atendeu. Tem o próprio período: hoje, 7 dias, 30 dias, tudo ou datas escolhidas; sem cestas nele, abre o último período de uso.'],
       ['Divergências', 'Cada dia de auditoria com o % do RUB e o do painel. "Em andamento" quando o RUB ainda não encerrou; "Diferente" mostra o motivo.']
     ]
   },
