@@ -68,7 +68,6 @@ const PASSOS = [
       ['Histórico', 'Uma aba só com todas as auditorias, por mês. Filtre por tipo, situação (inclusive canceladas) ou meta.'],
       ['Ruptura', 'Continua a Presença da mesma semana: o local e o % por setor vêm da Presença.'],
       ['Cancelar', 'No menu ⋯ da auditoria: escolha o motivo (Problema sistêmico, Alinhado com liderança ou Falta de equipe). Ela fica no histórico, mas sai da meta, das médias e das análises. "Desfazer cancelamento" volta a contar.'],
-      ['Coletores', 'A aba Coletores mostra cada coletor do RUB: logado, offline ou bloqueado.']
     ]
   },
   {
@@ -110,7 +109,6 @@ const PASSOS = [
       ['Setores e Usuários', 'Quantas vezes cada setor passou da meta e o ranking de leituras por pessoa.'],
       ['Mapa, Reincidência e Ruptura em valor', 'Onde os pendentes se repetem e quanto a ruptura custa.'],
       ['Auditorias', 'Lista com busca, CSV e comparação de duas auditorias lado a lado.'],
-      ['Divergências com o RUB', 'Última aba: cada dia de auditoria com o % do RUB e o do painel. "Em andamento" quando o RUB ainda não encerrou.'],
       ['Relatório PDF', 'Resumo do período, setores, usuários e auditorias em folhas A4 numeradas.']
     ]
   },
@@ -163,7 +161,7 @@ const PASSOS = [
       ['Onde agir', 'Os problemas somados por local, setor ou fornecedor. Clique num número para ver os itens. Lista de conferência imprime os itens de cada local, na ordem dos corredores, para conferir na loja.'],
       ['Perdas', 'Todas as baixas dos últimos 30 dias no RUB, por motivo (inclusive vencimento), e os produtos em locais fora da venda (troca, reserva, trânsito...).'],
       ['Dados sempre atuais', 'O mesmo produto chega por vários caminhos (estoque total, listas do RUB). O painel junta tudo e fica com o dado mais recente de cada campo; os dias sem venda são calculados pela última venda.'],
-      ['Consultar item', 'Busque um código ou nome para ver a ficha do produto: onde ele está (sem local, em trânsito, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia e a linha do tempo com entradas, vendas, quedas, auditorias e validades.']
+      ['Consultar item', 'A busca fica sempre visível acima das abas: digite o código ou o nome e abra a ficha do produto (Enter abre o primeiro). A ficha mostra onde ele está (sem local, em trânsito, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia e a linha do tempo com entradas, vendas, quedas, auditorias e validades.'],
     ]
   },
   {
@@ -196,6 +194,17 @@ const PASSOS = [
       ['Vínculos suspeitos', 'Itens com local que foram lidos em outro local em duas ou mais auditorias.'],
       ['Vincular', 'O vínculo é feito no sistema da loja. Depois, use Recalcular se importar auditorias novas.'],
       ['Compartilhar', 'Relatório em PDF, CSV e imagem quadrada para o WhatsApp.']
+    ]
+  },
+  {
+    titulo: 'RUB',
+    rota: '/rub',
+    icone: 'fas fa-server',
+    resumo: 'O que vem do RUB e não pertence a uma tela de assunto: coletores, Papa-Fila e a conferência das auditorias com o RUB.',
+    itens: [
+      ['Coletores', 'Cada coletor do RUB: logado (e por quem), offline ou bloqueado. Bom para ver, antes da auditoria, quantos estão prontos.'],
+      ['Papa-Fila', 'Cestas montadas na fila do caixa: o colaborador passa os produtos do carrinho com o coletor e o caixa lê o cartão da cesta. Mostra as finalizadas e o valor adiantado, o % de canceladas, horários e dias de pico e quem atendeu. Tem o próprio período; sem cestas nele, abre o último período de uso.'],
+      ['Divergências', 'Cada dia de auditoria com o % do RUB e o do painel. "Em andamento" quando o RUB ainda não encerrou; "Diferente" mostra o motivo.']
     ]
   },
   {

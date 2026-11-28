@@ -9,6 +9,7 @@ const AnaliseAuditorias = () => import('../pages/AnaliseAuditorias.vue')
 const Estoque = () => import('../pages/Estoque.vue')
 const Documentacao = () => import('../pages/Documentacao.vue')
 const FichaColaborador = () => import('../pages/FichaColaborador.vue')
+const Rub = () => import('../pages/Rub.vue')
 
 const routes = [
   {
@@ -52,6 +53,12 @@ const routes = [
     name: 'Estoque',
     meta: { titulo: 'Estoque', indexar: true, descricao: 'Estoque total da loja, itens sem local (não vinculados), histórico e problemas de cadastro.' },
     component: Estoque
+  },
+  {
+    path: '/rub',
+    name: 'Rub',
+    meta: { titulo: 'RUB', indexar: true, descricao: 'Coletores da loja, Papa-Fila (cestas montadas na fila do caixa) e conferência das auditorias com o RUB.' },
+    component: Rub
   },
   // Endereço antigo: a aba Não vinculados agora fica dentro de Estoque.
   { path: '/nao-vinculados', redirect: { path: '/estoque', query: { aba: 'nao-vinculados' } } },

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAnaliseEstoque } from '../composables/useAnaliseEstoque'
 import { useRelatorio } from '../composables/useRelatorio'
@@ -39,7 +39,7 @@ const mostrarImportar = ref(false)
 const fotosEstoque = computed(() => useEstoqueTotalStore().fotos)
 
 // --- Abas (na URL, para o Início e a busca abrirem direto) ---
-const ABAS = ['visao', 'estoque-total', 'historico', 'reincidencias', 'falta-gondola', 'sem-estoque', 'negativo', 'parados', 'nunca-lidos', 'insumos', 'nao-vinculados', 'onde-agir', 'perdas', 'consultar']
+const ABAS = ['visao', 'estoque-total', 'historico', 'reincidencias', 'falta-gondola', 'sem-estoque', 'negativo', 'parados', 'nunca-lidos', 'insumos', 'nao-vinculados', 'onde-agir', 'perdas']
 // Listas do RUB: falta na gôndola e estoque negativo em Problemas; baixas e locais fora da venda em Perdas.
 const { temFaltaGondola, temNegativo, temPerdas, faltaGondola, negativo, especiais, totalForaDaVenda, baixas, perdasMotivo, custoPerdas } = useListasRub()
 const aba = ref(ABAS.includes(route.query.aba) ? route.query.aba : 'visao')
@@ -69,8 +69,7 @@ const abas = computed(() => {
       : { value: 'estoque-total', label: 'Estoque da loja', icon: 'fas fa-warehouse' },
     { value: 'g-problemas', label: 'Problemas', badge: somaProblemas, icon: 'fas fa-triangle-exclamation', itens: problemas },
     { value: 'onde-agir', label: 'Onde agir', icon: 'fas fa-map-location-dot' },
-    ...(temPerdas.value ? [{ value: 'perdas', label: 'Perdas', icon: 'fas fa-trash-can' }] : []),
-    { value: 'consultar', label: 'Consultar item', icon: 'fas fa-magnifying-glass' }
+    ...(temPerdas.value ? [{ value: 'perdas', label: 'Perdas', icon: 'fas fa-trash-can' }] : [])
   ]
 })
 
@@ -237,9 +236,18 @@ const imprimirConferencia = () => {
   })
 }
 
-// --- Consultar ---
+// --- Consultar item (barra sempre visível acima das abas) ---
 const termo = ref('')
 const resultados = computed(() => buscarItens(indice.value, termo.value, 30, total.value, locais.value))
+const buscaAberta = ref(false)
+const campoBusca = ref(null)
+const abrirResultado = (r) => { fichaCodigo.value = r.codigo; buscaAberta.value = false }
+// Fecha a lista ao sair do campo (o clique num resultado usa mousedown, antes de o campo perder o foco).
+const fecharBusca = () => setTimeout(() => { buscaAberta.value = false }, 120)
+// ?aba=consultar (endereço antigo e busca rápida): visão geral com o cursor na busca.
+const irParaBusca = () => { aba.value = 'visao'; campoBusca.value?.focus() }
+onMounted(() => { if (route.query.aba === 'consultar') irParaBusca() })
+watch(() => route.query.aba, v => { if (v === 'consultar') irParaBusca() })
 const codigosNaoVinculados = computed(() => new Set(naoVinculados.value.map(i => i.codigo)))
 
 // --- Relatório geral ---
@@ -278,6 +286,30 @@ const relatorioGeral = () => abrirRelatorio({
         <UiAcoes :acoes="acoesCabecalho" contexto="Estoque" />
       </template>
     </UiPageHeader>
+
+    <!-- Consultar item: sempre visível -->
+    <div class="relative" @keydown.esc="termo = ''; buscaAberta = false">
+      <label for="estoque-consultar" class="sr-only">Consultar item</label>
+      <div class="ui-card flex items-center gap-2.5 px-4 py-2.5 focus-within:ring-2 focus-within:ring-blue-500">
+        <i class="fas fa-magnifying-glass text-slate-400" aria-hidden="true"></i>
+        <input id="estoque-consultar" ref="campoBusca" v-model="termo" type="search" autocomplete="off" class="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400" placeholder="Consultar item: código ou nome do produto (ex.: 100245 ou CAFE)" @focus="buscaAberta = true" @input="buscaAberta = true" @blur="fecharBusca" @keydown.enter.prevent="resultados[0] && abrirResultado(resultados[0])" />
+        <button v-if="termo" type="button" class="text-slate-400 hover:text-slate-700" aria-label="Limpar a busca" @mousedown.prevent="termo = ''"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div v-if="buscaAberta && termo.trim().length >= 2" class="ui-card absolute inset-x-0 top-full z-30 mt-1 max-h-[26rem] overflow-y-auto shadow-lg">
+        <p v-if="!resultados.length" class="px-4 py-6 text-center text-sm text-slate-500">Nenhum item encontrado{{ total ? ' nas auditorias nem no estoque total' : ' nas auditorias' }}.</p>
+        <ul v-else class="divide-y divide-slate-100">
+          <li v-for="r in resultados" :key="r.codigo">
+            <button type="button" class="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-left hover:bg-slate-50" @mousedown.prevent="abrirResultado(r)">
+              <span class="min-w-0"><span class="block truncate text-sm font-semibold text-slate-900">{{ r.produto }}</span><span class="text-xs text-slate-500">{{ r.codigo }}, {{ r.local || (codigosNaoVinculados.has(r.codigo) ? 'sem local (não vinculado)' : 'local não identificado') }}, {{ r.setor }}</span></span>
+              <span class="flex flex-wrap items-center gap-1.5">
+                <span v-for="p in problemasDoCodigo(r.codigo)" :key="p.tipo" class="ui-badge border-amber-200 bg-amber-50 text-[0.6875rem] text-amber-800">{{ TIPOS_PROBLEMA[p.tipo].curto }}</span>
+                <span class="text-xs text-slate-500">{{ formatarQuantidade(r.estoque, r.unidade) }} em estoque · última leitura {{ r.ultimaLeitura ? br(r.ultimaLeitura) : 'nunca' }}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
 
     <UiTabs v-model="aba" :items="abas" sticky />
 
@@ -449,23 +481,6 @@ const relatorioGeral = () => abrirRelatorio({
       <UiTabela id="estoque-perdas" titulo="Baixas dos últimos 30 dias" :itens="baixas" :colunas="COLUNAS_MOVIMENTACAO_RUB" :ordem-inicial="{ chave: 'inicio', direcao: 'desc' }" chave-item="numero" vazio="Nenhuma baixa." />
     </section>
 
-    <!-- Consultar -->
-    <section v-else class="space-y-4">
-      <label class="block max-w-xl"><span class="ui-label">Código ou nome do produto</span><input v-model="termo" class="ui-input" placeholder="Ex.: 100245 ou CAFE" autofocus /></label>
-      <p v-if="termo.trim().length < 2" class="text-sm text-slate-500">Digite pelo menos 2 caracteres. A ficha mostra o estoque total, o histórico do item em todas as auditorias de Presença e Ruptura, validades e não vinculado.</p>
-      <p v-else-if="!resultados.length" class="ui-card px-4 py-10 text-center text-sm text-slate-500">Nenhum item encontrado{{ total ? ' nas auditorias nem na planilha de estoque' : ' nas auditorias' }}.</p>
-      <ul v-else class="ui-card divide-y divide-slate-100">
-        <li v-for="r in resultados" :key="r.codigo">
-          <button type="button" class="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50" @click="fichaCodigo = r.codigo">
-            <span class="min-w-0"><span class="block truncate font-semibold text-slate-900">{{ r.produto }}</span><span class="text-xs text-slate-500">{{ r.codigo }}, {{ r.local || (codigosNaoVinculados.has(r.codigo) ? 'sem local (não vinculado)' : 'local não identificado') }}, {{ r.setor }}</span></span>
-            <span class="flex flex-wrap gap-1.5">
-              <span v-for="p in problemasDoCodigo(r.codigo)" :key="p.tipo" class="ui-badge border-amber-200 bg-amber-50 text-[0.6875rem] text-amber-800">{{ TIPOS_PROBLEMA[p.tipo].curto }}</span>
-              <span class="text-xs text-slate-500">{{ formatarQuantidade(r.estoque, r.unidade) }} em estoque<template v-if="total && !r.noEstoqueTotal"> (na última auditoria; fora da planilha)</template> · última leitura {{ r.ultimaLeitura ? br(r.ultimaLeitura) : 'nunca' }}</span>
-            </span>
-          </button>
-        </li>
-      </ul>
-    </section>
 
     <ImportarEstoqueTotal v-if="mostrarImportar" @close="mostrarImportar = false" />
     <FichaItemEstoque v-if="fichaCodigo" :codigo="fichaCodigo" :indice="indice" :problemas="problemasDoCodigo(fichaCodigo)" @close="fichaCodigo = ''" />

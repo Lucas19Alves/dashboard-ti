@@ -159,8 +159,6 @@ const capturar = async () => {
   await fotografar('20-auditorias-calendario')
   await clicar('Histórico', '[role=tab], button')
   await fotografar('21-auditorias-historico')
-  await clicar('Coletores', '[role=tab], button')
-  await fotografar('22-auditorias-coletores')
 
   const presenca = await idAuditoria("a => a.tipo === 'Presença' && !a.cancelamento")
   await abrir(`/auditoria/${presenca}`, 3000)
@@ -191,7 +189,9 @@ const capturar = async () => {
   // 4. Análise.
   await abrir('/auditorias/analise', 3500)
   await fotografar('30-analise')
-  await abrir('/auditorias/analise?aba=rub', 3000)
+  await abrir('/rub?aba=coletores', 3000)
+  await fotografar('22-auditorias-coletores')
+  await abrir('/rub?aba=divergencias', 3000)
   await fotografar('31-analise-divergencias-rub')
 
   // 5. Vencimentos e Estoque.

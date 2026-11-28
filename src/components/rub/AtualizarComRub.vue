@@ -179,7 +179,7 @@ const avisarArrastar = () => auditorias.addToast('Arraste este botão até a bar
 
       <p class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span><i class="fas fa-lock mr-1" aria-hidden="true"></i>O painel só lê o RUB. Nada é alterado lá.</span>
-        <RouterLink :to="{ path: '/auditorias/analise', query: { aba: 'rub' } }" class="font-semibold text-blue-700 hover:underline">Conferir auditorias com o RUB <i class="fas fa-arrow-right text-[0.625rem]" aria-hidden="true"></i></RouterLink>
+        <RouterLink :to="{ path: '/rub', query: { aba: 'divergencias' } }" class="font-semibold text-blue-700 hover:underline">Conferir auditorias com o RUB <i class="fas fa-arrow-right text-[0.625rem]" aria-hidden="true"></i></RouterLink>
       </p>
     </div>
   </section>

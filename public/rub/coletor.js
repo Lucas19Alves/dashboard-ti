@@ -6,7 +6,7 @@
 (function () {
   'use strict'
   // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
-  var PROTOCOLO = 2
+  var PROTOCOLO = 3
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
@@ -271,6 +271,12 @@
       if (!pagina) throw ErroColeta('O RUB não abriu a lista de reincidências.')
       var sub = { nome: 'reincidencias', pid: pagina.programId, start: j, raiz: 'pgListReincidencia' }
       return listar(sub, 'pgListReincidencia', { filtros: [FILTRO_ATIVO(), filtro('GERENCIADO', 7, 1, '1')], todosCampos: true, limite: 50000 })
+    },
+    // Papa-Fila: cestas montadas na fila do caixa (tela Cartão Cesta), com situação, colaborador,
+    // itens e valor. Só leitura (as ações de fechar/cancelar cesta nunca são chamadas).
+    papaFila: async function (ctx) {
+      var p = ctx.progs.papaFila || (ctx.progs.papaFila = await abrir('PAPAFILA_OP_CARTAOCESTA'))
+      return listar(p, p.raiz, { filtros: [], ordem: 'DATA_HORA desc', extras: ['ID_CESTA', 'SITUACAO', 'ID_USUARIO'], limite: 50000 })
     },
     // Validade por lote: para cada produto da lista de validades (códigos enviados pelo painel), o
     // detalhe "prodValidade" do RUB, com a quantidade de cada validade. Só leitura.

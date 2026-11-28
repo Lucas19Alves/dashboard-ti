@@ -60,6 +60,9 @@ const paginas = [
   { id: 'p-estoque', titulo: 'Estoque', detalhe: 'Reincidências, estoque zerado, parados e onde agir', icone: 'fas fa-boxes-stacked', termos: 'estoque reincidencia reincidente sumiu gondola parado sem venda zerado ajuste inventario', acao: () => router.push('/estoque') },
   { id: 'p-estoque-reincidencias', titulo: 'Reincidências de estoque', detalhe: 'Itens com estoque sem leitura há semanas', icone: 'fas fa-repeat', termos: 'reincidencia sem leitura sumido ruptura recorrente', acao: () => router.push({ path: '/estoque', query: { aba: 'reincidencias' } }) },
   { id: 'p-estoque-consultar', titulo: 'Consultar item', detalhe: 'Ficha do produto em todas as auditorias', icone: 'fas fa-magnifying-glass', termos: 'ficha produto historico codigo item', acao: () => router.push({ path: '/estoque', query: { aba: 'consultar' } }) },
+  { id: 'p-rub', titulo: 'RUB', detalhe: 'Coletores, Papa-Fila e divergências com o RUB', icone: 'fas fa-server', termos: 'rub coletores coletor dispositivos papa fila cesta cartao divergencia conferencia', acao: () => router.push('/rub') },
+  { id: 'p-rub-papafila', titulo: 'Papa-Fila', detalhe: 'Cestas montadas na fila do caixa (RUB)', icone: 'fas fa-cart-shopping', termos: 'papa fila cesta cartao caixa fila', acao: () => router.push({ path: '/rub', query: { aba: 'papafila' } }) },
+  { id: 'p-rub-divergencias', titulo: 'Divergências com o RUB', detalhe: 'Cada dia de auditoria no painel e no RUB', icone: 'fas fa-scale-balanced', termos: 'divergencia conferir rub bate diferente', acao: () => router.push({ path: '/rub', query: { aba: 'divergencias' } }) },
   { id: 'p-nao-vinculados', titulo: 'Não vinculados', detalhe: 'Itens sem local no sistema (em Estoque)', icone: 'fas fa-link-slash', termos: 'vinculo local sem local vincular endereco', acao: () => router.push({ path: '/estoque', query: { aba: 'nao-vinculados' } }) }
 ]
 

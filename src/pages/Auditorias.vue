@@ -16,7 +16,6 @@ import UiTabela from '../components/ui/UiTabela.vue'
 import UiAcoes from '../components/ui/UiAcoes.vue'
 import UiMenu from '../components/ui/UiMenu.vue'
 import ModalCancelarAuditoria from '../components/auditoria/ModalCancelarAuditoria.vue'
-import ColetoresRub from '../components/rub/ColetoresRub.vue'
 import { GRUPOS } from '../composables/useAcoes'
 import { formatarData, formatarDataSemana, hojeISO } from '../utils/data'
 
@@ -26,8 +25,7 @@ const route = useRoute()
 const abaAtiva = ref('calendario')
 const abasAuditoria = [
   { value: 'calendario', label: 'Calendário', icon: 'fas fa-calendar' },
-  { value: 'historico', label: 'Histórico', icon: 'fas fa-clock-rotate-left' },
-  { value: 'coletores', label: 'Coletores', icon: 'fas fa-barcode' }
+  { value: 'historico', label: 'Histórico', icon: 'fas fa-clock-rotate-left' }
 ]
 const semanaOffset = ref(0) // 0 = atual, -1 = anterior, 1 = próxima
 
@@ -1003,9 +1001,6 @@ const acoesDaAuditoria = a => [
           </article>
         </div>
       </template>
-
-      <!-- ===== Coletores (pelo RUB) ===== -->
-      <ColetoresRub v-else-if="abaAtiva === 'coletores'" />
 
       <!-- ===== Histórico por tipo ===== -->
       <template v-else>

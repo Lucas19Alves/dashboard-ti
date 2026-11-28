@@ -116,12 +116,15 @@ export const ROTULOS_LISTA = {
   usuarios: 'Usuários ativos',
   vinculos: 'Produtos vinculados a cada local',
   foraDaVenda: 'Trânsito e estoque fora da venda, por produto',
-  validadeLotes: 'Quantidade de cada validade (lotes)'
+  validadeLotes: 'Quantidade de cada validade (lotes)',
+  papaFila: 'Papa-Fila (cestas)'
 }
 export const HORAS_ESTOQUE = 2
 export const HORAS_CADASTROS = 12
 // Lê o saldo por local de cada produto com estoque fora da venda (~800 produtos, ~1 min).
 export const HORAS_FORA_DA_VENDA = 6
+// Cestas do Papa-Fila: a lista inteira em ~4 s; a cada 2 h acompanha os dias de pico.
+export const HORAS_PAPA_FILA = 2
 
 // Ainda vale o dado buscado em `quando`? Vence depois de `horas` ou na virada do dia.
 export const precisaAtualizar = (quando, horas, agora = new Date()) => {
@@ -147,6 +150,7 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), c
   itens.push({ chave: 'validades', tipo: 'validades', rotulo: 'Validades em risco (vencidas e a vencer)' })
   if (codigosValidade.length) itens.push({ chave: 'lista|validadeLotes', tipo: 'lista', lista: 'validadeLotes', rotulo: ROTULOS_LISTA.validadeLotes, codigos: codigosValidade.slice(0, 3000) })
   for (const lista of LISTAS_CICLO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
+  if (precisaAtualizar(ultimas.papaFila, HORAS_PAPA_FILA, agora)) itens.push({ chave: 'lista|papaFila', tipo: 'lista', lista: 'papaFila', rotulo: ROTULOS_LISTA.papaFila })
   if (precisaAtualizar(ultimas.foraDaVenda, HORAS_FORA_DA_VENDA, agora)) itens.push({ chave: 'lista|foraDaVenda', tipo: 'lista', lista: 'foraDaVenda', rotulo: ROTULOS_LISTA.foraDaVenda })
   if (precisaAtualizar(ultimas.cadastros, HORAS_CADASTROS, agora)) {
     for (const lista of LISTAS_CADASTRO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
@@ -167,6 +171,7 @@ export const CATEGORIAS_COLETA = [
   { id: 'perdas', rotulo: 'Perdas', de: i => i.lista === 'movimentacoes' },
   { id: 'foraDaVenda', rotulo: 'Trânsito e fora da venda', de: i => i.lista === 'foraDaVenda' },
   { id: 'coletores', rotulo: 'Coletores', de: i => i.lista === 'dispositivos' },
+  { id: 'papaFila', rotulo: 'Papa-Fila', de: i => i.lista === 'papaFila' },
   { id: 'tarefas', rotulo: 'Tarefas', de: i => i.lista === 'tarefas' },
   { id: 'cadastros', rotulo: 'Locais, vínculos e usuários', de: i => ['locais', 'usuarios', 'vinculos'].includes(i.lista) }
 ]

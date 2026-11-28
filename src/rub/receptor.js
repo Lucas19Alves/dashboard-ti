@@ -163,6 +163,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       await rub.salvarLista(item.lista, linhas)
       if (item.lista === 'vinculos') { await rub.marcarUltima('cadastros'); await rub.marcarUltima('vinculosTodosLocais') }
       if (item.lista === 'foraDaVenda') await rub.marcarUltima('foraDaVenda')
+      if (item.lista === 'papaFila') await rub.marcarUltima('papaFila')
       return 'concluido'
     }
     return 'concluido'

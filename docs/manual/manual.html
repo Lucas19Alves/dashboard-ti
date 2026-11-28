@@ -85,7 +85,7 @@
   <ol>
     <li>Antes de começar<span>O que é o painel, onde ficam os dados e o menu</span></li>
     <li>Primeiro acesso<span>Loja, aparência, backup automático e o botão do RUB</span></li>
-    <li>Atualização pelo RUB<span>O dia a dia em três passos, o que vem do RUB, avisos e contagem igual à do RUB</span></li>
+    <li>Atualização pelo RUB<span>O dia a dia em três passos, o que vem do RUB, avisos, contagem igual à do RUB e a página RUB (coletores, Papa-Fila e divergências)</span></li>
     <li>Início<span>O painel do dia: o que fazer agora, agenda, evolução e resumo da semana</span></li>
     <li>Auditorias<span>Calendário, histórico, detalhe, mapa, usuários, coletores e cancelamento</span></li>
     <li>Análise de auditorias<span>Tendências, setores, usuários e divergências com o RUB</span></li>
@@ -226,7 +226,8 @@
     <tr><td>Alertas de estoque</td><td>Falta na gôndola com estoque no depósito e estoque negativo.</td><td>Estoque › Problemas</td></tr>
     <tr><td>Perdas</td><td>Baixas dos últimos 30 dias (movimentações internas), por motivo, inclusive vencimento.</td><td>Estoque › Perdas</td></tr>
     <tr><td>Tarefas</td><td>Tarefas de validade abertas.</td><td>Vencimentos</td></tr>
-    <tr><td>Coletores</td><td>Cada coletor: logado, offline ou bloqueado.</td><td>Auditorias › Coletores</td></tr>
+    <tr><td>Coletores</td><td>Cada coletor: logado, offline ou bloqueado.</td><td>RUB › Coletores</td></tr>
+    <tr><td>Papa-Fila</td><td>Cestas montadas na fila do caixa.</td><td>RUB › Papa-Fila</td></tr>
   </table>
 </section>
 
@@ -248,6 +249,28 @@
     O painel também mostra que são <b>1 produto distinto</b>, útil para a reposição.
   </div>
   <p>Na <b>Etiqueta</b>, vale o estoque do momento da auditoria (a Situação “Não lidos com estoque”), não o estoque de quando a planilha foi gerada. Auditoria ainda <b>aberta</b> no RUB muda a cada leitura: ela aparece como “Em andamento” e só é conferida depois de encerrada (capítulo 6).</p>
+</section>
+
+<section class="pagina">
+  <h2>A página RUB</h2>
+  <p>No menu, <b>RUB</b> junta o que vem do RUB e não pertence a uma tela de assunto. São três abas:</p>
+  <h2>Coletores</h2>
+  <figure><img src="img/22-auditorias-coletores.jpg" alt=""><figcaption>RUB › Coletores: situação de cada coletor no RUB.</figcaption></figure>
+  <p>Mostra cada coletor como está no RUB: <b>logado</b> (e por quem), <b>offline</b> ou <b>bloqueado</b>. Serve para saber, antes de começar, quantos coletores estão prontos para a auditoria do dia.</p>
+  <h2>Papa-Fila</h2>
+  <p>Cestas montadas na fila do caixa: o colaborador passa os produtos do carrinho do cliente com o coletor e eles ficam numa cesta ligada a um cartão; no caixa, o operador lê o cartão e a compra entra de uma vez. A aba mostra as cestas finalizadas e o valor adiantado, o % de canceladas, itens e valor por cesta, os horários e dias de pico, o dia a dia e quem atendeu. O Papa-Fila costuma ser usado nos picos (fim de ano): sem cestas no período escolhido, a aba mostra o último uso e abre esse período com um clique.</p>
+</section>
+
+<section class="pagina">
+  <h2>Divergências com o RUB</h2>
+  <figure><img src="img/31-analise-divergencias-rub.jpg" alt=""><figcaption>RUB › Divergências: cada dia de auditoria no painel e no RUB.</figcaption></figure>
+  <table>
+    <tr><th style="width:24%">Conferência</th><th>Significado</th></tr>
+    <tr><td>Bate</td><td>Mesmo % e mesmo SKU no painel e no RUB.</td></tr>
+    <tr><td>Em andamento</td><td>A auditoria ainda está aberta no RUB; os números mudam a cada leitura. Não é divergência.</td></tr>
+    <tr><td>Diferente</td><td>Encerrada no RUB e com número diferente. Veja o motivo em “O que era diferente”.</td></tr>
+    <tr><td>Falta no painel / Cancelada no painel</td><td>O RUB tem a auditoria e o painel não, ou ela foi cancelada aqui.</td></tr>
+  </table>
 </section>
 
 <!-- 4. INÍCIO -->
@@ -331,9 +354,6 @@
 </section>
 
 <section class="pagina">
-  <h2>Coletores</h2>
-  <figure><img src="img/22-auditorias-coletores.jpg" alt=""><figcaption>Auditorias › Coletores: situação de cada coletor no RUB.</figcaption></figure>
-  <p>Mostra cada coletor como está no RUB: <b>logado</b> (e por quem), <b>offline</b> ou <b>bloqueado</b>. Serve para saber, antes de começar, quantos coletores estão prontos para a auditoria do dia.</p>
 
   <!-- 6. ANÁLISE -->
   <div class="capitulo" style="margin-top:8mm">Capítulo 6</div>
@@ -350,15 +370,6 @@
 
 <section class="pagina">
   <figure><img src="img/30-analise.jpg" alt=""><figcaption>Visão geral da análise com os indicadores do período.</figcaption></figure>
-  <h2>Divergências com o RUB</h2>
-  <figure><img src="img/31-analise-divergencias-rub.jpg" alt=""><figcaption>Última aba da Análise: cada dia de auditoria no painel e no RUB.</figcaption></figure>
-  <table>
-    <tr><th style="width:24%">Conferência</th><th>Significado</th></tr>
-    <tr><td>Bate</td><td>Mesmo % e mesmo SKU no painel e no RUB.</td></tr>
-    <tr><td>Em andamento</td><td>A auditoria ainda está aberta no RUB; os números mudam a cada leitura. Não é divergência.</td></tr>
-    <tr><td>Diferente</td><td>Encerrada no RUB e com número diferente. Veja o motivo em “O que era diferente”.</td></tr>
-    <tr><td>Falta no painel / Cancelada no painel</td><td>O RUB tem a auditoria e o painel não, ou ela foi cancelada aqui.</td></tr>
-  </table>
 </section>
 
 <!-- 7. VENCIMENTOS -->
@@ -419,7 +430,7 @@
   <div class="exemplo"><b>Exemplo · rotina de 15 minutos</b><br>
     1) Em <b>Onde agir</b>, ordene por local e veja o corredor com mais problemas. 2) Gere a <b>Lista de conferência</b> desse corredor. 3) Na loja, confira cada item: achou, abastece; não achou, avise para ajustar o estoque. 4) Na próxima Presença, os itens resolvidos saem das listas sozinhos.
   </div>
-  <p><b>Consultar item</b> abre a ficha do produto: onde ele está (sem local, em trânsito, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia, quantos dias o estoque dura e a <b>linha do tempo</b> com entradas, vendas, quedas de estoque, auditorias, validades e local.</p>
+  <p>A busca <b>Consultar item</b> fica sempre visível acima das abas do Estoque: digite o código ou o nome e abra a ficha do produto: onde ele está (sem local, em trânsito, só no depósito, na gôndola, não achado), o que está errado e o que fazer, quanto vende por dia, quantos dias o estoque dura e a <b>linha do tempo</b> com entradas, vendas, quedas de estoque, auditorias, validades e local.</p>
   <h2>Perdas</h2>
   <figure><img src="img/54-estoque-perdas.jpg" alt=""><figcaption>Estoque › Perdas: baixas por motivo (inclusive vencimento), produtos fora da venda e a lista das baixas.</figcaption></figure>
 </section>
@@ -520,7 +531,7 @@
   <h3>Apareceu “Sem acesso a ...”.</h3>
   <p>O seu usuário do RUB não abre aquela tela. O resto foi atualizado normalmente. Peça o acesso ou atualize com outro usuário (capítulo 3).</p>
   <h3>O % do painel está diferente do RUB.</h3>
-  <p>Se a auditoria ainda está aberta no RUB, é normal: ela aparece como “Em andamento”. Encerrada, o número deve bater; se não bater, veja o motivo em Análise › Divergências com o RUB.</p>
+  <p>Se a auditoria ainda está aberta no RUB, é normal: ela aparece como “Em andamento”. Encerrada, o número deve bater; se não bater, veja o motivo em RUB › Divergências.</p>
   <h3>O RUB abriu a janela para escolher onde salvar a planilha.</h3>
   <p>Isso só acontece ao tirar relatórios à mão no RUB. Pelo botão “Atualizar painel” as planilhas vão direto para o painel, sem baixar arquivo.</p>
   <h3>O navegador pede “Permitir acesso” à pasta do backup.</h3>

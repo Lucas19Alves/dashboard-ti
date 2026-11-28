@@ -40,7 +40,6 @@ import SparklineMeta from '../components/ui/SparklineMeta.vue'
 import MapaLoja from '../components/auditoria/MapaLoja.vue'
 import AnaliseReincidencia from '../components/analise/AnaliseReincidencia.vue'
 import AnaliseRupturaValor from '../components/analise/AnaliseRupturaValor.vue'
-import DivergenciasRub from '../components/rub/DivergenciasRub.vue'
 import EvolucaoUsuarios from '../components/analise/EvolucaoUsuarios.vue'
 import DuplasUsuarios from '../components/analise/DuplasUsuarios.vue'
 import { hojeISO } from '../utils/data'
@@ -189,8 +188,10 @@ const tipoConfig = {
 const getTipoConfig = tipo => tipoConfig[tipo] || { cor: 'bg-slate-100 text-slate-600', icone: 'fa-question' }
 
 // ---------- Abas ----------
-// ?aba=rub abre direto as divergências com o RUB (link do detalhe da auditoria).
-const aba = ref(useRoute().query.aba === 'rub' ? 'rub' : 'visao')
+// Endereços antigos (?aba=rub e ?aba=papafila): essas abas agora ficam na página RUB.
+const abaAntiga = { rub: 'divergencias', papafila: 'papafila' }[useRoute().query.aba]
+if (abaAntiga) router.replace({ path: '/rub', query: { aba: abaAntiga } })
+const aba = ref('visao')
 const abas = computed(() => [
   { value: 'visao', label: 'Visão geral', icon: 'fas fa-chart-pie' },
   { value: 'setores', label: `Setores (${setores.value.length})`, icon: 'fas fa-store-alt' },
@@ -198,8 +199,7 @@ const abas = computed(() => [
   { value: 'mapa', label: 'Mapa da loja', icon: 'fas fa-map-location-dot' },
   { value: 'reincidencia', label: 'Reincidência', icon: 'fas fa-fire' },
   { value: 'ruptura', label: 'Ruptura em valor', icon: 'fas fa-sack-dollar' },
-  { value: 'auditorias', label: `Auditorias (${auditoriasFiltradas.value.length})`, icon: 'fas fa-table' },
-  { value: 'rub', label: 'Divergências com o RUB', icon: 'fas fa-scale-balanced' }
+  { value: 'auditorias', label: `Auditorias (${auditoriasFiltradas.value.length})`, icon: 'fas fa-table' }
 ])
 
 // ---------- Mapa do período ----------
@@ -629,9 +629,7 @@ const acoesCabecalho = computed(() => [
 
     <UiTabs v-model="aba" :items="abas" sticky />
 
-    <DivergenciasRub v-if="aba === 'rub'" />
-
-    <div v-else-if="!auditoriasFiltradas.length" class="ui-card px-6 py-14 text-center">
+    <div v-if="!auditoriasFiltradas.length" class="ui-card px-6 py-14 text-center">
       <i class="fas fa-magnifying-glass-chart text-3xl text-slate-300"></i>
       <p class="mt-3 font-semibold text-slate-700">Nenhuma auditoria encontrada</p>
       <p class="mt-1 text-sm text-slate-500">Ajuste o período ou os filtros.</p>
