@@ -33,6 +33,26 @@ describe('processamento das planilhas', () => {
     }
   })
 
+  it('relatório do RUB em partes por classe dá o mesmo resultado do relatório inteiro', () => {
+    const classe = c => ({ 'Classe de Produto Raiz': c })
+    const inteiro = [
+      presenca('1', 'Com Prese Encerrada - Com Estoque', classe('10 - DOCE')),
+      presenca('2', 'Sem Prese Encerrada - Com Estoque', classe('20 - BAZAR')),
+      presenca('2', 'Com Prese Encerrada - Com Estoque', { ...classe('20 - BAZAR'), 'Lido não pertence': 'Sim' }),
+      presenca('3', 'Sem Prese Encerrada - Com Estoque', { ...classe('10 - DOCE'), Local: 'G09B - G09B' }),
+      presenca('3', 'Com Prese Encerrada - Com Estoque', { ...classe('10 - DOCE'), Local: 'G09B - G09B' }),
+      presenca('4', 'Sem Prese Encerrada - Com Estoque', classe('30 - FLV')),
+      presenca('5', 'Com Prese Encerrada - Sem Estoque', classe('20 - BAZAR'))
+    ]
+    // Partes como o coletor junta: uma por classe, em qualquer ordem.
+    const partes = ['30 - FLV', '10 - DOCE', '20 - BAZAR'].flatMap(c => inteiro.filter(l => l['Classe de Produto Raiz'] === c))
+    const resumo = linhas => {
+      const { dados, duplicados } = tratarLinhasPresenca(linhas)
+      return { chaves: dados.map(d => `${d['Código']}@${d.Local}:${d._temPresenca}`).sort(), duplicados, analise: analisarDadosPresenca(dados, 10) }
+    }
+    expect(resumo(partes)).toEqual(resumo(inteiro))
+  })
+
   it('etiqueta: "não lido com estoque" é pendente mesmo que o estoque de agora seja zero', () => {
     const { dados } = tratarLinhasEtiqueta([
       presenca('1', 'Não lidos com estoque', { 'Estoque atual': '0' }),

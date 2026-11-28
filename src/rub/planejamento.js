@@ -101,6 +101,12 @@ export const agruparAuditoriasRub = (resumo) => {
   }).sort((a, b) => b.dia.localeCompare(a.dia) || a.programa.localeCompare(b.programa))
 }
 
+// Itens que o Relatório de Itens do dia deve trazer: o total das auditorias abertas e encerradas do dia
+// (o relatório não traz as que estão iniciando). O coletor confere com isso a soma das partes por classe.
+export const itensEsperadosDoDia = grupo => (grupo?.locais || [])
+  .filter(l => /^(aberta|encerrad)/i.test(String(l.situacao || '').trim()))
+  .reduce((s, l) => s + (Number(l.itens) || 0), 0)
+
 // Listas em JSON: as de alerta vêm em todo ciclo; as que mudam pouco ao longo do dia, a cada
 // HORAS_LISTAS_LENTAS; os cadastros, a cada HORAS_CADASTROS.
 export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'reincidencias']
@@ -153,7 +159,7 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), c
   const auditorias = grupos
     .filter(g => assinaturas[g.chave] !== g.assinatura)
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.programa.localeCompare(b.programa))
-    .map(g => ({ chave: `itens|${g.chave}`, tipo: 'itens', programa: g.programa, dia: g.dia, grupo: g.chave, rotulo: `Itens da auditoria de ${g.tipo} de ${dataBR(g.dia)}` }))
+    .map(g => ({ chave: `itens|${g.chave}`, tipo: 'itens', programa: g.programa, dia: g.dia, grupo: g.chave, esperado: itensEsperadosDoDia(g), rotulo: `Itens da auditoria de ${g.tipo} de ${dataBR(g.dia)}` }))
   const itens = [...auditorias]
   const lista = nome => ({ chave: `lista|${nome}`, tipo: 'lista', lista: nome, rotulo: ROTULOS_LISTA[nome] })
   itens.push({ chave: 'validades', tipo: 'validades', rotulo: 'Validades em risco (vencidas e a vencer)' })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { enderecoRub, montarFavorito, numeroDaLoja, origemRubValida } from './protocolo'
-import { agruparAuditoriasRub, etapasDaColeta, numeroRub, pedidoDeLotes, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
+import { agruparAuditoriasRub, etapasDaColeta, itensEsperadosDoDia, numeroRub, pedidoDeLotes, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
 import { foraDaVendaPorProduto, movimentacaoRub, perdasPorMotivo, quadroValidade, quantidadeRub, tarefasDeValidadeAbertas } from './extras'
 import { aplicarAuditoriaRub, colunasFaltando, divergenciaEstoque, divergenciasDaAuditoria } from './importacao'
 import { mesclarImportacao, mesclarImportacaoDoDia } from '../utils/estoque/naoVinculados'
@@ -133,6 +133,12 @@ describe('etapas mostradas durante a atualização', () => {
     expect(chaves).not.toContain('lista|dispositivos')
     expect(chaves).toContain('lista|rupturaExposicao')
     expect(chaves).toContain('lista|reincidencias')
+  })
+
+  it('total de itens esperado do dia: só auditorias abertas e encerradas (como o relatório traz)', () => {
+    const grupo = { locais: [{ situacao: 'Encerrada (Crítico)', itens: 300 }, { situacao: 'Aberta', itens: 120 }, { situacao: 'Iniciando', itens: 50 }] }
+    expect(itensEsperadosDoDia(grupo)).toBe(420)
+    expect(planejarPedido({ grupos: [{ chave: 'presenca|2026-11-24', programa: 'presenca', dia: '2026-11-24', tipo: 'Presença', assinatura: 'a', ...grupo }] }).itens[0].esperado).toBe(420)
   })
 
   it('lotes: todos a cada 6 h; no meio, só os produtos novos', () => {

@@ -5,7 +5,8 @@ import globals from 'globals'
 // Lint do projeto: erros reais (variável indefinida, import sem uso, código inalcançável) e o básico
 // de Vue. Estilo (aspas, ponto e vírgula, espaços) fica como está no código.
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'docs/**', 'public/**'] },
+  // public/ é copiado como está; só o coletor do RUB (código nosso que roda na página do RUB) passa pelo lint.
+  { ignores: ['dist/**', 'node_modules/**', 'docs/**', 'public/*', '!public/rub/', 'public/rub/*', '!public/rub/coletor.js'] },
   js.configs.recommended,
   ...vue.configs['flat/essential'],
   {
@@ -26,5 +27,7 @@ export default [
   },
   { files: ['scripts/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },
   { files: ['src/workers/**'], languageOptions: { globals: { ...globals.worker } } },
-  { files: ['**/*.test.js'], languageOptions: { globals: { ...globals.node } } }
+  { files: ['**/*.test.js'], languageOptions: { globals: { ...globals.node } } },
+  // Script comum (não módulo) dentro da página do RUB; nome repetido esconde função (já quebrou a coleta).
+  { files: ['public/rub/coletor.js'], languageOptions: { sourceType: 'script' }, rules: { 'no-shadow': 'error' } }
 ]

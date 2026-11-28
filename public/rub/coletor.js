@@ -6,7 +6,7 @@
 (function () {
   'use strict'
   // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
-  var PROTOCOLO = 4
+  var PROTOCOLO = 5
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
@@ -39,7 +39,7 @@
     return setHeaderOriginal.apply(this, arguments)
   }
 
-  var SEM_ACESSO = /acesso negado|sem acesso|sem permiss|n[ãa]o (tem|possui) (acesso|permiss)|permiss[ãa]o|n[ãa]o autorizad|forbidden|403|programa inv[áa]lido/i
+  var SEM_ACESSO = /acesso negado|sem acesso|sem permiss|n[ãa]o (tem|possui) (acesso|permiss)|permiss[ãa]o|n[ãa]o autorizad|forbidden|\b403\b|programa inv[áa]lido/i
   function ErroColeta (mensagem, tipo) { var e = new Error(mensagem); e.tipo = tipo || 'geral'; return e }
   var esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
 
@@ -49,7 +49,7 @@
   }
 
   // Até MAX_PEDIDOS pedidos ao RUB ao mesmo tempo (o resto espera a vez): mais rápido sem sobrecarregar.
-  var MAX_PEDIDOS = 4
+  var MAX_PEDIDOS = 6
   var emCurso = 0
   var naFila = []
   function pegarVaga () {
@@ -111,12 +111,19 @@
     start.filter(function (x) { return x.tipo === 'PAGE_DEF' }).forEach(function (x) { visitar(x.pageDef) })
     return achada
   }
+  // Abrir várias telas no mesmo instante às vezes volta sem a tela: tenta de novo antes de concluir que o
+  // usuário não tem acesso.
   async function abrir (nome) {
-    var start = await req('program/start/' + nome)
-    var info = Array.isArray(start) && start.find(function (x) { return x.tipo === 'PROGRAM_START' })
-    if (!info) throw ErroColeta('Seu usuário do RUB não abre a tela ' + nome + '.', 'acesso')
-    var raiz = start.find(function (x) { return x.tipo === 'PAGE_DEF' && x.uuid === 'ROOT' })
-    return { nome: nome, pid: info.info.programID, start: start, raiz: raiz && raiz.pageDef.pageName }
+    for (var tentativa = 1; ; tentativa++) {
+      var start = await req('program/start/' + nome)
+      var info = Array.isArray(start) && start.find(function (x) { return x.tipo === 'PROGRAM_START' })
+      if (info) {
+        var raiz = start.find(function (x) { return x.tipo === 'PAGE_DEF' && x.uuid === 'ROOT' })
+        return { nome: nome, pid: info.info.programID, start: start, raiz: raiz && raiz.pageDef.pageName }
+      }
+      if (tentativa >= 3) throw ErroColeta('Seu usuário do RUB não abre a tela ' + nome + '.', 'acesso')
+      await esperar(600 * tentativa)
+    }
   }
   // A mesma tela serve a várias partes do ciclo; guarda a promessa para abrir uma vez só.
   function programa (ctx, chave, nome) { return ctx.progs[chave] || (ctx.progs[chave] = abrir(nome)) }
@@ -218,23 +225,125 @@
   }
 
   // ---------- Itens do pedido ----------
-  async function relatorioItens (ctx, programa, dia) {
-    var prog = await programa(ctx, programa, PROGRAMAS_AUDITORIA[programa])
-    var pg = prog.raiz
+  // Relatório de Itens de um dia (botão "Relatório" das auditorias), abertas e encerradas.
+  // Para ir mais rápido, o mesmo relatório é pedido por Classe de Produto, PARTES_AUDITORIA de cada vez,
+  // cada parte numa tela própria. A classe do produto não muda durante a leitura, e linhas do mesmo
+  // produto no mesmo local caem sempre na mesma parte. A soma das linhas das partes é conferida com o
+  // total de itens das auditorias do dia (o painel manda em item.esperado); se não bater, ou sem esse
+  // total, vem o relatório inteiro, como antes. Devolve a lista de planilhas (vazia: sem dados).
+  var PARTES_AUDITORIA = 6
+  function corpoRelatorio (pg) {
     var base = { selectedRows: {}, orderData: {}, filterData: {}, dateFilter: {} }
     base.selectedRows[pg] = []
     base.orderData[pg] = 'DATA_HORA_INI desc'; base.orderData.RELATORIO_AUDITORIA_ITEM = null
     base.filterData[pg] = []; base.filterData.RELATORIO_AUDITORIA_ITEM = []
     base.dateFilter[pg] = []; base.dateFilter.RELATORIO_AUDITORIA_ITEM = []
-    var dlg = await req('program/' + prog.pid + '/' + pg + '/action/ACT_GERAR_RELATORIO', Object.assign({ data: {} }, base))
+    return base
+  }
+  // Abre o diálogo do relatório: dados iniciais e as classes de produto que ele oferece.
+  async function dialogoRelatorio (tela) {
+    var dlg = await req('program/' + tela.pid + '/' + tela.raiz + '/action/ACT_GERAR_RELATORIO', Object.assign({ data: {} }, corpoRelatorio(tela.raiz)))
     var dados = Object.assign({}, (dlg.find(function (x) { return x.tipo === 'DATA_AVAILABLE' }) || {}).data || {})
-    // Um dia só (cada tipo de auditoria cai num dia da semana), abertas e encerradas.
+    var pd = dlg.find(function (x) { return x.tipo === 'PAGE_DEF' })
+    var controles = [].concat.apply([], ((pd && pd.pageDef && pd.pageDef.groups) || []).map(function (g) { return g.controls || [] }))
+    var classe = controles.find(function (c) { return /FILTROCLASSE$/.test(String(c.field || '')) })
+    return {
+      dados: dados,
+      campoClasse: Object.keys(dados).find(function (k) { return /FILTROCLASSE$/.test(k) }) || 'RELATORIO_AUDITORIA_ITEM::FILTROCLASSE',
+      classes: ((classe && classe.keys) || []).filter(function (k) { return k !== null && k !== undefined && k !== '' })
+    }
+  }
+  async function planilhaDoDia (tela, dia, extra) {
+    var d = await dialogoRelatorio(tela)
+    var dados = d.dados
     dados['RELATORIO_AUDITORIA_ITEM::DATA_HORA_INI'] = dia
     dados['RELATORIO_AUDITORIA_ITEM::DATA_HORA'] = dia
     dados['RELATORIO_AUDITORIA_ITEM::AUDITORIASITUACAO0'] = '1'
     dados['RELATORIO_AUDITORIA_ITEM::AUDITORIASITUACAO2'] = '1'
     dados['RELATORIO_AUDITORIA_ITEM::$CLIENT_CHANGED'] = '1'
-    return gerarPlanilha('program/' + prog.pid + '/RELATORIO_AUDITORIA_ITEM/action/ACT_OKXLS', Object.assign({ data: dados }, base))
+    if (extra) Object.keys(extra).forEach(function (k) { dados[k] = extra[k] })
+    return gerarPlanilha('program/' + tela.pid + '/RELATORIO_AUDITORIA_ITEM/action/ACT_OKXLS', Object.assign({ data: dados }, corpoRelatorio(tela.raiz)))
+  }
+  // As telas do relatório ficam abertas no ciclo e servem a todos os dias; abertas uma de cada vez.
+  async function telasDoRelatorio (ctx, prog) {
+    ctx.telasRelatorio = ctx.telasRelatorio || {}
+    if (!ctx.telasRelatorio[prog]) {
+      ctx.telasRelatorio[prog] = (async function () {
+        var telas = []
+        for (var k = 0; k < PARTES_AUDITORIA; k++) telas.push(await abrir(PROGRAMAS_AUDITORIA[prog]))
+        return telas
+      })()
+    }
+    return ctx.telasRelatorio[prog]
+  }
+  async function relatorioItens (ctx, prog, dia, esperado, avisar) {
+    var telas = await telasDoRelatorio(ctx, prog)
+    var inteiro = async function () { var b = await planilhaDoDia(telas[0], dia); return b ? [b] : [] }
+    if (!(esperado > 0) || typeof DecompressionStream === 'undefined') return inteiro()
+    var d = await dialogoRelatorio(telas[0])
+    if (!d.classes.length) return inteiro()
+    var partes = []
+    var i = 0
+    try {
+      await Promise.all(telas.map(async function (tela) {
+        while (i < d.classes.length) {
+          var extra = {}
+          extra[d.campoClasse] = d.classes[i++]
+          var b = await planilhaDoDia(tela, dia, extra)
+          if (b) partes.push(b)
+        }
+      }))
+      var total = 0
+      for (var p = 0; p < partes.length; p++) total += await contarLinhasPlanilha(partes[p])
+      if (total === esperado) return partes
+      if (avisar) avisar('As partes somaram ' + total + ' de ' + esperado + ' itens; buscando o relatório inteiro…')
+    } catch (e) {
+      if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e
+    }
+    return inteiro()
+  }
+  // Linhas de dados de uma planilha .xlsx (depois do cabeçalho com "Código"), sem biblioteca: só para conferir.
+  async function contarLinhasPlanilha (buf) {
+    var dv = new DataView(buf)
+    var u8 = new Uint8Array(buf)
+    var fim = buf.byteLength - 22
+    while (fim >= 0 && dv.getUint32(fim, true) !== 0x06054b50) fim--
+    if (fim < 0) throw ErroColeta('Planilha do RUB ilegível.')
+    var n = dv.getUint16(fim + 10, true)
+    var pos = dv.getUint32(fim + 16, true)
+    var arquivos = {}
+    for (var i = 0; i < n; i++) {
+      var nl = dv.getUint16(pos + 28, true)
+      var nome = new TextDecoder().decode(u8.subarray(pos + 46, pos + 46 + nl))
+      arquivos[nome] = { metodo: dv.getUint16(pos + 10, true), tamanho: dv.getUint32(pos + 20, true), local: dv.getUint32(pos + 42, true) }
+      pos += 46 + nl + dv.getUint16(pos + 30, true) + dv.getUint16(pos + 32, true)
+    }
+    var ler = async function (caminho) {
+      var a = arquivos[caminho]
+      if (!a) return ''
+      var ini = a.local + 30 + dv.getUint16(a.local + 26, true) + dv.getUint16(a.local + 28, true)
+      var bytes = u8.subarray(ini, ini + a.tamanho)
+      if (a.metodo === 0) return new TextDecoder().decode(bytes)
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+    }
+    var textos = []
+    var compartilhadas = await ler('xl/sharedStrings.xml')
+    compartilhadas.replace(/<si>([\s\S]*?)<\/si>/g, function (_, si) { textos.push(si.replace(/<[^>]+>/g, '').trim()); return '' })
+    var folha = Object.keys(arquivos).filter(function (k) { return /^xl\/worksheets\/[^/]+\.xml$/.test(k) }).sort()[0]
+    var xml = await ler(folha)
+    var linhas = xml.match(/<row[^>]*>[\s\S]*?<\/row>/g) || []
+    var valores = function (linha) {
+      var out = []
+      linha.replace(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, function (_, attrs, corpo) {
+        var v = corpo ? ((/<v>([\s\S]*?)<\/v>/.exec(corpo) || /<t[^>]*>([\s\S]*?)<\/t>/.exec(corpo) || [])[1] || '') : ''
+        out.push(/t="s"/.test(attrs) ? (textos[Number(v)] || '') : v)
+        return ''
+      })
+      return out
+    }
+    var cabecalho = linhas.findIndex(function (l) { return valores(l).some(function (v) { return /^c[óo]digo$/i.test(String(v).trim()) }) })
+    if (cabecalho < 0) throw ErroColeta('Planilha do RUB sem cabeçalho.')
+    return linhas.slice(cabecalho + 1).filter(function (l) { return valores(l).some(function (v) { return String(v).trim() !== '' }) }).length
   }
   async function planilhaProdutos (ctx, filtros) {
     var prog = await abrir('CORE_OP_PRODUTO')
@@ -375,7 +484,7 @@
   }
 
   async function executarItem (ctx, item, avisar) {
-    if (item.tipo === 'itens') return { arquivo: await relatorioItens(ctx, item.programa, item.dia) }
+    if (item.tipo === 'itens') return { arquivos: await relatorioItens(ctx, item.programa, item.dia, item.esperado, avisar) }
     if (item.tipo === 'estoque') return { arquivo: await planilhaProdutos(ctx, [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')]) }
     if (item.tipo === 'naoVinculados') return { arquivo: await planilhaProdutos(ctx, [filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_NAO_VINCULADOS'), FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')]) }
     if (item.tipo === 'validades') return { arquivo: await relatorioValidade(ctx) }
@@ -455,7 +564,10 @@
         try {
           var r = await executarItem(ctx, item, function (t) { mostrar(t, fracao()) })
           if (estado.substituido) return
-          if (r.arquivo !== undefined) {
+          if (r.arquivos !== undefined) {
+            if (!r.arquivos.length) enviar({ tipo: 'rub:dados', chave: item.chave, item: item, linhas: [], vazio: true })
+            else enviar({ tipo: 'rub:arquivo', chave: item.chave, item: item, partes: r.arquivos }, r.arquivos)
+          } else if (r.arquivo !== undefined) {
             if (r.arquivo === null) enviar({ tipo: 'rub:dados', chave: item.chave, item: item, linhas: [], vazio: true })
             else enviar({ tipo: 'rub:arquivo', chave: item.chave, item: item, bytes: r.arquivo }, [r.arquivo])
           } else {

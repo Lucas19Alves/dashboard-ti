@@ -639,6 +639,8 @@ export const analisarDadosPresenca = (dados, sku = 0) => {
       analise.setoresParados.push(setor)
     }
   })
+  // Ordem fixa: não depende da ordem das linhas da planilha (o RUB pode mandar em partes).
+  analise.setoresParados.sort((a, b) => a.localeCompare(b, 'pt-BR'))
 
   // Identificar locais sem leitura
   Object.entries(analise.porLocal).forEach(([local, dados]) => {
@@ -646,6 +648,7 @@ export const analisarDadosPresenca = (dados, sku = 0) => {
       analise.locaisSemLeitura.push(local)
     }
   })
+  analise.locaisSemLeitura.sort((a, b) => a.localeCompare(b, 'pt-BR'))
 
   return analise
 }
@@ -809,6 +812,9 @@ export const analisarDadosEtiqueta = (dados, sku = 0) => {
   Object.entries(analise.porLocal).forEach(([local, dados]) => {
     if (dados.lidos === 0) analise.locaisSemLeitura.push(local)
   })
+  // Ordem fixa: não depende da ordem das linhas da planilha (o RUB pode mandar em partes).
+  analise.setoresParados.sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  analise.locaisSemLeitura.sort((a, b) => a.localeCompare(b, 'pt-BR'))
   return analise
 }
 

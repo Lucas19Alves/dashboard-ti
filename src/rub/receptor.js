@@ -84,8 +84,8 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
     router.replace({ path: rota.path, query, hash: rota.hash })
   }
 
-  const lerArquivo = async (m, nome, esperadas) => {
-    const arquivo = arquivoDaPlanilha(m.bytes, nome)
+  const lerArquivo = async (m, nome, esperadas, bytes = m.bytes) => {
+    const arquivo = arquivoDaPlanilha(bytes, nome)
     const lida = await lerPlanilha(arquivo)
     const faltam = colunasFaltando(lida.colunas, esperadas)
     if (faltam.length) {
@@ -115,9 +115,18 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       const grupo = grupos.find(g => g.chave === item.grupo)
       if (!grupo) return 'concluido'
       if (vazio) { await rub.marcarAssinatura(grupo.chave, grupo.assinatura); return 'concluido' }
-      const lido = await lerArquivo(m, `rub-${grupo.tipo}-${grupo.dia}.xlsx`, COLUNAS_ESPERADAS[grupo.tipo])
-      if (!lido) return 'falhou'
-      const r = await aplicarAuditoriaRub({ store: auditorias, grupo, linhas: lido.linhas })
+      // O coletor manda o relatório do dia em partes (uma por classe de produto, já conferidas com o
+      // total de itens) ou inteiro; as linhas das partes se juntam e entram pelas mesmas regras.
+      const partes = Array.isArray(m.partes) ? m.partes : [m.bytes]
+      const linhas = []
+      for (let k = 0; k < partes.length; k++) {
+        const lido = await lerArquivo(m, `rub-${grupo.tipo}-${grupo.dia}-${k + 1}.xlsx`, COLUNAS_ESPERADAS[grupo.tipo], partes[k])
+        if (!lido) return 'falhou'
+        for (const linha of lido.linhas) linhas.push(linha)
+      }
+      // Com partes, a linha vira a posição no relatório juntado (cabeçalho na linha 1).
+      if (partes.length > 1) linhas.forEach((linha, k) => { linha._linhaPlanilha = k + 2 })
+      const r = await aplicarAuditoriaRub({ store: auditorias, grupo, linhas })
       await rub.registrarDivergencias(r.divergencias, { substituirChaves: [grupo.chave] })
       await rub.marcarAssinatura(grupo.chave, grupo.assinatura)
       ciclo.auditorias++
