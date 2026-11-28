@@ -73,17 +73,12 @@ export const GLOSSARIO = {
   // ---------- Validades ----------
   vencidos: {
     titulo: 'Vencidos',
-    oQueE: 'Já passaram da data de validade e não podem ficar à venda.',
+    oQueE: 'Validade de hoje ou já passada. Como no RUB, o dia da validade já conta como vencido.',
     oQueFazer: 'Retirar hoje e registrar a perda.'
-  },
-  vencemHoje: {
-    titulo: 'Vencem hoje',
-    oQueE: 'Último dia de validade.',
-    oQueFazer: 'Rebaixar o preço e expor na frente.'
   },
   vencemAte3: {
     titulo: 'Vencem em até 3 dias',
-    oQueE: 'Ainda dá tempo de vender antes de vencer.',
+    oQueE: 'Vencem de amanhã a daqui 3 dias (o "Em risco" do RUB). Ainda dá tempo de vender.',
     oQueFazer: 'Planejar a rebaixa e deixar na frente da gôndola.'
   },
   // ---------- Previsões ----------

@@ -8,8 +8,8 @@ import { formatarData, hojeISO } from '../../utils/data'
 // no mesmo formato da imagem do relatório de auditoria: o alerta em destaque,
 // todos os setores e os itens mais urgentes.
 const props = defineProps({
-  resumo: { type: Object, required: true }, // { total, vencidos, hoje, ate3 }
-  setores: { type: Array, default: () => [] }, // [{ nome, total, vencidos, hoje, ate3 }]
+  resumo: { type: Object, required: true }, // { total, vencidos, ate3 }
+  setores: { type: Array, default: () => [] }, // [{ nome, total, vencidos, ate3 }]
   urgentes: { type: Array, default: () => [] } // itens com _produto, _setor, _diasParaVencer, _prazo
 })
 
@@ -24,12 +24,12 @@ const loja = computed(() => [configuracoes.relatorio.empresa, configuracoes.rela
 
 // Setores com algo crítico primeiro; a altura da linha se ajusta para caber todos.
 const setoresOrdenados = computed(() => [...props.setores]
-  .sort((a, b) => b.vencidos - a.vencidos || b.hoje - a.hoje || b.ate3 - a.ate3 || b.total - a.total))
+  .sort((a, b) => b.vencidos - a.vencidos || b.ate3 - a.ate3 || b.total - a.total))
 const ALTURA_TABELA = 520
 const linha = computed(() => Math.max(24, Math.min(46, Math.floor(ALTURA_TABELA / (setoresOrdenados.value.length + 1)))))
 const fonte = computed(() => Math.max(13, Math.min(21, Math.round(linha.value * 0.46))))
 const lista = computed(() => props.urgentes.slice(0, 10))
-const quando = d => (d === 0 ? 'hoje' : d < 0 ? `há ${-d} dia${d === -1 ? '' : 's'}` : `em ${d} dia${d === 1 ? '' : 's'}`)
+const quando = d => (d === 0 ? 'venceu hoje' : d < 0 ? `há ${-d} dia${d === -1 ? '' : 's'}` : `em ${d} dia${d === 1 ? '' : 's'}`)
 const COR_PRAZO = { vencidos: 'bg-red-600', hoje: 'bg-orange-500', ate3: 'bg-amber-400' }
 
 const salvar = async () => {
@@ -74,22 +74,17 @@ defineExpose({ salvar, gerando })
           <p class="text-[20px] font-semibold text-white/90">{{ resumo.vencidos ? 'Retirar da venda hoje' : 'Nenhum item vencido' }}</p>
         </div>
         <div class="grid grid-cols-2 grid-rows-2 gap-4">
-          <div class="flex flex-col justify-center rounded-[22px] bg-orange-50 px-6">
-            <p class="text-[17px] font-semibold text-orange-800">Vencem hoje</p>
-            <p class="text-[46px] font-bold leading-tight text-orange-700">{{ resumo.hoje.toLocaleString('pt-BR') }}</p>
-            <p class="text-[15px] text-orange-800/80">rebaixar e expor</p>
-          </div>
-          <div class="flex flex-col justify-center rounded-[22px] bg-amber-50 px-6">
+          <div class="col-span-2 flex flex-col justify-center rounded-[22px] bg-amber-50 px-6">
             <p class="text-[17px] font-semibold text-amber-800">Em até 3 dias</p>
             <p class="text-[46px] font-bold leading-tight text-amber-700">{{ resumo.ate3.toLocaleString('pt-BR') }}</p>
-            <p class="text-[15px] text-amber-800/80">planejar giro</p>
+            <p class="text-[15px] text-amber-800/80">rebaixar e expor na frente</p>
           </div>
           <div class="col-span-2 flex items-center justify-between rounded-[22px] bg-slate-50 px-6">
             <div>
               <p class="text-[17px] font-semibold text-slate-500">Itens monitorados</p>
               <p class="text-[40px] font-bold leading-tight">{{ resumo.total.toLocaleString('pt-BR') }}</p>
             </div>
-            <p class="max-w-[260px] text-right text-[16px] text-slate-500">{{ (resumo.vencidos + resumo.hoje + resumo.ate3).toLocaleString('pt-BR') }} precisam de ação nos próximos 3 dias</p>
+            <p class="max-w-[260px] text-right text-[16px] text-slate-500">{{ (resumo.vencidos + resumo.ate3).toLocaleString('pt-BR') }} precisam de ação nos próximos 3 dias</p>
           </div>
         </div>
       </div>
@@ -103,7 +98,6 @@ defineExpose({ salvar, gerando })
               <tr class="text-left text-[14px] font-semibold text-slate-500" :style="{ height: `${linha}px` }">
                 <th>Setor</th>
                 <th class="w-[70px] text-right">Venc.</th>
-                <th class="w-[60px] text-right">Hoje</th>
                 <th class="w-[60px] text-right">3 dias</th>
               </tr>
             </thead>
@@ -111,7 +105,6 @@ defineExpose({ salvar, gerando })
               <tr v-for="s in setoresOrdenados" :key="s.nome" class="border-t border-slate-100" :style="{ height: `${linha}px`, fontSize: `${fonte}px` }">
                 <td class="truncate pr-2 font-semibold">{{ s.nome }}</td>
                 <td class="text-right font-bold" :class="s.vencidos ? 'text-red-700' : 'text-slate-300'">{{ s.vencidos }}</td>
-                <td class="text-right font-bold" :class="s.hoje ? 'text-orange-700' : 'text-slate-300'">{{ s.hoje }}</td>
                 <td class="text-right font-bold" :class="s.ate3 ? 'text-amber-700' : 'text-slate-300'">{{ s.ate3 }}</td>
               </tr>
             </tbody>
@@ -128,7 +121,7 @@ defineExpose({ salvar, gerando })
                 <p class="truncate text-[18px] font-semibold leading-tight">{{ item._produto }}</p>
                 <p class="truncate text-[14px] text-slate-500">{{ item._codigo }}, {{ item._setor }}</p>
               </div>
-              <span class="shrink-0 text-[17px] font-bold" :class="item._prazo === 'vencidos' ? 'text-red-700' : item._prazo === 'hoje' ? 'text-orange-700' : 'text-amber-700'">{{ quando(item._diasParaVencer) }}</span>
+              <span class="shrink-0 text-[17px] font-bold" :class="item._prazo === 'vencidos' ? 'text-red-700' : 'text-amber-700'">{{ quando(item._diasParaVencer) }}</span>
             </li>
           </ol>
         </section>

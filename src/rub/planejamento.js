@@ -101,8 +101,10 @@ export const agruparAuditoriasRub = (resumo) => {
   }).sort((a, b) => b.dia.localeCompare(a.dia) || a.programa.localeCompare(b.programa))
 }
 
-// Listas em JSON pedidas em todo ciclo e as que só mudam no dia a dia (cadastros).
-export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias', 'movimentacoes', 'tarefas', 'dispositivos']
+// Listas em JSON: as de alerta vêm em todo ciclo; as que mudam pouco ao longo do dia, a cada
+// HORAS_LISTAS_LENTAS; os cadastros, a cada HORAS_CADASTROS.
+export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'reincidencias']
+export const LISTAS_LENTAS = ['movimentacoes', 'tarefas', 'dispositivos', 'semVenda']
 export const LISTAS_CADASTRO = ['locais', 'usuarios', 'vinculos']
 export const ROTULOS_LISTA = {
   rupturaExposicao: 'Falta na gôndola com estoque no depósito',
@@ -120,6 +122,10 @@ export const ROTULOS_LISTA = {
   papaFila: 'Papa-Fila (cestas)'
 }
 export const HORAS_ESTOQUE = 2
+export const HORAS_LISTAS_LENTAS = 2
+// Lotes de validade de todos os produtos da lista; entre uma leitura e outra, só os produtos novos.
+export const HORAS_LOTES = 6
+export const MAX_CODIGOS_LOTES = 3000
 export const HORAS_CADASTROS = 12
 // Lê o saldo por local de cada produto com estoque fora da venda (~800 produtos, ~1 min).
 export const HORAS_FORA_DA_VENDA = 6
@@ -134,9 +140,13 @@ export const precisaAtualizar = (quando, horas, agora = new Date()) => {
   return agora - t >= horas * 3600 * 1000 || isoLocal(t) !== isoLocal(agora)
 }
 
-// O que pedir neste ciclo. estado = { assinaturas: {chave: assinatura}, ultimas: {estoque, cadastros} }
+// O que pedir neste ciclo, na ordem de importância (o coletor busca 3 partes ao mesmo tempo, nessa
+// ordem; os dias de auditoria vão numa fila só): auditorias, validades e alertas primeiro; as listas
+// pesadas (lotes, trânsito, vínculos) por último.
+// estado = { assinaturas: {chave: assinatura}, ultimas: {estoque, cadastros, <lista>: quando} }
 // codigosValidade: produtos da lista de validades guardada; o coletor lê os lotes de cada um.
-export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [] } = {}) => {
+// codigosComLotes: produtos que já têm os lotes guardados (entre as leituras completas, só os outros).
+export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [], codigosComLotes = [] } = {}) => {
   const assinaturas = estado.assinaturas || {}
   const ultimas = estado.ultimas || {}
   // Mais antigo primeiro: a ruptura usa os locais da presença anterior.
@@ -145,17 +155,30 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), c
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.programa.localeCompare(b.programa))
     .map(g => ({ chave: `itens|${g.chave}`, tipo: 'itens', programa: g.programa, dia: g.dia, grupo: g.chave, rotulo: `Itens da auditoria de ${g.tipo} de ${dataBR(g.dia)}` }))
   const itens = [...auditorias]
+  const lista = nome => ({ chave: `lista|${nome}`, tipo: 'lista', lista: nome, rotulo: ROTULOS_LISTA[nome] })
+  itens.push({ chave: 'validades', tipo: 'validades', rotulo: 'Validades em risco (vencidas e a vencer)' })
+  for (const nome of LISTAS_CICLO) itens.push(lista(nome))
   if (precisaAtualizar(ultimas.estoque, HORAS_ESTOQUE, agora)) itens.push({ chave: 'estoque', tipo: 'estoque', rotulo: 'Estoque total da loja' })
   itens.push({ chave: 'naoVinculados', tipo: 'naoVinculados', rotulo: 'Itens não vinculados' })
-  itens.push({ chave: 'validades', tipo: 'validades', rotulo: 'Validades em risco (vencidas e a vencer)' })
-  if (codigosValidade.length) itens.push({ chave: 'lista|validadeLotes', tipo: 'lista', lista: 'validadeLotes', rotulo: ROTULOS_LISTA.validadeLotes, codigos: codigosValidade.slice(0, 3000) })
-  for (const lista of LISTAS_CICLO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
-  if (precisaAtualizar(ultimas.papaFila, HORAS_PAPA_FILA, agora)) itens.push({ chave: 'lista|papaFila', tipo: 'lista', lista: 'papaFila', rotulo: ROTULOS_LISTA.papaFila })
-  if (precisaAtualizar(ultimas.foraDaVenda, HORAS_FORA_DA_VENDA, agora)) itens.push({ chave: 'lista|foraDaVenda', tipo: 'lista', lista: 'foraDaVenda', rotulo: ROTULOS_LISTA.foraDaVenda })
+  for (const nome of LISTAS_LENTAS) if (precisaAtualizar(ultimas[nome], HORAS_LISTAS_LENTAS, agora)) itens.push(lista(nome))
+  if (precisaAtualizar(ultimas.papaFila, HORAS_PAPA_FILA, agora)) itens.push(lista('papaFila'))
+  const lotes = pedidoDeLotes({ codigosValidade, codigosComLotes, ultima: ultimas.validadeLotes, agora })
+  if (lotes) itens.push({ ...lista('validadeLotes'), ...lotes })
+  if (precisaAtualizar(ultimas.foraDaVenda, HORAS_FORA_DA_VENDA, agora)) itens.push(lista('foraDaVenda'))
   if (precisaAtualizar(ultimas.cadastros, HORAS_CADASTROS, agora)) {
-    for (const lista of LISTAS_CADASTRO) itens.push({ chave: `lista|${lista}`, tipo: 'lista', lista, rotulo: ROTULOS_LISTA[lista] })
+    for (const nome of LISTAS_CADASTRO) itens.push(lista(nome))
   }
   return { itens }
+}
+
+// Lotes: todos os produtos a cada HORAS_LOTES (ou na virada do dia); entre uma leitura e outra, só os
+// que ainda não têm lote guardado (parcial: o painel junta com o que já tem). null: nada a pedir.
+export const pedidoDeLotes = ({ codigosValidade = [], codigosComLotes = [], ultima = null, agora = new Date() } = {}) => {
+  if (!codigosValidade.length) return null
+  if (precisaAtualizar(ultima, HORAS_LOTES, agora)) return { codigos: codigosValidade.slice(0, MAX_CODIGOS_LOTES), parcial: false }
+  const ja = new Set(codigosComLotes.map(String))
+  const novos = codigosValidade.filter(c => !ja.has(String(c))).slice(0, MAX_CODIGOS_LOTES)
+  return novos.length ? { codigos: novos, parcial: true, rotulo: `${ROTULOS_LISTA.validadeLotes}: ${novos.length} ${novos.length === 1 ? 'produto novo' : 'produtos novos'}` } : null
 }
 
 export const configColeta = () => ({ ...CONFIG_COLETA })

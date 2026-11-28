@@ -125,22 +125,21 @@ const formatarData = (d) => {
 
 const prazoBadgeClasses = (prazo) => ({
   'text-red-700 bg-red-50 border-red-200': prazo === 'vencidos',
-  'text-orange-700 bg-orange-50 border-orange-200': prazo === 'hoje',
   'text-yellow-700 bg-yellow-50 border-yellow-200': prazo === 'ate3',
   'text-gray-700 bg-gray-50 border-gray-200': prazo === 'futuro'
 })
 
 const prazoBadgeLabel = (prazo) =>
-  ({ vencidos: 'Vencido', hoje: 'Hoje', ate3: 'Até 3 dias', futuro: 'Futuro' })[prazo] || prazo
+  ({ vencidos: 'Vencido', ate3: 'Até 3 dias', futuro: 'Futuro' })[prazo] || prazo
 
 // --- Computed: Resumo ---
-const resumo = computed(() => store.analise || { total: 0, vencidos: 0, hoje: 0, ate3: 0 })
+const resumo = computed(() => store.analise || { total: 0, vencidos: 0, ate3: 0 })
 
 // --- Computed: Itens Criticos (Visao Geral) ---
 const itensCriticosPainel = computed(() => {
-  const rank = { vencidos: 0, hoje: 1, ate3: 2 }
+  const rank = { vencidos: 0, ate3: 1 }
   return store.itens
-    .filter(i => ['vencidos', 'hoje', 'ate3'].includes(i._prazo))
+    .filter(i => ['vencidos', 'ate3'].includes(i._prazo))
     .sort((a, b) => {
       const ra = rank[a._prazo] ?? 9
       const rb = rank[b._prazo] ?? 9
@@ -151,7 +150,7 @@ const itensCriticosPainel = computed(() => {
 })
 
 const verCriticos = () => {
-  preFiltroVenc.value = [{ chave: '_prazo', op: 'em', valor: ['Vencido', 'Hoje', 'Até 3 dias'] }]
+  preFiltroVenc.value = [{ chave: '_prazo', op: 'em', valor: ['Vencido', 'Até 3 dias'] }]
   abaAtiva.value = 'explorar'
 }
 
@@ -161,22 +160,20 @@ const linhasSetores = computed(() => {
     nome: setor,
     total: dados.total || 0,
     vencidos: dados.vencidos || 0,
-    hoje: dados.hoje || 0,
     ate3: dados.ate3 || 0
   }))
-    .sort((a, b) => b.vencidos - a.vencidos || b.hoje - a.hoje || b.ate3 - a.ate3)
+    .sort((a, b) => b.vencidos - a.vencidos || b.ate3 - a.ate3)
 })
 
 const setoresAnalise = computed(() => {
   return linhasSetores.value.map(s => {
-    const futuro = s.total - s.vencidos - s.hoje - s.ate3
-    const maxVal = Math.max(s.vencidos, s.hoje, s.ate3, futuro, 1)
+    const futuro = s.total - s.vencidos - s.ate3
+    const maxVal = Math.max(s.vencidos, s.ate3, futuro, 1)
     return {
       ...s,
       futuro,
       maxVal,
       barVencidos: Math.round((s.vencidos / maxVal) * 100),
-      barHoje: Math.round((s.hoje / maxVal) * 100),
       barAte3: Math.round((s.ate3 / maxVal) * 100),
       barFuturo: Math.round((futuro / maxVal) * 100)
     }
@@ -197,7 +194,7 @@ const itensSetorModal = computed(() => {
 })
 
 // Listas dos modais de setor e fornecedor.
-const coresPrazo = { vencidos: 'bg-red-50 text-red-700', hoje: 'bg-orange-50 text-orange-700', ate3: 'bg-amber-50 text-amber-700', futuro: 'bg-slate-100 text-slate-600' }
+const coresPrazo = { vencidos: 'bg-red-50 text-red-700', ate3: 'bg-amber-50 text-amber-700', futuro: 'bg-slate-100 text-slate-600' }
 const colunasListaVenc = [
   { chave: '_codigo', titulo: 'Código' },
   { chave: '_produto', titulo: 'Produto', largura: 'max-w-72' },
@@ -216,7 +213,6 @@ const facetasListaVenc = [
 ]
 const resumoPrazos = lista => [
   ['vencidos', 'Vencidos', 'bg-red-50 text-red-800'],
-  ['hoje', 'Vencem hoje', 'bg-orange-50 text-orange-800'],
   ['ate3', 'Até 3 dias', 'bg-amber-50 text-amber-800'],
   ['futuro', 'Futuros', 'bg-slate-50 text-slate-800']
 ].map(([chave, rotulo, fundo]) => ({ chave, rotulo, fundo, valor: lista.filter(i => i._prazo === chave).length }))
@@ -232,19 +228,18 @@ const linhasFornecedores = computed(() => {
   const mapa = {}
   store.itens.forEach(i => {
     const f = i._fornecedor || '—'
-    if (!mapa[f]) mapa[f] = { fornecedor: f, total: 0, vencidos: 0, hoje: 0, ate3: 0 }
+    if (!mapa[f]) mapa[f] = { fornecedor: f, total: 0, vencidos: 0, ate3: 0 }
     mapa[f].total++
     if (i._prazo === 'vencidos') mapa[f].vencidos++
-    else if (i._prazo === 'hoje') mapa[f].hoje++
     else if (i._prazo === 'ate3') mapa[f].ate3++
   })
-  return Object.values(mapa).sort((a, b) => b.vencidos - a.vencidos || b.hoje - a.hoje || b.ate3 - a.ate3)
+  return Object.values(mapa).sort((a, b) => b.vencidos - a.vencidos || b.ate3 - a.ate3)
 })
 
 const fornecedoresRanking = computed(() => {
   return linhasFornecedores.value
     .map(f => {
-      const criticos = f.vencidos + f.hoje + f.ate3
+      const criticos = f.vencidos + f.ate3
       return { ...f, criticos }
     })
     .filter(f => f.criticos > 0)
@@ -285,8 +280,8 @@ const estoqueBaixoResumo = computed(() => {
 const modalEstoqueBaixo = ref(false)
 
 // --- Colunas da tabela padrão ---
-const ROTULO_PRAZO = { vencidos: 'Vencido', hoje: 'Hoje', ate3: 'Até 3 dias', futuro: 'Futuro', desconhecido: 'Sem data' }
-const COR_PRAZO = { Vencido: 'bg-red-100 text-red-700', Hoje: 'bg-orange-100 text-orange-700', 'Até 3 dias': 'bg-yellow-100 text-yellow-700', Futuro: 'bg-slate-100 text-slate-600', 'Sem data': 'bg-slate-100 text-slate-500' }
+const ROTULO_PRAZO = { vencidos: 'Vencido', ate3: 'Até 3 dias', futuro: 'Futuro', desconhecido: 'Sem data' }
+const COR_PRAZO = { Vencido: 'bg-red-100 text-red-700', 'Até 3 dias': 'bg-yellow-100 text-yellow-700', Futuro: 'bg-slate-100 text-slate-600', 'Sem data': 'bg-slate-100 text-slate-500' }
 const colunasExplorar = [
   { chave: '_codigo', titulo: 'Código', tipo: 'texto' },
   { chave: '_produto', titulo: 'Produto', tipo: 'texto', largura: 'max-w-72' },
@@ -304,7 +299,6 @@ const colunasExplorar = [
 ]
 const atalhosExplorar = [
   { rotulo: 'Vencidos', icone: 'fas fa-times-circle', condicoes: [{ chave: '_prazo', op: 'em', valor: ['Vencido'] }] },
-  { rotulo: 'Hoje', icone: 'fas fa-clock', condicoes: [{ chave: '_prazo', op: 'em', valor: ['Hoje'] }] },
   { rotulo: 'Até 3 dias', icone: 'fas fa-hourglass-half', condicoes: [{ chave: '_prazo', op: 'em', valor: ['Até 3 dias'] }] },
   { rotulo: 'Próximos 7 dias', icone: 'fas fa-calendar-week', condicoes: [{ chave: '_diasParaVencer', op: 'entre', valor: '0', valor2: '7' }] },
   { rotulo: 'Estoque < 10', icone: 'fas fa-box-open', condicoes: [{ chave: '_estoque', op: 'menor', valor: '10' }] }
@@ -313,15 +307,13 @@ const colunasFornecedores = [
   { chave: 'fornecedor', titulo: 'Fornecedor', tipo: 'texto' },
   { chave: 'total', titulo: 'Total', tipo: 'numero' },
   { chave: 'vencidos', titulo: 'Vencidos', tipo: 'numero', badge: v => (v ? 'bg-red-100 text-red-700' : 'text-slate-400') },
-  { chave: 'hoje', titulo: 'Hoje', tipo: 'numero', badge: v => (v ? 'bg-orange-100 text-orange-700' : 'text-slate-400') },
   { chave: 'ate3', titulo: 'Até 3 dias', tipo: 'numero', badge: v => (v ? 'bg-yellow-100 text-yellow-700' : 'text-slate-400') },
-  { chave: 'criticos', titulo: 'Críticos', tipo: 'numero', valor: f => f.vencidos + f.hoje + f.ate3 }
+  { chave: 'criticos', titulo: 'Críticos', tipo: 'numero', valor: f => f.vencidos + f.ate3 }
 ]
 const colunasSetores = [
   { chave: 'nome', titulo: 'Setor', tipo: 'texto' },
   { chave: 'total', titulo: 'Total', tipo: 'numero' },
   { chave: 'vencidos', titulo: 'Vencidos', tipo: 'numero', badge: v => (v ? 'bg-red-100 text-red-700' : 'text-slate-400') },
-  { chave: 'hoje', titulo: 'Hoje', tipo: 'numero', badge: v => (v ? 'bg-orange-100 text-orange-700' : 'text-slate-400') },
   { chave: 'ate3', titulo: 'Até 3d', tipo: 'numero', badge: v => (v ? 'bg-yellow-100 text-yellow-700' : 'text-slate-400') },
   { chave: 'futuro', titulo: 'Futuros', tipo: 'numero' }
 ]
@@ -350,7 +342,7 @@ const colunasRelatorio = [
 const imprimirRelatorio = () => {
   const r = resumo.value
   const itensComData = store.itens.map(i => ({ ...i, _validadeISO: i._validadeISO || formatarData(i._validadeDate) }))
-  const criticos = sortVenc(itensComData.filter(i => ['vencidos', 'hoje'].includes(i._prazo)), { coluna: '_diasParaVencer', direcao: 'asc' })
+  const criticos = sortVenc(itensComData.filter(i => i._prazo === 'vencidos'), { coluna: '_diasParaVencer', direcao: 'asc' })
   const proximos = sortVenc(itensComData.filter(i => i._prazo === 'ate3'), { coluna: '_diasParaVencer', direcao: 'asc' })
   const cruzamento = cruzarValidadeRuptura(store.itens, toastStore.auditorias || [])
   const int = v => (Number(v) || 0).toLocaleString('pt-BR')
@@ -358,7 +350,7 @@ const imprimirRelatorio = () => {
     colunas: colunasRelatorio.filter(c => colunas.includes(c.chave)).map(c => ({ chave: c.chave, titulo: c.titulo, alinhamento: c.alinhamento })),
     linhas: lista.map(item => Object.fromEntries(colunasRelatorio.map(c => [c.chave, c.valor ? c.valor(item) : item[c.chave] ?? '—'])))
   })
-  const tomSetor = s => (s.vencidos ? 'ruim' : s.hoje ? 'alerta' : 'bom')
+  const tomSetor = s => (s.vencidos ? 'ruim' : s.ate3 ? 'alerta' : 'bom')
   abrirSeletor({
     id: 'vencimentos',
     titulo: 'Relatório de vencimentos',
@@ -370,26 +362,25 @@ const imprimirRelatorio = () => {
     ],
     indicadores: [
       { rotulo: 'Vencidos', valor: int(r.vencidos), detalhe: 'retirar da venda', tom: r.vencidos ? 'ruim' : 'bom' },
-      { rotulo: 'Vencem hoje', valor: int(r.hoje), detalhe: 'ação imediata', tom: r.hoje ? 'alerta' : 'bom' },
       { rotulo: 'Até 3 dias', valor: int(r.ate3), detalhe: 'rebaixa / exposição', tom: r.ate3 ? 'alerta' : 'bom' },
       { rotulo: 'Total', valor: int(r.total), tom: 'neutro' }
     ],
     assinaturaPadrao: true,
     colunas: { lista: colunasRelatorio.map(c => ({ chave: c.chave, titulo: c.titulo })), padrao: ['_codigo', '_produto', '_setor', '_local', '_validadeISO', '_diasParaVencer', '_estoque'] },
     secoes: [
-      { id: 'tabela', titulo: `Vencidos e vencem hoje (${criticos.length})`, descricao: 'Itens para retirar ou tratar hoje, do mais antigo ao mais recente.', gerar: ({ colunas }) => tabelaItens(criticos, colunas) || '<p class="nota">Nenhum item vencido ou vencendo hoje.</p>' },
+      { id: 'tabela', titulo: `Vencidos (${criticos.length})`, descricao: 'Itens para retirar hoje (inclui os de validade hoje, como no RUB), do mais antigo ao mais recente.', gerar: ({ colunas }) => tabelaItens(criticos, colunas) || '<p class="nota">Nenhum item vencido ou vencendo hoje.</p>' },
       { id: 'proximos', titulo: `Vencem em até 3 dias (${proximos.length})`, descricao: 'Itens para rebaixa ou reforço de exposição.', padrao: false, gerar: ({ colunas }) => tabelaItens(proximos, colunas) },
       { id: 'setores', titulo: 'Por setor', descricao: 'Quantidade por situação em cada setor.', gerar: () => blocoTabela({
         colunas: [
           { chave: 'nome', titulo: 'Setor' }, { chave: 'total', titulo: 'Itens', alinhamento: 'right' },
           { chave: 'vencidos', titulo: 'Vencidos', alinhamento: 'right', html: (v, l) => (v ? selo(int(v), tomSetor(l)) : '0') },
-          { chave: 'hoje', titulo: 'Hoje', alinhamento: 'right' }, { chave: 'ate3', titulo: 'Até 3 dias', alinhamento: 'right' }, { chave: 'futuro', titulo: 'Futuros', alinhamento: 'right' }
+          { chave: 'ate3', titulo: 'Até 3 dias', alinhamento: 'right' }, { chave: 'futuro', titulo: 'Futuros', alinhamento: 'right' }
         ],
         linhas: setoresAnalise.value
       }) },
-      ...(fornecedoresRanking.value.length ? [{ id: 'fornecedores', titulo: 'Fornecedores com itens críticos', descricao: 'Top 15 por vencidos, hoje e até 3 dias.', gerar: () => blocoBarras({
+      ...(fornecedoresRanking.value.length ? [{ id: 'fornecedores', titulo: 'Fornecedores com itens críticos', descricao: 'Top 15 por vencidos e até 3 dias.', gerar: () => blocoBarras({
         titulo: 'Itens críticos por fornecedor',
-        barras: fornecedoresRanking.value.map(f => ({ rotulo: f.fornecedor, valor: f.criticos, texto: `${f.criticos} · ${f.vencidos} venc. · ${f.hoje} hoje · ${f.ate3} até 3d`, tom: f.vencidos ? 'ruim' : 'alerta' }))
+        barras: fornecedoresRanking.value.map(f => ({ rotulo: f.fornecedor, valor: f.criticos, texto: `${f.criticos} · ${f.vencidos} venc. · ${f.ate3} até 3d`, tom: f.vencidos ? 'ruim' : 'alerta' }))
       }) }] : []),
       ...(cruzamento.length ? [{ id: 'cruzamento', titulo: 'Vence no estoque, falta na gôndola', descricao: 'Produtos com validade próxima que já faltaram na gôndola em auditorias de Presença/Ruptura.', padrao: false, gerar: () => blocoTabela({
         colunas: [
@@ -501,7 +492,6 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
           <!-- Números do dia: um conjunto só, sem repetir número. Monitorados vai no subtítulo. -->
           <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard title="Vencidos" :value="resumo.vencidos" :description="GLOSSARIO.vencidos.oQueE" icon="fas fa-triangle-exclamation" tone="red" :critical="resumo.vencidos > 0" :explicacao="`${explicar('vencidos')} Registre a perda no RUB.`" :itens="store.itens.filter(i => i._prazo === 'vencidos')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
-            <StatCard title="Vencem hoje" :value="resumo.hoje" description="Último dia de validade: rebaixar e expor na frente." icon="fas fa-sun" tone="amber" :explicacao="explicar('vencemHoje')" :itens="store.itens.filter(i => i._prazo === 'hoje')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
             <StatCard title="Vencem em até 3 dias" :value="resumo.ate3" :description="GLOSSARIO.vencemAte3.oQueE" icon="fas fa-hourglass-half" tone="amber" :explicacao="explicar('vencemAte3')" :itens="store.itens.filter(i => i._prazo === 'ate3')" :colunas="colunasListaVenc" :facetas="facetasListaVenc" :ordem-inicial="{ chave: '_diasParaVencer', direcao: 'asc' }" />
             <CartoesRubValidades />
           </div>
@@ -535,8 +525,8 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
                 <p class="truncate text-xs text-slate-500">{{ item._codigo }}, {{ item._setor }}<template v-if="item._fornecedor">, {{ item._fornecedor }}</template></p>
               </div>
               <div class="shrink-0 text-right">
-                <p class="text-sm font-semibold tabular-nums" :class="item._prazo === 'vencidos' ? 'text-red-700' : item._prazo === 'hoje' ? 'text-orange-700' : 'text-amber-700'">
-                  {{ item._diasParaVencer === 0 ? 'Hoje' : item._diasParaVencer < 0 ? `há ${Math.abs(item._diasParaVencer)} dia(s)` : `em ${item._diasParaVencer} dia(s)` }}
+                <p class="text-sm font-semibold tabular-nums" :class="item._prazo === 'vencidos' ? 'text-red-700' : 'text-amber-700'">
+                  {{ item._diasParaVencer === 0 ? 'venceu hoje' : item._diasParaVencer < 0 ? `há ${Math.abs(item._diasParaVencer)} dia(s)` : `em ${item._diasParaVencer} dia(s)` }}
                 </p>
                 <p class="text-xs text-slate-400">{{ formatarData(item._validadeDate) }}</p>
               </div>
@@ -573,7 +563,7 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
             <h2 class="text-base font-bold text-gray-900">Resumo por fornecedor</h2>
             <p class="text-xs text-slate-500">Clique em um fornecedor para ver os itens dele.</p>
           </div>
-          <UiTabela id="vencimentos-fornecedores" titulo="Vencimentos por fornecedor" :itens="linhasFornecedores" :colunas="colunasFornecedores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'hoje', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="fornecedor" :tamanho-pagina="10" clicavel :agrupavel="false" @linha="abrirItensFornecedor" />
+          <UiTabela id="vencimentos-fornecedores" titulo="Vencimentos por fornecedor" :itens="linhasFornecedores" :colunas="colunasFornecedores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="fornecedor" :tamanho-pagina="10" clicavel :agrupavel="false" @linha="abrirItensFornecedor" />
         </div>
       </template>
 
@@ -595,7 +585,7 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
             <span class="text-xs text-slate-400 font-medium">{{ setoresAnalise.length }} setores</span>
           </div>
           <div class="px-5 pb-5 md:px-6">
-            <UiTabela id="vencimentos-setores" titulo="Vencimentos por setor" :itens="setoresAnalise" :colunas="colunasSetores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'hoje', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="nome" clicavel :agrupavel="false" @linha="abrirModalSetor($event.nome)" />
+            <UiTabela id="vencimentos-setores" titulo="Vencimentos por setor" :itens="setoresAnalise" :colunas="colunasSetores" :ordem-inicial="[{ chave: 'vencidos', direcao: 'desc' }, { chave: 'ate3', direcao: 'desc' }]" chave-item="nome" clicavel :agrupavel="false" @linha="abrirModalSetor($event.nome)" />
           </div>
         </div>
 
@@ -604,7 +594,7 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
           <div class="flex items-center justify-between mb-5">
             <div>
               <h2 class="text-base font-bold text-gray-900">Ranking de Fornecedores</h2>
-              <p class="text-xs text-slate-500">Fornecedores com mais itens criticos (vencidos + hoje + ate 3 dias)</p>
+              <p class="text-xs text-slate-500">Fornecedores com mais itens críticos (vencidos + até 3 dias)</p>
             </div>
           </div>
 
@@ -627,8 +617,6 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
                 <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mt-1.5 flex">
                   <div v-if="forn.vencidos > 0" class="h-full bg-red-500 transition-all duration-500"
                     :style="{ width: (forn.vencidos / forn.criticos * 100) + '%' }"></div>
-                  <div v-if="forn.hoje > 0" class="h-full bg-orange-400 transition-all duration-500"
-                    :style="{ width: (forn.hoje / forn.criticos * 100) + '%' }"></div>
                   <div v-if="forn.ate3 > 0" class="h-full bg-yellow-400 transition-all duration-500"
                     :style="{ width: (forn.ate3 / forn.criticos * 100) + '%' }"></div>
                 </div>
@@ -637,8 +625,6 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
               <div class="flex items-center gap-2 shrink-0 text-xs">
                 <span class="px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-bold border border-red-200"
                   title="Vencidos">{{ forn.vencidos }}</span>
-                <span class="px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 font-bold border border-orange-200"
-                  title="Hoje">{{ forn.hoje }}</span>
                 <span class="px-2 py-0.5 rounded-md bg-yellow-50 text-yellow-700 font-bold border border-yellow-200"
                   title="Ate 3 dias">{{ forn.ate3 }}</span>
                 <span class="font-extrabold text-sm text-slate-700">{{ forn.criticos }}</span>

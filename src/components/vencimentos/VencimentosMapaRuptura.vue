@@ -7,7 +7,7 @@ import { CATEGORIAS_VENCIMENTO, categoriaVencimento, cruzarValidadeRuptura, mapa
 import { formatarDataBR } from '../../utils/busca'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
 
-// Vencimentos no mapa da loja (vencidos, vencem hoje, a vencer) e produtos que vencem
+// Vencimentos no mapa da loja (vencidos e a vencer) e produtos que vencem
 // no estoque enquanto faltam na gôndola.
 const props = defineProps({
   itens: { type: Array, default: () => [] },
@@ -16,7 +16,7 @@ const props = defineProps({
 
 const ROTULO = Object.fromEntries(CATEGORIAS_VENCIMENTO.map(c => [c.valor, c.rotulo]))
 const contagem = computed(() => {
-  const c = { vencidos: 0, hoje: 0, aVencer: 0 }
+  const c = { vencidos: 0, aVencer: 0 }
   props.itens.forEach(i => { const k = categoriaVencimento(i); if (k) c[k]++ })
   return c
 })
@@ -26,28 +26,25 @@ const alternar = (lista, valor) => (lista.includes(valor) ? lista.filter(v => v 
 const categoriasMapa = ref(CATEGORIAS_VENCIMENTO.map(c => c.valor))
 const mapa = computed(() => mapaVencimentos(props.itens, props.auditorias, categoriasMapa.value))
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
-// No mapa: pendentes = vencidos, comProblema = vencem hoje, lidos = a vencer.
+// No mapa: pendentes = vencidos (validade hoje inclusa, como no RUB), lidos = a vencer.
 const pintura = {
   id: 'situacao',
   rotulo: 'Situação',
   icone: 'fas fa-calendar-xmark',
   semItens: 'Sem itens nas categorias escolhidas',
-  classe: d => (d.pendentes ? 'bg-red-500 text-white' : d.comProblema ? 'bg-orange-400 text-orange-950' : d.lidos ? 'bg-amber-200 text-amber-900' : 'bg-slate-100 text-slate-400'),
+  classe: d => (d.pendentes ? 'bg-red-500 text-white' : d.lidos ? 'bg-amber-200 text-amber-900' : 'bg-slate-100 text-slate-400'),
   texto: d => String(d.total || ''),
-  dica: d => [d.pendentes ? plural(d.pendentes, 'vencido', 'vencidos') : '', d.comProblema ? plural(d.comProblema, 'vence hoje', 'vencem hoje') : '', d.lidos ? `${d.lidos} a vencer` : ''].filter(Boolean).join(' · ') || 'Sem itens',
+  dica: d => [d.pendentes ? plural(d.pendentes, 'vencido', 'vencidos') : '', d.lidos ? `${d.lidos} a vencer` : ''].filter(Boolean).join(' · ') || 'Sem itens',
   resumo: d => [
     { rotulo: 'vencidos', valor: d.pendentes || 0, classe: 'bg-red-50 text-red-700' },
-    { rotulo: 'vencem hoje', valor: d.comProblema || 0, classe: 'bg-orange-50 text-orange-700' },
     { rotulo: 'a vencer', valor: d.lidos || 0, classe: 'bg-amber-50 text-amber-800' }
   ],
   colunasFace: [
     { rotulo: 'Venc.', valor: d => d.pendentes || 0, classe: 'text-red-700 font-bold' },
-    { rotulo: 'Hoje', valor: d => d.comProblema || 0, classe: 'text-orange-700' },
     { rotulo: 'A vencer', valor: d => d.lidos || 0, classe: 'text-amber-800' }
   ],
   legenda: [
     { classe: 'bg-red-500', rotulo: 'Tem vencidos' },
-    { classe: 'bg-orange-400', rotulo: 'Vencem hoje' },
     { classe: 'bg-amber-200', rotulo: 'Só a vencer' }
   ]
 }
@@ -82,7 +79,7 @@ const pinturasMapa = computed(() => [pintura, pinturaQuantidade.value])
 // ---------- Modal de itens do local ----------
 const modal = ref(null) // { local, itens }
 const abrirItens = ({ local, itens }) => { modal.value = { local, itens } }
-const diasTexto = v => (v === null || v === undefined || v === '' ? '—' : v < 0 ? `vencido há ${-v}` : v === 0 ? 'hoje' : `${v}`)
+const diasTexto = v => (v === null || v === undefined || v === '' ? '—' : v < 0 ? `vencido há ${-v}` : v === 0 ? 'venceu hoje' : `${v}`)
 const colunasItens = [
   { chave: '_codigo', titulo: 'Código' },
   { chave: '_produto', titulo: 'Produto', largura: 'max-w-72' },
@@ -90,7 +87,7 @@ const colunasItens = [
   { chave: '_validadeISO', titulo: 'Validade', formato: v => formatarDataBR(v) },
   { chave: '_diasParaVencer', titulo: 'Dias', alinhamento: 'right', valor: i => (i._diasParaVencer === null || i._diasParaVencer === undefined ? null : Number(i._diasParaVencer)), formato: diasTexto },
   { chave: '_estoque', titulo: 'Estoque', alinhamento: 'right', valor: i => Number(i._estoque) || 0 },
-  { chave: '_categoria', titulo: 'Situação', alinhamento: 'center', valor: i => ROTULO[i._categoria], badge: v => (v === 'Vencidos' ? 'bg-red-50 text-red-700' : v === 'Vencem hoje' ? 'bg-orange-50 text-orange-700' : 'bg-amber-50 text-amber-800') }
+  { chave: '_categoria', titulo: 'Situação', alinhamento: 'center', valor: i => ROTULO[i._categoria], badge: v => (v === 'Vencidos' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800') }
 ]
 const facetasItens = [{ chave: '_categoria', titulo: 'Situação', valor: i => ROTULO[i._categoria] }, { chave: '_setor', titulo: 'Setor' }, { chave: 'Local', titulo: 'Local' }]
 
@@ -107,7 +104,7 @@ const colunas = [
   { chave: 'codigo', titulo: 'Código' },
   { chave: 'produto', titulo: 'Produto', largura: 'max-w-64' },
   { chave: 'setor', titulo: 'Setor', largura: 'max-w-40' },
-  { chave: 'categoria', titulo: 'Situação', alinhamento: 'center', valor: l => ROTULO[l.categoria], badge: v => (v === 'Vencidos' ? 'bg-red-50 text-red-700' : v === 'Vencem hoje' ? 'bg-orange-50 text-orange-700' : 'bg-amber-50 text-amber-800') },
+  { chave: 'categoria', titulo: 'Situação', alinhamento: 'center', valor: l => ROTULO[l.categoria], badge: v => (v === 'Vencidos' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800') },
   { chave: 'validade', titulo: 'Validade', formato: v => formatarDataBR(v) },
   { chave: 'dias', titulo: 'Dias', alinhamento: 'right', formato: diasTexto },
   { chave: 'estoque', titulo: 'Estoque', alinhamento: 'right' },
@@ -116,7 +113,7 @@ const colunas = [
   { chave: 'diagnostico', titulo: 'O que fazer', largura: 'max-w-96' }
 ]
 const facetas = [{ chave: 'categoria', titulo: 'Situação', valor: l => ROTULO[l.categoria] }, { chave: 'setor', titulo: 'Setor' }, { chave: 'fornecedor', titulo: 'Fornecedor' }, { chave: 'vezesRuptura', titulo: 'Rupturas' }]
-const ESTILO_CHIP = { vencidos: 'bg-red-600 ring-red-600', hoje: 'bg-orange-500 ring-orange-500', aVencer: 'bg-amber-500 ring-amber-500' }
+const ESTILO_CHIP = { vencidos: 'bg-red-600 ring-red-600', aVencer: 'bg-amber-500 ring-amber-500' }
 </script>
 
 <template>

@@ -132,8 +132,9 @@ atualiza o painel a cada 30 minutos enquanto as duas abas estiverem abertas.
    "Atualizar agora", "Abrir painel" e "Parar". Só lê; nunca chama ação de escrita.
 3. **O painel decide o que buscar** (`src/rub/planejamento.js`): o coletor manda um resumo (auditorias dos últimos 14 dias,
    quadros do Dashboard, loja e versão do RUB); o painel agrupa as auditorias do RUB (uma por local) em dias de auditoria
-   (uma por dia e tipo, como no painel) e pede só os dias que mudaram, o estoque a cada 2 h, os cadastros (locais, usuários,
-   vínculos) uma vez por dia e as listas pequenas em todo ciclo.
+   (uma por dia e tipo, como no painel) e pede só os dias que mudaram; validades e alertas em todo ciclo; estoque e listas
+   que mudam pouco a cada 2 h; lotes e trânsito a cada 6 h (lotes de produtos novos no meio); cadastros a cada 12 h.
+   O coletor busca 3 partes ao mesmo tempo (até 4 pedidos ao RUB), as importantes primeiro, e os dias de auditoria em ordem.
 4. **Mesma importação das planilhas** (`src/rub/importacao.js`, `src/rub/receptor.js`): itens de auditoria (Relatório de
    Itens), estoque total e não vinculados (planilha da tela Produtos) e validades (Relatório de Validade) chegam como as
    mesmas planilhas do upload manual e passam pelas mesmas funções. As colunas são conferidas antes: se o RUB mudar, o

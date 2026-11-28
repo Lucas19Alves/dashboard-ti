@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { enderecoRub, montarFavorito, numeroDaLoja, origemRubValida } from './protocolo'
-import { agruparAuditoriasRub, etapasDaColeta, numeroRub, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
+import { agruparAuditoriasRub, etapasDaColeta, numeroRub, pedidoDeLotes, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
 import { foraDaVendaPorProduto, movimentacaoRub, perdasPorMotivo, quadroValidade, quantidadeRub, tarefasDeValidadeAbertas } from './extras'
 import { aplicarAuditoriaRub, colunasFaltando, divergenciaEstoque, divergenciasDaAuditoria } from './importacao'
 import { mesclarImportacao, mesclarImportacaoDoDia } from '../utils/estoque/naoVinculados'
@@ -112,6 +112,36 @@ describe('etapas mostradas durante a atualização', () => {
     expect(statusDaEtapa(['semAcesso', 'concluido'])).toBe('semAcesso')
     expect(statusDaEtapa(['pendente', 'concluido'])).toBe('andamento')
     expect(statusDaEtapa(['pendente'])).toBe('pendente')
+  })
+
+  it('ordem: auditorias, validades e alertas primeiro; listas pesadas por último', () => {
+    const agora = new Date(2026, 10, 26, 10, 0)
+    const chaves = planejarPedido({ agora, codigosValidade: ['100'] }).itens.map(i => i.chave)
+    expect(chaves.indexOf('validades')).toBeLessThan(chaves.indexOf('estoque'))
+    expect(chaves.indexOf('lista|rupturaExposicao')).toBeLessThan(chaves.indexOf('lista|semVenda'))
+    expect(chaves.indexOf('lista|semVenda')).toBeLessThan(chaves.indexOf('lista|validadeLotes'))
+    expect(chaves.indexOf('lista|validadeLotes')).toBeLessThan(chaves.indexOf('lista|foraDaVenda'))
+    expect(chaves.indexOf('lista|foraDaVenda')).toBeLessThan(chaves.indexOf('lista|vinculos'))
+  })
+
+  it('listas que mudam pouco a cada 2 h; alertas em todo ciclo', () => {
+    const agora = new Date(2026, 10, 26, 10, 0)
+    const ha1h = new Date(2026, 10, 26, 9, 0).toISOString()
+    const ultimas = { semVenda: ha1h, tarefas: ha1h, dispositivos: ha1h, movimentacoes: ha1h }
+    const chaves = planejarPedido({ agora, estado: { ultimas } }).itens.map(i => i.chave)
+    expect(chaves).not.toContain('lista|semVenda')
+    expect(chaves).not.toContain('lista|dispositivos')
+    expect(chaves).toContain('lista|rupturaExposicao')
+    expect(chaves).toContain('lista|reincidencias')
+  })
+
+  it('lotes: todos a cada 6 h; no meio, só os produtos novos', () => {
+    const agora = new Date(2026, 10, 26, 10, 0)
+    expect(pedidoDeLotes({ codigosValidade: ['1', '2'], agora })).toMatchObject({ codigos: ['1', '2'], parcial: false })
+    const ultima = new Date(2026, 10, 26, 8, 0).toISOString()
+    expect(pedidoDeLotes({ codigosValidade: ['1', '2', '3'], codigosComLotes: ['1', '2'], ultima, agora })).toMatchObject({ codigos: ['3'], parcial: true })
+    expect(pedidoDeLotes({ codigosValidade: ['1', '2'], codigosComLotes: ['1', '2'], ultima, agora })).toBeNull()
+    expect(pedidoDeLotes({ codigosValidade: ['1'], ultima: new Date(2026, 10, 26, 3, 0).toISOString(), agora })).toMatchObject({ parcial: false })
   })
 
   it('validades em risco em todo ciclo (relatório pequeno, como a loja tira)', () => {

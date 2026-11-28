@@ -39,7 +39,7 @@ const auditorias = computed(() => auditoriasStore.auditoriasValidas || [])
 const totalAuditorias = computed(() => auditorias.value.length)
 
 
-const resumoVenc = computed(() => vencStore.analise || { total: 0, vencidos: 0, hoje: 0, ate3: 0 })
+const resumoVenc = computed(() => vencStore.analise || { total: 0, vencidos: 0, ate3: 0 })
 // ---------- Saudação ----------
 const agora = new Date()
 const dataExtenso = (texto => texto.charAt(0).toUpperCase() + texto.slice(1))(`${agora.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${formatarDataBR(agora)}`)
@@ -81,7 +81,7 @@ const ultimaAuditoria = computed(() => [...auditorias.value].sort((a, b) => Stri
 const metricasUltima = computed(() => (ultimaAuditoria.value ? metricasAuditoria(ultimaAuditoria.value) : null))
 const salvarImagemAuditoria = () => { if (ultimaAuditoria.value) router.push({ path: `/auditoria/${ultimaAuditoria.value.id}`, query: { imagem: '1' } }) }
 const RANK_PRAZO = { vencidos: 0, hoje: 1, ate3: 2 }
-const setoresVenc = computed(() => Object.entries(resumoVenc.value.porSetor || {}).map(([nome, s]) => ({ nome, total: s.total, vencidos: s.vencidos || 0, hoje: s.hoje || 0, ate3: s.ate3 || 0 })))
+const setoresVenc = computed(() => Object.entries(resumoVenc.value.porSetor || {}).map(([nome, s]) => ({ nome, total: s.total, vencidos: s.vencidos || 0, ate3: s.ate3 || 0 })))
 const urgentesVenc = computed(() => vencStore.itens.filter(i => i._prazo in RANK_PRAZO).sort((a, b) => RANK_PRAZO[a._prazo] - RANK_PRAZO[b._prazo] || (a._diasParaVencer ?? 9999) - (b._diasParaVencer ?? 9999)).slice(0, 10))
 const imagemVenc = ref(null)
 const imagemNv = ref(null)
@@ -118,7 +118,6 @@ const prioridades = computed(() => {
   }
   const r = resumoVenc.value
   if (r.vencidos) lista.push({ tom: 'urgente', icone: 'fas fa-ban', titulo: `Retirar ${plural(r.vencidos, 'item vencido', 'itens vencidos')}`, detalhe: explicar('vencidos'), to: { path: '/vencimentos', query: { prazo: 'vencidos' } }, ordem: 0 })
-  if (r.hoje) lista.push({ tom: 'atencao', icone: 'fas fa-tag', titulo: `Rebaixar ${plural(r.hoje, 'item que vence', 'itens que vencem')} hoje`, detalhe: 'Expor na frente e rebaixar.', to: { path: '/vencimentos', query: { prazo: 'hoje' } }, ordem: 2 })
   const e = estoque.resumo.value
   if (e.reincidentes) lista.push({ tom: 'atencao', icone: 'fas fa-repeat', titulo: estoque.reincidenciasPeloRub.value ? `${plural(e.reincidentes, 'reincidência', 'reincidências')} na Presença (como no RUB)` : `${plural(e.reincidentes, 'item', 'itens')} com estoque sem leitura há ${estoque.limiarReincidencia.value}+ dias`, detalhe: explicar('reincidencias'), to: { path: '/estoque', query: { aba: 'reincidencias' } }, ordem: 3 })
   if (e.semEstoque) lista.push({ tom: 'atencao', icone: 'fas fa-box-open', titulo: `${plural(e.semEstoque, 'item', 'itens')} na gôndola com estoque zerado`, detalhe: explicar('zerados'), to: { path: '/estoque', query: { aba: 'sem-estoque' } }, ordem: 3 })
@@ -203,12 +202,11 @@ const acoesCabecalho = computed(() => [
 
       <article class="ui-card flex flex-col p-4">
         <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i class="fas fa-calendar-xmark" aria-hidden="true"></i>Validades</p>
-        <RouterLink to="/vencimentos" class="mt-2 grid grid-cols-3 gap-2 hover:opacity-80">
+        <RouterLink to="/vencimentos" class="mt-2 grid grid-cols-2 gap-2 hover:opacity-80">
           <span><span class="block text-2xl font-semibold tabular-nums" :class="resumoVenc.vencidos ? 'text-red-700' : 'text-slate-900'">{{ resumoVenc.vencidos.toLocaleString('pt-BR') }}</span><span class="block text-xs text-slate-500">vencidos</span></span>
-          <span><span class="block text-2xl font-semibold tabular-nums" :class="resumoVenc.hoje ? 'text-amber-700' : 'text-slate-900'">{{ resumoVenc.hoje.toLocaleString('pt-BR') }}</span><span class="block text-xs text-slate-500">vencem hoje</span></span>
           <span><span class="block text-2xl font-semibold tabular-nums text-slate-900">{{ resumoVenc.ate3.toLocaleString('pt-BR') }}</span><span class="block text-xs text-slate-500">em até 3 dias</span></span>
         </RouterLink>
-        <p class="mt-1 text-xs text-slate-500">Vencidos saem da venda hoje; os próximos, rebaixar e expor na frente.</p>
+        <p class="mt-1 text-xs text-slate-500">Vencidos (inclui validade hoje, como no RUB) saem da venda; os próximos 3 dias, rebaixar e expor na frente.</p>
         <button type="button" class="ui-btn-secondary mt-3 self-start py-1.5 text-xs" :disabled="!resumoVenc.total || imagemVenc?.gerando" @click="salvarComponente(imagemVenc)"><i :class="imagemVenc?.gerando ? 'fas fa-spinner fa-spin' : 'fas fa-image'"></i>Salvar imagem</button>
       </article>
 

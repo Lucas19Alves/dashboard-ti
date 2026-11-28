@@ -14,11 +14,11 @@ describe('vencimentos cruzados', () => {
     expect(localDoVencimento({ _codigo: 'A' }, new Map([['A', 'G01A']]))).toEqual({ local: 'G01A', origem: 'auditoria' })
   })
 
-  it('monta o mapa por categoria (vencidos, hoje, a vencer)', () => {
-    const itens = [venc('A', -2, 'vencidos'), venc('A', 0, 'hoje'), venc('B', 20, 'futuro'), venc('Z', 1, 'ate3')]
+  it('monta o mapa por categoria (vencidos com os de validade hoje, a vencer)', () => {
+    const itens = [venc('A', -2, 'vencidos'), venc('A', 0, 'vencidos'), venc('B', 20, 'futuro'), venc('Z', 1, 'ate3')]
     const { auditoria, semLocal, pelaAuditoria } = mapaVencimentos(itens, auditorias)
-    expect(auditoria.analise.porLocal).toEqual({ G01A: { lidos: 0, pendentes: 1, comProblema: 1 }, G02B: { lidos: 1, pendentes: 0, comProblema: 0 } })
-    expect(auditoria.dados.map(d => [d._codigo, d.Local, d._categoria])).toEqual([['A', 'G01A', 'vencidos'], ['A', 'G01A', 'hoje'], ['B', 'G02B', 'aVencer']])
+    expect(auditoria.analise.porLocal).toEqual({ G01A: { lidos: 0, pendentes: 2, comProblema: 0 }, G02B: { lidos: 1, pendentes: 0, comProblema: 0 } })
+    expect(auditoria.dados.map(d => [d._codigo, d.Local, d._categoria])).toEqual([['A', 'G01A', 'vencidos'], ['A', 'G01A', 'vencidos'], ['B', 'G02B', 'aVencer']])
     expect(semLocal).toBe(1)
     expect(pelaAuditoria).toBe(3)
     expect(Object.keys(mapaVencimentos(itens, auditorias, ['vencidos']).auditoria.analise.porLocal)).toEqual(['G01A'])

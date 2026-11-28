@@ -18,7 +18,7 @@ export const useRubStore = defineStore('rub', () => {
   const ultimas = ref({})
   const grupos = shallowRef([])
   const quadros = shallowRef({})
-  const listas = shallowRef({}) // { nome: { linhas, em } }
+  const listas = shallowRef({}) // { nome: { linhas, em, assinatura } }
   const divergencias = ref([])
   const avisos = ref([])
   const historico = ref([])
@@ -66,9 +66,16 @@ export const useRubStore = defineStore('rub', () => {
     ultimas.value = { ...ultimas.value, [chave]: quando }
     await salvar('ultimas', ultimas.value)
   }
-  const salvarLista = async (nome, linhas) => {
-    const valor = { linhas: Array.isArray(linhas) ? linhas : [], em: new Date().toISOString() }
+  const salvarLista = async (nome, linhas, assinatura = null) => {
+    const valor = { linhas: Array.isArray(linhas) ? linhas : [], em: new Date().toISOString(), assinatura }
     listas.value = { ...listas.value, [nome]: valor }
+    await salvar(`lista:${nome}`, valor)
+  }
+  // A lista veio igual: só atualiza a hora, sem avisar a tela (nada a recalcular).
+  const confirmarLista = async (nome) => {
+    const valor = listas.value[nome]
+    if (!valor) return
+    valor.em = new Date().toISOString()
     await salvar(`lista:${nome}`, valor)
   }
 
@@ -127,7 +134,7 @@ export const useRubStore = defineStore('rub', () => {
 
   return {
     info, assinaturas, ultimas, grupos, quadros, listas, divergencias, avisos, historico, coleta, temDados,
-    carregar, registrarResumo, marcarAssinatura, marcarUltima, salvarLista, registrarDivergencias,
+    carregar, registrarResumo, marcarAssinatura, marcarUltima, salvarLista, confirmarLista, registrarDivergencias,
     registrarAviso, dispensarAviso, limparAvisosResolvidos, concluirColeta, atualizarColeta, apagar, lista
   }
 })

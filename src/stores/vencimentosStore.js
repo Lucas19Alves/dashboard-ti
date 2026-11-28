@@ -6,6 +6,7 @@ import { lerPlanilha } from '../utils/planilha'
 import { useRubStore } from './rubStore'
 import { lotesDeValidade } from '../rub/extras'
 import { aplicarLotes } from '../utils/estoque/lotesValidade'
+import { classificarPrazo, totaisDePrazo } from '../utils/estoque/prazoValidade'
 
 export const useVencimentosStore = defineStore('vencimentos', () => {
   // Linhas como vieram da planilha (é o que fica guardado).
@@ -65,14 +66,6 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
     return isNaN(n) ? 0 : n
   }
 
-  const classificarPrazo = (dias) => {
-    if (dias === null || dias === undefined || isNaN(dias)) return 'desconhecido'
-    const d = Number(dias)
-    if (d < 0) return 'vencidos'
-    if (d === 0) return 'hoje'
-    if (d <= 3) return 'ate3'
-    return 'futuro'
-  }
 
   const carregarVencimentosPersistidos = async () => {
     try {
@@ -87,7 +80,7 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
           _revalidacaoDate: r._revalidacaoDate ? new Date(r._revalidacaoDate) : null,
           _ultimaCompraDate: r._ultimaCompraDate ? new Date(r._ultimaCompraDate) : null,
           _diasParaVencer: dias,
-          _prazo: classificarPrazo(dias)
+          _prazo: classificarPrazo(dias, r._situacao)
         }
       })
     } catch (e) {
@@ -112,7 +105,8 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
       const codigo = row['Código'] || row['Codigo'] || ''
       const produto = row['Produto'] || ''
       const usuario = row['Usuário'] || row['Usuario'] || ''
-      const statusPrazo = classificarPrazo(dias)
+      // Mesma regra do RUB: a situação da linha manda; validade hoje já é vencida.
+      const statusPrazo = classificarPrazo(dias, situacao)
 
       return {
         ...row,
@@ -147,22 +141,16 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
 
   const analisar = (lista) => {
     const dados = Array.isArray(lista) ? lista : itens.value
-    const total = dados.length
-    let vencidos = 0
-    let hoje = 0
-    let ate3 = 0
+    // Totais como o quadro Validade do RUB: vencidas (com as de validade hoje) e em risco (até 3 dias).
+    const { total, vencidos, ate3 } = totaisDePrazo(dados)
     const porSetor = {}
     const porFornecedor = {}
 
     for (const item of dados) {
       const prazo = item._prazo
-      if (prazo === 'vencidos') vencidos++
-      else if (prazo === 'hoje') hoje++
-      else if (prazo === 'ate3') ate3++
-
       const setor = item._setor || 'Não especificado'
       if (!porSetor[setor]) {
-        porSetor[setor] = { total: 0, vencidos: 0, hoje: 0, ate3: 0, futuro: 0, itens: [] }
+        porSetor[setor] = { total: 0, vencidos: 0, ate3: 0, futuro: 0, itens: [] }
       }
       porSetor[setor].total++
       porSetor[setor][prazo] = (porSetor[setor][prazo] || 0) + 1
@@ -176,7 +164,6 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
     return {
       total,
       vencidos,
-      hoje,
       ate3,
       porSetor,
       porFornecedor

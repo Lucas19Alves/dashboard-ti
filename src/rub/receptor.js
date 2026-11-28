@@ -6,7 +6,7 @@ import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { useRubStore } from '../stores/rubStore'
 import { CANAL_PAINEL, MSG, PARAMETRO_RECEBER, VERSAO_PROTOCOLO, numeroDaLoja, origemRubValida } from './protocolo'
-import { agruparAuditoriasRub, configColeta, etapasDaColeta, planejarPedido } from './planejamento'
+import { agruparAuditoriasRub, configColeta, etapasDaColeta, planejarPedido, resumoTexto } from './planejamento'
 import {
   CAMPOS_ESPERADOS,
   COLUNAS_ESPERADAS,
@@ -151,19 +151,31 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       } else {
         const lido = await lerArquivo(m, 'rub-validades.xlsx', COLUNAS_ESPERADAS.validades)
         if (!lido) return 'falhou'
-        await vencimentos.processarExcelVencimentos(lido.arquivo)
+        // Mesma planilha no mesmo dia: os prazos não mudaram, não precisa importar de novo.
+        const assinatura = `${new Date().toDateString()}|${resumoTexto(JSON.stringify(lido.linhas))}`
+        if (rub.assinaturas['arquivo|validades'] !== assinatura || !vencimentos.itens.length) {
+          await vencimentos.processarExcelVencimentos(lido.arquivo)
+          await rub.marcarAssinatura('arquivo|validades', assinatura)
+        }
       }
       await rub.marcarUltima('validades')
       return 'concluido'
     }
     if (item.tipo === 'lista') {
-      const linhas = Array.isArray(m.linhas) ? m.linhas : []
-      const faltam = camposFaltando(linhas, CAMPOS_ESPERADOS[item.lista])
+      let linhas = Array.isArray(m.linhas) ? m.linhas : []
+      const faltam = camposFaltando(linhas.filter(l => item.lista !== 'validadeLotes' || l.DATA_VALIDADE), CAMPOS_ESPERADOS[item.lista])
       if (faltam.length) avisar(`A lista "${item.rotulo}" do RUB mudou`, `Faltam os campos ${faltam.join(', ')}. Alguns números do painel podem ficar incompletos.`, 'colunas')
-      await rub.salvarLista(item.lista, linhas)
+      // Lotes só dos produtos novos: junta com os lotes já guardados dos outros.
+      if (item.lista === 'validadeLotes' && item.parcial) {
+        const novos = new Set((item.codigos || []).map(String))
+        linhas = [...rub.lista('validadeLotes').filter(l => !novos.has(String(l.CODIGO))), ...linhas]
+      }
+      // Veio igual ao que já está guardado: não grava nem recalcula o painel, só confirma a hora.
+      const assinatura = resumoTexto(JSON.stringify(linhas))
+      if (rub.listas[item.lista]?.assinatura === assinatura) await rub.confirmarLista(item.lista)
+      else await rub.salvarLista(item.lista, linhas, assinatura)
+      if (!(item.lista === 'validadeLotes' && item.parcial)) await rub.marcarUltima(item.lista)
       if (item.lista === 'vinculos') { await rub.marcarUltima('cadastros'); await rub.marcarUltima('vinculosTodosLocais') }
-      if (item.lista === 'foraDaVenda') await rub.marcarUltima('foraDaVenda')
-      if (item.lista === 'papaFila') await rub.marcarUltima('papaFila')
       return 'concluido'
     }
     return 'concluido'
@@ -268,7 +280,8 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       const ultimas = vinculosAntigos ? { ...rub.ultimas, cadastros: null } : rub.ultimas
       // Lotes de validade: os produtos da lista de validades guardada (a deste ciclo chega depois).
       const codigosValidade = [...new Set(vencimentos.itens.map(i => String(i._codigo ?? '').trim()).filter(Boolean))]
-      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade })
+      const codigosComLotes = [...new Set(rub.lista('validadeLotes').map(l => String(l.CODIGO ?? '').trim()).filter(Boolean))]
+      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade, codigosComLotes })
       itens = pedido.itens
       status = Object.fromEntries(itens.map(i => [i.chave, 'pendente']))
       fila = []

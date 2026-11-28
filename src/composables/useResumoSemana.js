@@ -32,7 +32,7 @@ export const useResumoSemana = () => {
     const p = periodosDaSemana(hoje)
     const auds = auditoriasDaSemana(auditorias.auditoriasValidas || [], hoje)
     const perdas = perdasDaSemana(rub.baixas.value, hoje)
-    const venc = vencimentos.analise || { vencidos: 0, hoje: 0, ate3: 0, total: 0 }
+    const venc = vencimentos.analise || { vencidos: 0, ate3: 0, total: 0 }
     const e = estoque.resumo.value
     const temRub = rub.baixas.value.length > 0
     const acerto = ia.acerto.value
@@ -89,7 +89,6 @@ export const useResumoSemana = () => {
           : nada('Sem baixas do RUB. Atualize com o RUB para incluir as perdas.')) },
         { id: 'validades', titulo: 'Validades', descricao: 'Situação de hoje e itens que vão vencer antes de vender.', padrao: true, gerar: () => blocoIndicadores([
           { rotulo: 'Vencidos', valor: numero(venc.vencidos), detalhe: oQueE('vencidos'), tom: venc.vencidos ? 'ruim' : 'bom' },
-          { rotulo: 'Vencem hoje', valor: numero(venc.hoje), detalhe: 'Último dia: rebaixar e expor na frente.', tom: venc.hoje ? 'alerta' : 'bom' },
           { rotulo: 'Em até 3 dias', valor: numero(venc.ate3), detalhe: oQueE('vencemAte3') },
           { rotulo: 'Vão vencer antes de vender', valor: numero(ia.venceAntes.value.length), detalhe: oQueE('venceAntes'), tom: ia.venceAntes.value.length ? 'alerta' : 'bom' }
         ]) + (blocoTabela({ titulo: 'Vão vencer antes de vender (até 30)', subtitulo: `${oQueE('venceAntes')} Sobra = o que deve restar na data da validade.`, colunas: [...colProduto,

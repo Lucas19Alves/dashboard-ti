@@ -129,7 +129,7 @@ const PASSOS = [
     resumo: 'Controle das validades a partir da planilha do sistema.',
     itens: [
       ['Quantidade da validade', 'Com a atualização pelo RUB, cada linha mostra só a quantidade daquela validade (o lote), não o estoque inteiro do produto. O estoque inteiro aparece na coluna oculta "Estoque do produto".'],
-      ['Cartões', 'Vencidos, vencem hoje, em até 3 dias e tarefas de validade abertas. Clique para ver os itens. Quantos itens são monitorados aparece no subtítulo. As validades vêm do RUB do jeito que a loja tira o relatório (vencidas e a vencer).'],
+      ['Cartões', 'Vencidos (validade hoje inclusa, como no RUB), em até 3 dias e tarefas de validade abertas. Clique para ver os itens. Quantos itens são monitorados aparece no subtítulo. As validades vêm do RUB do jeito que a loja tira o relatório (vencidas e a vencer).'],
       ['Importar à mão', 'Clique em Nova importação e envie a planilha de validades. A nova substitui a anterior.'],
       ['Visão geral', 'Os cartões e os itens mais urgentes.'],
       ['Explorar', 'Filtre por setor, fornecedor, prazo ou busca. Exporte a lista filtrada em CSV.'],

@@ -6,7 +6,7 @@
 (function () {
   'use strict'
   // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
-  var PROTOCOLO = 3
+  var PROTOCOLO = 4
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
@@ -48,7 +48,36 @@
     if (!estado.token) throw ErroColeta('Não achei a sessão do RUB. Entre no RUB e clique no botão de atalho de novo.', 'sessao')
   }
 
+  // Até MAX_PEDIDOS pedidos ao RUB ao mesmo tempo (o resto espera a vez): mais rápido sem sobrecarregar.
+  var MAX_PEDIDOS = 4
+  var emCurso = 0
+  var naFila = []
+  function pegarVaga () {
+    if (emCurso < MAX_PEDIDOS) { emCurso++; return Promise.resolve() }
+    return new Promise(function (r) { naFila.push(r) })
+  }
+  function soltarVaga () { var proximo = naFila.shift(); if (proximo) proximo(); else emCurso-- }
+  // Roda fn em cada item da lista, n de cada vez. Um erro para de pegar itens novos e é repassado.
+  async function emParalelo (lista, n, fn) {
+    var i = 0
+    var erro = null
+    var trabalhar = async function () {
+      while (!erro && i < lista.length) {
+        var k = i++
+        try { await fn(lista[k], k) } catch (e) { erro = erro || e }
+      }
+    }
+    var trabalhadores = []
+    for (var t = 0; t < Math.min(n, lista.length); t++) trabalhadores.push(trabalhar())
+    await Promise.all(trabalhadores)
+    if (erro) throw erro
+  }
+
   async function req (caminho, corpo) {
+    await pegarVaga()
+    try { return await reqDireto(caminho, corpo) } finally { soltarVaga() }
+  }
+  async function reqDireto (caminho, corpo) {
     var controle = new AbortController()
     var limite = setTimeout(function () { controle.abort() }, 5 * 60 * 1000)
     try {
@@ -89,6 +118,8 @@
     var raiz = start.find(function (x) { return x.tipo === 'PAGE_DEF' && x.uuid === 'ROOT' })
     return { nome: nome, pid: info.info.programID, start: start, raiz: raiz && raiz.pageDef.pageName }
   }
+  // A mesma tela serve a várias partes do ciclo; guarda a promessa para abrir uma vez só.
+  function programa (ctx, chave, nome) { return ctx.progs[chave] || (ctx.progs[chave] = abrir(nome)) }
   var filtro = function (name, type, operator, value) { return { name: name, type: type, operator: operator, value: value, listValues: null, label: name } }
   var limparLinha = function (linha, campos) {
     var out = {}
@@ -141,32 +172,35 @@
     var auditorias = {}
     var semAcesso = []
     // Cada parte separada: sem acesso a uma tela, o resto continua (auditorias = null: desconhecido).
-    for (var chave in PROGRAMAS_AUDITORIA) {
+    var lerAuditorias = Object.keys(PROGRAMAS_AUDITORIA).map(async function (chave) {
       try {
-        var prog = ctx.progs[chave] = await abrir(PROGRAMAS_AUDITORIA[chave])
+        var prog = await programa(ctx, chave, PROGRAMAS_AUDITORIA[chave])
         auditorias[chave] = await listar(prog, prog.raiz, { filtros: [filtro('DATA_HORA_INI', 4, 3, desde)], ordem: 'DATA_HORA_INI desc', extras: ['ID_AUDITORIA', 'ID_LOCAL', 'DESCRICAO', 'TIPO_CONJUNTO'] })
       } catch (e) {
         if (e.tipo !== 'acesso') throw e
         auditorias[chave] = null
         semAcesso.push(chave === 'presenca' ? 'Auditorias de Presença e Ruptura' : 'Auditorias de Etiqueta')
       }
-    }
+    })
     var quadros = {}
-    try {
-      var dash = ctx.progs.dashboard = await abrir('DASHBOARD')
-      var paineis = ['painel_validade', 'AUD_PRES_PAGE_AUDITADOS', 'AUDITADOS_ETIQUETA', 'Produtos']
-      for (var i = 0; i < paineis.length; i++) {
-        try {
-          var j = await req('program/' + dash.pid + '/' + paineis[i] + '/action/ACT_ATUALIZAR', corpoDashboard(dash))
-          var dados = (j.find(function (x) { return x.tipo === 'DATA_AVAILABLE' }) || {}).data || {}
-          var lista = Object.keys(dados).map(function (k) { return dados[k] }).find(Array.isArray) || []
-          quadros[paineis[i]] = lista.map(function (l) { return limparLinha(l) })
-        } catch (e) { if (e.tipo !== 'acesso') throw e }
+    var lerQuadros = (async function () {
+      try {
+        var dash = await programa(ctx, 'dashboard', 'DASHBOARD')
+        var paineis = ['painel_validade', 'AUD_PRES_PAGE_AUDITADOS', 'AUDITADOS_ETIQUETA', 'Produtos']
+        await Promise.all(paineis.map(async function (painel) {
+          try {
+            var j = await req('program/' + dash.pid + '/' + painel + '/action/ACT_ATUALIZAR', corpoDashboard(dash))
+            var dados = (j.find(function (x) { return x.tipo === 'DATA_AVAILABLE' }) || {}).data || {}
+            var lista = Object.keys(dados).map(function (k) { return dados[k] }).find(Array.isArray) || []
+            quadros[painel] = lista.map(function (l) { return limparLinha(l) })
+          } catch (e) { if (e.tipo !== 'acesso') throw e }
+        }))
+      } catch (e) {
+        if (e.tipo !== 'acesso') throw e
+        semAcesso.push('Dashboard do RUB')
       }
-    } catch (e) {
-      if (e.tipo !== 'acesso') throw e
-      semAcesso.push('Dashboard do RUB')
-    }
+    })()
+    await Promise.all(lerAuditorias.concat([lerQuadros]))
     return {
       semAcesso: semAcesso,
       loja: appDef.appName || '',
@@ -185,7 +219,7 @@
 
   // ---------- Itens do pedido ----------
   async function relatorioItens (ctx, programa, dia) {
-    var prog = ctx.progs[programa] || (ctx.progs[programa] = await abrir(PROGRAMAS_AUDITORIA[programa]))
+    var prog = await programa(ctx, programa, PROGRAMAS_AUDITORIA[programa])
     var pg = prog.raiz
     var base = { selectedRows: {}, orderData: {}, filterData: {}, dateFilter: {} }
     base.selectedRows[pg] = []
@@ -203,7 +237,7 @@
     return gerarPlanilha('program/' + prog.pid + '/RELATORIO_AUDITORIA_ITEM/action/ACT_OKXLS', Object.assign({ data: dados }, base))
   }
   async function planilhaProdutos (ctx, filtros) {
-    var prog = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO'))
+    var prog = await abrir('CORE_OP_PRODUTO')
     var pg = prog.raiz
     var corpo = { data: {}, selectedRows: {}, orderData: {}, filterData: {}, dateFilter: {} }
     corpo.selectedRows[pg] = []; corpo.orderData[pg] = 'NOME'; corpo.filterData[pg] = filtros; corpo.dateFilter[pg] = []
@@ -221,7 +255,7 @@
     return { inicio: naoConfirmadas[0], fim: todas[todas.length - 1] }
   }
   async function relatorioValidade (ctx) {
-    var dash = ctx.progs.dashboard || (ctx.progs.dashboard = await abrir('DASHBOARD'))
+    var dash = await programa(ctx, 'dashboard', 'DASHBOARD')
     var dlg = await req('program/' + dash.pid + '/painel_validade/action/ACT_RELATORIO_VALIDADE', corpoDashboard(dash))
     var dados = Object.assign({}, (dlg.find(function (x) { return x.tipo === 'DATA_AVAILABLE' }) || {}).data || {})
     // Como a loja tira o relatório: só "Em risco - Vencidos" e "Em risco - A vencer", do primeiro dia da lista
@@ -233,26 +267,40 @@
     return gerarPlanilha('program/' + dash.pid + '/PgDialogRelatorioValidade/action/ACT_GERAR_XLS', corpoDashboard(dash, dados))
   }
 
+  // Cadastro do produto pelo código, guardado por 24 h (o mesmo produto é lido a cada ciclo para os lotes).
+  var cacheProdutos = {}
+  async function produtoPorCodigo (p, codigo) {
+    var c = cacheProdutos[codigo]
+    if (c && Date.now() - c.em < 24 * 3600 * 1000) return c.linha
+    var achados = await listar(p, p.raiz, { filtros: [filtro('CODIGO', 1, 1, codigo)], todosCampos: true, limite: 20 })
+    var linha = achados.find(function (x) { return String(x.CODIGO) === codigo }) || null
+    cacheProdutos[codigo] = { linha: linha, em: Date.now() }
+    return linha
+  }
+
   var CAMPOS_PRODUTO = ['ID_PRODUTO', 'CUSTO', 'DATA_HORA_PRECO', 'PESO_VARIAVEL', 'POSICAO']
   var FILTRO_ATIVO = function () { return filtro('ATIVO', 7, 1, '1') }
   var LISTAS = {
-    rupturaExposicao: async function (ctx) { var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO')); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_CESTQ_DEP_SESTQ_AREA_DE_VENDA')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
-    estoqueNegativo: async function (ctx) { var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO')); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 4, '0')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
-    semVenda: async function (ctx) { var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO')); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_ITENS_SEM_VENDA')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
-    locais: async function (ctx) { var p = ctx.progs.locais || (ctx.progs.locais = await abrir('CORE_LOCAL')); return listar(p, 'local', { extras: ['ID_LOCAL', 'TIPO', 'ID_LOCAL_PAI'] }) },
+    rupturaExposicao: async function (ctx) { var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO'); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_CESTQ_DEP_SESTQ_AREA_DE_VENDA')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
+    estoqueNegativo: async function (ctx) { var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO'); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 4, '0')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
+    semVenda: async function (ctx) { var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO'); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_ITENS_SEM_VENDA')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
+    locais: async function (ctx) { var p = await programa(ctx, 'locais', 'CORE_LOCAL'); return listar(p, 'local', { extras: ['ID_LOCAL', 'TIPO', 'ID_LOCAL_PAI'] }) },
     vinculos: async function (ctx, avisar) {
-      var p = ctx.progs.locais || (ctx.progs.locais = await abrir('CORE_LOCAL'))
+      var p = await programa(ctx, 'locais', 'CORE_LOCAL')
       var locais = await listar(p, 'local', { extras: ['ID_LOCAL'] })
       // Todos os locais ativos (pega primeiro): item guardado só no depósito/reserva também tem local.
       var pegas = locais.filter(function (l) { return l.ATIVO === '1' }).sort(function (a, b) { return (b.PEGA === '1') - (a.PEGA === '1') })
-      var out = []
-      for (var i = 0; i < pegas.length; i++) {
-        if (avisar) avisar('Vínculos do local ' + pegas[i].CODIGO + ' (' + (i + 1) + ' de ' + pegas.length + ')')
-        var prods = await listar(p, 'listprod', { pai: pegas[i] })
+      // 3 locais de cada vez; a saída mantém a ordem (pega primeiro).
+      var porLocal = []
+      var feitos = 0
+      await emParalelo(pegas, 3, async function (local, i) {
+        var prods = await listar(p, 'listprod', { pai: local })
         // O local vai por último: um campo do produto com o mesmo nome não pode trocar o local.
-        prods.forEach(function (r) { out.push(Object.assign({}, r, { LOCAL: pegas[i].CODIGO, ID_LOCAL: pegas[i].ID_LOCAL, PEGA: pegas[i].PEGA })) })
-      }
-      return out
+        porLocal[i] = prods.map(function (r) { return Object.assign({}, r, { LOCAL: local.CODIGO, ID_LOCAL: local.ID_LOCAL, PEGA: local.PEGA }) })
+        feitos++
+        if (avisar) avisar('Vínculos dos locais: ' + feitos + ' de ' + pegas.length)
+      })
+      return [].concat.apply([], porLocal.filter(Boolean))
     },
     usuarios: async function (ctx) { var p = await abrir('CORE_OP_USUARIO'); return listar(p, p.raiz, { filtros: [filtro('STATUS', 2, 1, '1')], extras: ['ID_USUARIO'] }) },
     tarefas: async function (ctx) { var p = await abrir('CORE_TAREFA'); return listar(p, p.raiz, { filtros: [filtro('DATA_CRIACAO', 6, 3, dataBR(diasAtras(ctx.config.diasTarefas)))], extras: ['ID_TAREFA', 'TIPO', 'SITUACAO'], limite: 50000 }) },
@@ -260,7 +308,7 @@
     // Reincidências da Presença (botão "Reincidências" da tela Auditorias de Presença): quantas vezes cada
     // produto ativo e gerenciado ficou pendente nos últimos 6 meses. ACT_REINCIDENCIA só abre a consulta.
     reincidencias: async function (ctx) {
-      var pres = ctx.progs.presenca || (ctx.progs.presenca = await abrir(PROGRAMAS_AUDITORIA.presenca))
+      var pres = await abrir(PROGRAMAS_AUDITORIA.presenca)
       var paginas = pres.start.filter(function (x) { return x.tipo === 'PAGE_DEF' }).map(function (x) { return x.pageDef.pageName })
       var porPagina = function (v) { var o = {}; paginas.forEach(function (p) { o[p] = typeof v === 'function' ? v() : v }); return o }
       var filtrosRaiz = (pres.start.find(function (x) { return x.tipo === 'FILTER_DATA' && x.uuid === 'ROOT' }) || {}).filterData || []
@@ -275,45 +323,52 @@
     // Papa-Fila: cestas montadas na fila do caixa (tela Cartão Cesta), com situação, colaborador,
     // itens e valor. Só leitura (as ações de fechar/cancelar cesta nunca são chamadas).
     papaFila: async function (ctx) {
-      var p = ctx.progs.papaFila || (ctx.progs.papaFila = await abrir('PAPAFILA_OP_CARTAOCESTA'))
+      var p = await abrir('PAPAFILA_OP_CARTAOCESTA')
       return listar(p, p.raiz, { filtros: [], ordem: 'DATA_HORA desc', extras: ['ID_CESTA', 'SITUACAO', 'ID_USUARIO'], limite: 50000 })
     },
     // Validade por lote: para cada produto da lista de validades (códigos enviados pelo painel), o
     // detalhe "prodValidade" do RUB, com a quantidade de cada validade. Só leitura.
+    // O cadastro de cada produto fica guardado (cacheProdutos) enquanto a página do RUB estiver aberta:
+    // nos ciclos seguintes é um pedido só por produto. Produto sem lote volta numa linha sem data, para
+    // o painel saber que já foi consultado.
     validadeLotes: async function (ctx, avisar, item) {
-      var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO'))
+      var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO')
       var codigos = (item && item.codigos) || []
       var out = []
-      for (var i = 0; i < codigos.length; i++) {
-        if (avisar && i % 20 === 0) avisar('Validade por lote: produto ' + (i + 1) + ' de ' + codigos.length)
+      var feitos = 0
+      await emParalelo(codigos, 3, async function (cod) {
+        var codigo = String(cod)
         try {
-          var achados = await listar(p, p.raiz, { filtros: [filtro('CODIGO', 1, 1, String(codigos[i]))], todosCampos: true, limite: 20 })
-          var prod = achados.find(function (x) { return String(x.CODIGO) === String(codigos[i]) })
-          if (!prod) continue
-          var lotes = await listar(p, 'prodValidade', { pai: prod, todosCampos: true, limite: 500 })
+          var prod = await produtoPorCodigo(p, codigo)
+          var lotes = prod ? await listar(p, 'prodValidade', { pai: prod, todosCampos: true, limite: 500 }) : []
+          if (!lotes.length) out.push({ CODIGO: codigo, ID_PRODUTO: prod ? prod.ID_PRODUTO : null, DATA_VALIDADE: null, QTD_VALIDADE: null, DATA_ENTRADA: null, LOCAL: null })
           lotes.forEach(function (l) {
-            out.push({ CODIGO: String(codigos[i]), DATA_VALIDADE: l.DATA_VALIDADE || null, QTD_VALIDADE: l.QTD_VALIDADE || null, DATA_ENTRADA: l.DATA_ENTRADA || null, LOCAL: l.T1_NOME || null })
+            out.push({ CODIGO: codigo, ID_PRODUTO: prod.ID_PRODUTO, DATA_VALIDADE: l.DATA_VALIDADE || null, QTD_VALIDADE: l.QTD_VALIDADE || null, DATA_ENTRADA: l.DATA_ENTRADA || null, LOCAL: l.T1_NOME || null })
           })
         } catch (e) { if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e }
-      }
+        feitos++
+        if (avisar && feitos % 20 === 0) avisar('Validade por lote: ' + feitos + ' de ' + codigos.length + ' produtos')
+      })
       return out
     },
     // Estoque fora da venda por produto (trânsito, troca, reserva, recall...): a lista de produtos com
     // "estoque indisponível" e, para cada um, o saldo por local com a última entrada e saída. Só leitura.
     foraDaVenda: async function (ctx, avisar) {
-      var p = ctx.progs.produtos || (ctx.progs.produtos = await abrir('CORE_OP_PRODUTO'))
+      var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO')
       var prods = await listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('ESTOQUE_INDISPONIVEL', 2, 3, '0')], todosCampos: true, limite: 20000 })
       var out = []
-      for (var i = 0; i < prods.length; i++) {
-        if (avisar && i % 25 === 0) avisar('Estoque fora da venda: produto ' + (i + 1) + ' de ' + prods.length)
+      var feitos = 0
+      await emParalelo(prods, 3, async function (prod) {
         try {
-          var locais = await listar(p, 'estoqueProduto', { pai: prods[i], todosCampos: true, limite: 50 })
+          var locais = await listar(p, 'estoqueProduto', { pai: prod, todosCampos: true, limite: 50 })
           locais.forEach(function (l) {
             if (l.ID_LOCAL === undefined || l.ID_LOCAL === null) return // linha de total
-            out.push({ CODIGO: prods[i].CODIGO, LOCAL: l.NOME, ID_LOCAL: l.ID_LOCAL, QTD: l.QTD || null, QTDBLOQUEIO: l.QTDBLOQUEIO || null, ULTIMA_ENTRADA: l.ULTIMA_ENTRADA || null, ULTIMA_SAIDA: l.ULTIMA_SAIDA || null })
+            out.push({ CODIGO: prod.CODIGO, LOCAL: l.NOME, ID_LOCAL: l.ID_LOCAL, QTD: l.QTD || null, QTDBLOQUEIO: l.QTDBLOQUEIO || null, ULTIMA_ENTRADA: l.ULTIMA_ENTRADA || null, ULTIMA_SAIDA: l.ULTIMA_SAIDA || null })
           })
         } catch (e) { if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e }
-      }
+        feitos++
+        if (avisar && feitos % 25 === 0) avisar('Estoque fora da venda: ' + feitos + ' de ' + prods.length + ' produtos')
+      })
       return out
     },
     movimentacoes: async function (ctx) { var p = await abrir('AVARIA_OP_AVARIA'); return listar(p, p.raiz, { filtros: [filtro('DATA_INICIO', 4, 3, dataBR(diasAtras(ctx.config.diasMovimentacoes))), FILTRO_ATIVO()], extras: ['SITUACAO', 'TIPO'] }) }
@@ -391,14 +446,15 @@
       enviar(Object.assign({ tipo: 'rub:resumo', versao: PROTOCOLO }, resumo))
       var pedido = await pedidoChegou
       var itens = pedido.itens || []
-      for (var i = 0; i < itens.length; i++) {
+      var feitos = 0
+      var fracao = function () { return 0.05 + 0.85 * (feitos / Math.max(1, itens.length)) }
+      var buscar = async function (item) {
         if (estado.substituido) return
-        var item = itens[i]
-        var base = 0.05 + 0.85 * (i / Math.max(1, itens.length))
-        mostrar(item.rotulo || 'Buscando no RUB…', base)
+        mostrar(item.rotulo || 'Buscando no RUB…', fracao())
         try { enviar({ tipo: 'rub:buscando', chave: item.chave }) } catch (e) { if (e.tipo === 'painel') throw e }
         try {
-          var r = await executarItem(ctx, item, function (t) { mostrar(t, base) })
+          var r = await executarItem(ctx, item, function (t) { mostrar(t, fracao()) })
+          if (estado.substituido) return
           if (r.arquivo !== undefined) {
             if (r.arquivo === null) enviar({ tipo: 'rub:dados', chave: item.chave, item: item, linhas: [], vazio: true })
             else enviar({ tipo: 'rub:arquivo', chave: item.chave, item: item, bytes: r.arquivo }, [r.arquivo])
@@ -409,7 +465,16 @@
           if (e.tipo === 'sessao' || e.tipo === 'painel') throw e
           enviar({ tipo: 'rub:falha', chave: item.chave, item: item, motivo: e.tipo === 'acesso' ? 'acesso' : 'erro', mensagem: String(e.message || e) })
         }
+        feitos++
       }
+      // Os dias de auditoria vão um depois do outro, do mais antigo ao mais novo (a Ruptura usa os locais
+      // da Presença anterior); as outras partes correm em paralelo, 3 de cada vez, na ordem do pedido
+      // (o painel manda as importantes primeiro).
+      var dias = itens.filter(function (i) { return i.tipo === 'itens' })
+      var tarefas = itens.filter(function (i) { return i.tipo !== 'itens' }).map(function (item) { return function () { return buscar(item) } })
+      if (dias.length) tarefas.unshift(async function () { for (var d = 0; d < dias.length; d++) await buscar(dias[d]) })
+      await emParalelo(tarefas, 3, function (tarefa) { return tarefa() })
+      if (estado.substituido) return
       var concluido = aguardar('rub:concluido', 30 * 60 * 1000)
       enviar({ tipo: 'rub:fim' })
       var fim = await concluido

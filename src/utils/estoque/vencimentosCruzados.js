@@ -6,20 +6,16 @@ import { formatarData } from '../data'
 
 export const CATEGORIAS_VENCIMENTO = [
   { valor: 'vencidos', rotulo: 'Vencidos' },
-  { valor: 'hoje', rotulo: 'Vencem hoje' },
   { valor: 'aVencer', rotulo: 'A vencer' }
 ]
 
-// vencidos (dias < 0) · hoje (0) · aVencer (dias > 0); null sem validade.
+// Como no RUB: vencidos (validade hoje inclusa) · aVencer; null sem validade.
+// O prazo já calculado (que respeita a situação do RUB) manda; sem ele, os dias.
 export const categoriaVencimento = (item) => {
-  const dias = item?._diasParaVencer
-  if (dias !== null && dias !== undefined && dias !== '' && !Number.isNaN(Number(dias))) {
-    const d = Number(dias)
-    return d < 0 ? 'vencidos' : d === 0 ? 'hoje' : 'aVencer'
-  }
   if (item?._prazo === 'vencidos') return 'vencidos'
-  if (item?._prazo === 'hoje') return 'hoje'
   if (item?._prazo === 'ate3' || item?._prazo === 'futuro') return 'aVencer'
+  const dias = item?._diasParaVencer
+  if (dias !== null && dias !== undefined && dias !== '' && !Number.isNaN(Number(dias))) return Number(dias) <= 0 ? 'vencidos' : 'aVencer'
   return null
 }
 const TODAS = CATEGORIAS_VENCIMENTO.map(c => c.valor)
@@ -46,8 +42,8 @@ export const localDoVencimento = (item, locais) => {
   return daAuditoria ? { local: daAuditoria, origem: 'auditoria' } : { local: '', origem: '' }
 }
 
-// Mapa: por local, contagem de vencidos, que vencem hoje e a vencer (só as categorias escolhidas).
-// No formato do mapa da loja: pendentes = vencidos, comProblema = vencem hoje, lidos = a vencer.
+// Mapa: por local, contagem de vencidos e a vencer (só as categorias escolhidas).
+// No formato do mapa da loja: pendentes = vencidos, lidos = a vencer.
 // `dados` leva os itens com o local resolvido, para o modal "Ver itens" de cada área.
 export const mapaVencimentos = (itens, auditorias, categorias = TODAS) => {
   const locais = localPorCodigo(auditorias)
@@ -63,7 +59,6 @@ export const mapaVencimentos = (itens, auditorias, categorias = TODAS) => {
     if (origem === 'auditoria') pelaAuditoria++
     const destino = (porLocal[local] ??= { lidos: 0, pendentes: 0, comProblema: 0 })
     if (categoria === 'vencidos') destino.pendentes++
-    else if (categoria === 'hoje') destino.comProblema++
     else destino.lidos++
     dados.push({ ...item, Local: local, _categoria: categoria, _origemLocal: origem })
   }
@@ -80,7 +75,6 @@ const diaMes = iso => formatarData(iso)
 // O que fazer com o produto, cruzando validade, estoque, ruptura e giro:
 // - sem estoque no sistema: conferir físico (vencido) ou pedido/recebimento (a vencer);
 // - vencido com estoque: retirar e registrar perda;
-// - vence hoje: rebaixar e expor;
 // - a vencer: repor já se faltou na última auditoria, senão expor na frente/rebaixar quando curto;
 // - ruptura frequente com estoque: problema de reposição, não de compra;
 // - sem venda há muito tempo: rever pedido/mix.
@@ -97,8 +91,6 @@ export const diagnosticoVencimento = ({ categoria, dias, estoque, vezes, auditor
     principal = `Retirar ${un(estoque)} vencidas da venda e registrar a perda`
     if (faltouNaUltima) extras.push('o estoque ficou no depósito enquanto faltava na gôndola')
     if (frequente || parado) extras.push('reduzir o pedido')
-  } else if (categoria === 'hoje') {
-    principal = faltouNaUltima ? `Repor agora e rebaixar: ${un(estoque)} vencem hoje e faltavam na gôndola` : `Rebaixar hoje e expor na frente: ${un(estoque)} vencem hoje`
   } else if (dias <= 3) {
     principal = faltouNaUltima
       ? `Repor a gôndola agora: ${un(estoque)} no estoque vencem em ${dias} dia(s)`
@@ -112,7 +104,7 @@ export const diagnosticoVencimento = ({ categoria, dias, estoque, vezes, auditor
   return [principal, ...extras].join('; ')
 }
 
-// Produtos vencidos, que vencem hoje ou a vencer que também ficaram sem presença (pendentes) em auditorias.
+// Produtos vencidos ou a vencer que também ficaram sem presença (pendentes) em auditorias.
 export const cruzarValidadeRuptura = (itens, auditorias, { categorias = TODAS } = {}) => {
   const ruptura = new Map()
   const presenca = emOrdem(auditorias).filter(a => a.tipo === 'Presença' || a.tipo === 'Ruptura')
@@ -134,7 +126,7 @@ export const cruzarValidadeRuptura = (itens, auditorias, { categorias = TODAS } 
       ruptura.set(codigo, r)
     }
   }
-  const PESO = { vencidos: 3, hoje: 3, aVencer: 1 }
+  const PESO = { vencidos: 3, aVencer: 1 }
   const linhas = []
   for (const item of itens || []) {
     const categoria = categoriaVencimento(item)
