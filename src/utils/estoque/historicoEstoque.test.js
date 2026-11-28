@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dataDaPlanilha, fotoDoEstoque, giroDosItens, projetar, resumoDaFoto, serieDoHistorico, vendaEstimada } from './historicoEstoque'
+import { custosDosProdutos, dataDaPlanilha, fotoDoEstoque, giroDosItens, projetar, resumoDaFoto, serieDoHistorico, vendaEstimada } from './historicoEstoque'
 
 const foto = (data, itens) => ({ id: data, data, itens })
 
@@ -53,5 +53,20 @@ describe('histórico do estoque', () => {
     const giro = giroDosItens({ total, fotos, dataBase: '2026-11-15' })
     expect(giro[0]).toMatchObject({ codigo: '1', cobertura: 36, zeraEm: '2026-12-21', situacao: '30 a 90 dias' })
     expect(giro[1]).toMatchObject({ codigo: '2', semGiro: true, situacao: 'Sem giro' })
+  })
+})
+
+describe('custo dos produtos', () => {
+  const indice = { itens: new Map([['1343414', { codigo: '1343414', custoUnitario: 4176 }], ['9', { codigo: '9', custoUnitario: 3 }]]) }
+  it('com o cadastro do RUB, vale o custo dele e a estimativa das auditorias não entra', () => {
+    const r = custosDosProdutos({ indice, listasRub: [[{ CODIGO: '1343414', CUSTO: '44.680200' }], [{ CODIGO: '1343414', CUSTO: '99' }]] })
+    expect(r.origem).toBe('rub')
+    expect(r.custos.get('1343414')).toBeCloseTo(44.6802, 4)
+    expect(r.custos.has('9')).toBe(false)
+  })
+  it('sem RUB, fica a estimativa das auditorias', () => {
+    const r = custosDosProdutos({ indice, listasRub: [[], []] })
+    expect(r.origem).toBe('auditorias')
+    expect(r.custos.get('9')).toBe(3)
   })
 })

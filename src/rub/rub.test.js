@@ -141,6 +141,12 @@ describe('etapas mostradas durante a atualização', () => {
     expect(planejarPedido({ grupos: [{ chave: 'presenca|2026-11-24', programa: 'presenca', dia: '2026-11-24', tipo: 'Presença', assinatura: 'a', ...grupo }] }).itens[0].esperado).toBe(420)
   })
 
+  it('custo dos produtos a cada 12 h', () => {
+    const agora = new Date(2026, 10, 26, 10, 0)
+    expect(planejarPedido({ agora }).itens.map(i => i.chave)).toContain('lista|custos')
+    expect(planejarPedido({ agora, estado: { ultimas: { custos: new Date(2026, 10, 26, 8, 0).toISOString() } } }).itens.map(i => i.chave)).not.toContain('lista|custos')
+  })
+
   it('lotes: todos a cada 6 h; no meio, só os produtos novos', () => {
     const agora = new Date(2026, 10, 26, 10, 0)
     expect(pedidoDeLotes({ codigosValidade: ['1', '2'], agora })).toMatchObject({ codigos: ['1', '2'], parcial: false })

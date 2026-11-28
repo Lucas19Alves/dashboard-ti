@@ -172,10 +172,25 @@ export const perdaSemExplicacaoDoItem = (fotosItem) => {
   return total
 }
 
+// Queda atípica: maior que FATOR_ATIPICO × o estoque normal do item no período (mediana das fotos). É o
+// caso de estoque lançado errado e corrigido depois (ex.: 8 latas que viram 8.439 e voltam a 8): sai do
+// estoque, mas não é perda; fica marcada para conferir e fora do valor.
+export const FATOR_ATIPICO = 10
+const mediana = (valores) => {
+  const v = valores.filter(x => Number.isFinite(x)).sort((a, b) => a - b)
+  if (!v.length) return 0
+  const m = Math.floor(v.length / 2)
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2
+}
+
 // Todos os itens: quedas de estoque sem venda e sem compra nas fotos (a partir de `desde`).
-// custos: Map código → custo unitário (das auditorias). Devolve itens ordenados pelo valor.
+// custos: Map código → custo unitário. Devolve itens ordenados pelo valor; `atipica` guarda a quantidade
+// das quedas atípicas (fora de `quantidade` e do valor) e `conferir` marca o item que teve alguma.
 export const perdasSemExplicacao = ({ fotos = [], custos = new Map(), desde = '' } = {}) => {
   const ordem = ordenarFotos(fotos).filter(f => !desde || f.data >= desde)
+  const estoques = new Map()
+  for (const foto of ordem) for (const i of foto.itens) (estoques.get(i.c) || estoques.set(i.c, []).get(i.c)).push(num(i.e))
+  const normal = new Map([...estoques].map(([c, lista]) => [c, Math.max(1, mediana(lista))]))
   const porCodigo = new Map()
   for (let k = 1; k < ordem.length; k++) {
     const antes = ordem[k - 1]
@@ -188,14 +203,15 @@ export const perdasSemExplicacao = ({ fotos = [], custos = new Map(), desde = ''
       if (!a) continue
       const q = movimentoEntreFotos(a, b, dias).quedaSemVenda
       if (!(q > 0)) continue
-      const r = porCodigo.get(b.c) || { codigo: b.c, setor: b.s || '', quantidade: 0, vezes: 0, ultima: '' }
-      r.quantidade += q
+      const r = porCodigo.get(b.c) || { codigo: b.c, setor: b.s || '', quantidade: 0, atipica: 0, vezes: 0, ultima: '' }
+      if (q > FATOR_ATIPICO * (normal.get(b.c) || 1)) r.atipica += q
+      else r.quantidade += q
       r.vezes++
       r.ultima = depois.data
       porCodigo.set(b.c, r)
     }
   }
-  return [...porCodigo.values()].map(r => ({ ...r, valor: (custos.get(r.codigo) || 0) * r.quantidade, custoConhecido: custos.has(r.codigo) })).sort((a, b) => b.valor - a.valor || b.quantidade - a.quantidade)
+  return [...porCodigo.values()].map(r => ({ ...r, conferir: r.atipica > 0, valor: (custos.get(r.codigo) || 0) * r.quantidade, custoConhecido: custos.has(r.codigo) })).sort((a, b) => b.valor - a.valor || b.quantidade - a.quantidade)
 }
 
 // ---------- Previsões ----------

@@ -1,6 +1,7 @@
 // Papa-Fila: cestas montadas na fila do caixa. Um colaborador com coletor passa os produtos do
 // carrinho do cliente e eles ficam numa cesta ligada a um cartão; no caixa, o operador lê o cartão.
 // Linhas da tela Cartão Cesta do RUB → cestas → resumo de um período.
+import { chaveUsuario, rotuloUsuario } from './colaboradores/usuario'
 
 const texto = v => String(v ?? '').trim()
 const numero = v => {
@@ -20,6 +21,8 @@ export const cestaRub = (r) => {
     situacao: texto(r.VIEW_COLUMN_SITUACAO) || SITUACOES[texto(r.SITUACAO)] || 'Desconhecida',
     tipo: texto(r.TIPO_CESTA).replace(/^\d+\s*-\s*/, '') || 'Não informado',
     usuario: texto(r.USUARIO) || 'Não informado',
+    // A mesma pessoa vem como "5485398 (NOME)", "0*5485398 (NOME)" ou "1*5485398 (NOME)": junta pela matrícula.
+    chaveUsuario: chaveUsuario(texto(r.USUARIO) || 'Não informado'),
     total: numero(r.TOTAL),
     itens: numero(r.TOTAL_ITENS)
   }
@@ -46,13 +49,14 @@ export const resumoPapaFila = (cestas, { inicio = null, fim = null } = {}) => {
     else if (c.situacao === 'Cancelada') d.canceladas++
     else d.outras++
     porDia.set(c.data, d)
-    const u = porColaborador.get(c.usuario) || { usuario: c.usuario, cestas: 0, finalizadas: 0, canceladas: 0, itens: 0, valor: 0, primeira: c.data, ultima: c.data }
+    const chave = c.chaveUsuario || chaveUsuario(c.usuario)
+    const u = porColaborador.get(chave) || { usuario: rotuloUsuario(c.usuario), cestas: 0, finalizadas: 0, canceladas: 0, itens: 0, valor: 0, primeira: c.data, ultima: c.data }
     u.cestas++
     if (c.situacao === 'Finalizada') { u.finalizadas++; u.itens += c.itens; u.valor += c.total }
     if (c.situacao === 'Cancelada') u.canceladas++
     if (c.data < u.primeira) u.primeira = c.data
     if (c.data > u.ultima) u.ultima = c.data
-    porColaborador.set(c.usuario, u)
+    porColaborador.set(chave, u)
   }
   const colaboradores = [...porColaborador.values()].map(u => ({
     ...u,

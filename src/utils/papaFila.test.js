@@ -35,4 +35,16 @@ describe('papa-fila', () => {
     ].map(cestaRub)
     expect(cancelamentoAlto(resumoPapaFila(muitas)).map(u => u.usuario)).toEqual(['BIA'])
   })
+
+  it('junta a mesma pessoa com prefixos diferentes pela matrícula', () => {
+    const cestas = [
+      linha('2025-12-01 10:00:00', 'Finalizada', '5485398 (GISELE FERREIRA DE NORONHA)'),
+      linha('2025-12-02 10:00:00', 'Finalizada', '0*5485398 (GISELE FERREIRA DE NORONHA)'),
+      linha('2025-12-03 10:00:00', 'Cancelada', '1*5485398 (GISELE FERREIRA DE NORONHA)'),
+      linha('2025-12-03 11:00:00', 'Finalizada', '0*5532027 (AMANDA FELIX DE SOUSA)')
+    ].map(cestaRub)
+    const r = resumoPapaFila(cestas)
+    expect(r.colaboradores).toHaveLength(2)
+    expect(r.colaboradores[0]).toMatchObject({ usuario: 'Gisele Ferreira de Noronha (5485398)', cestas: 3, finalizadas: 2, canceladas: 1 })
+  })
 })

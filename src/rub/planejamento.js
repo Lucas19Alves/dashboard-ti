@@ -125,7 +125,8 @@ export const ROTULOS_LISTA = {
   vinculos: 'Produtos vinculados a cada local',
   foraDaVenda: 'Trânsito e estoque fora da venda, por produto',
   validadeLotes: 'Quantidade de cada validade (lotes)',
-  papaFila: 'Papa-Fila (cestas)'
+  papaFila: 'Papa-Fila (cestas)',
+  custos: 'Custo dos produtos'
 }
 export const HORAS_ESTOQUE = 2
 export const HORAS_LISTAS_LENTAS = 2
@@ -137,6 +138,8 @@ export const HORAS_CADASTROS = 12
 export const HORAS_FORA_DA_VENDA = 6
 // Cestas do Papa-Fila: a lista inteira em ~4 s; a cada 2 h acompanha os dias de pico.
 export const HORAS_PAPA_FILA = 2
+// Custo do cadastro de todos os produtos com estoque (~8 s); muda pouco.
+export const HORAS_CUSTOS = 12
 
 // Ainda vale o dado buscado em `quando`? Vence depois de `horas` ou na virada do dia.
 export const precisaAtualizar = (quando, horas, agora = new Date()) => {
@@ -171,6 +174,7 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), c
   const lotes = pedidoDeLotes({ codigosValidade, codigosComLotes, ultima: ultimas.validadeLotes, agora })
   if (lotes) itens.push({ ...lista('validadeLotes'), ...lotes })
   if (precisaAtualizar(ultimas.foraDaVenda, HORAS_FORA_DA_VENDA, agora)) itens.push(lista('foraDaVenda'))
+  if (precisaAtualizar(ultimas.custos, HORAS_CUSTOS, agora)) itens.push(lista('custos'))
   if (precisaAtualizar(ultimas.cadastros, HORAS_CADASTROS, agora)) {
     for (const nome of LISTAS_CADASTRO) itens.push(lista(nome))
   }
@@ -194,7 +198,7 @@ export const configColeta = () => ({ ...CONFIG_COLETA })
 export const CATEGORIAS_COLETA = [
   { id: 'auditorias', rotulo: 'Auditorias', de: i => i.tipo === 'itens' },
   { id: 'validades', rotulo: 'Validades', de: i => i.tipo === 'validades' || i.lista === 'validadeLotes' },
-  { id: 'estoque', rotulo: 'Estoque total', de: i => i.tipo === 'estoque' },
+  { id: 'estoque', rotulo: 'Estoque total', de: i => i.tipo === 'estoque' || i.lista === 'custos' },
   { id: 'naoVinculados', rotulo: 'Não vinculados', de: i => i.tipo === 'naoVinculados' },
   { id: 'alertas', rotulo: 'Alertas de estoque', de: i => ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias'].includes(i.lista) },
   { id: 'perdas', rotulo: 'Perdas', de: i => i.lista === 'movimentacoes' },

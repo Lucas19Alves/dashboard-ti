@@ -56,7 +56,16 @@ describe('perdas sem explicação', () => {
       { data: '2026-11-03', itens: [{ c: 'A', e: 7, d: 4, u: 'x', s: 'S' }, { c: 'B', e: 3, d: 0, u: 'x' }] }
     ]
     const r = perdasSemExplicacao({ fotos, custos: new Map([['A', 2.5]]) })
-    expect(r).toEqual([expect.objectContaining({ codigo: 'A', quantidade: 3, valor: 7.5 })])
+    expect(r).toEqual([expect.objectContaining({ codigo: 'A', quantidade: 3, valor: 7.5, conferir: false })])
+  })
+
+  it('queda atípica (estoque lançado errado e corrigido) fica fora do valor e marcada para conferir', () => {
+    // Cerveja com ~8 un.: um dia aparece com 8.439 (lançamento errado) e volta a 8 sem venda registrada.
+    const foto = (data, e, d) => ({ data, itens: [{ c: 'C', e, d, u: 'x', s: 'BEBIDAS' }] })
+    const fotos = [foto('2026-11-01', 9, 0), foto('2026-11-02', 8, 0), foto('2026-11-03', 8439, 0), foto('2026-11-04', 8, 2), foto('2026-11-05', 9, 0), foto('2026-11-06', 6, 2)]
+    const [r] = perdasSemExplicacao({ fotos, custos: new Map([['C', 44.68]]) })
+    expect(r).toMatchObject({ codigo: 'C', atipica: 8431, quantidade: 3, conferir: true })
+    expect(r.valor).toBeCloseTo(134.04, 2)
   })
 })
 

@@ -6,7 +6,7 @@
 (function () {
   'use strict'
   // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
-  var PROTOCOLO = 5
+  var PROTOCOLO = 6
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
@@ -462,6 +462,21 @@
     },
     // Estoque fora da venda por produto (trânsito, troca, reserva, recall...): a lista de produtos com
     // "estoque indisponível" e, para cada um, o saldo por local com a última entrada e saída. Só leitura.
+    // Custo do cadastro de cada produto ativo com estoque (o "Custo Ruptura" das auditorias usa o estoque
+    // do dia da auditoria e não serve para achar o custo unitário). A consulta demora ~2 ms por produto:
+    // vai em 5 faixas de estoque ao mesmo tempo; as faixas se encostam e o código repetido conta uma vez.
+    custos: async function (ctx) {
+      var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO')
+      var faixas = [[0, 12], [11, 40], [39, 120], [119, 400], [399, null]]
+      var porCodigo = {}
+      await Promise.all(faixas.map(async function (fx) {
+        var filtros = [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, String(fx[0]))]
+        if (fx[1] !== null) filtros.push(filtro('ESTOQUE_DISPONIVEL', 2, 4, String(fx[1])))
+        var linhas = await listar(p, p.raiz, { filtros: filtros, extras: ['CUSTO'], limite: 100000 })
+        linhas.forEach(function (l) { if (l.CODIGO) porCodigo[l.CODIGO] = { CODIGO: l.CODIGO, CUSTO: l.CUSTO } })
+      }))
+      return Object.keys(porCodigo).map(function (k) { return porCodigo[k] })
+    },
     foraDaVenda: async function (ctx, avisar) {
       var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO')
       var prods = await listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('ESTOQUE_INDISPONIVEL', 2, 3, '0')], todosCampos: true, limite: 20000 })

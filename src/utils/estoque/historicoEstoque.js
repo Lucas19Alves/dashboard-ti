@@ -150,9 +150,27 @@ export const giroDosItens = ({ total, fotos, custos = new Map(), dataBase }) => 
   return linhas.sort((a, b) => (a.cobertura ?? Infinity) - (b.cobertura ?? Infinity))
 }
 
-// Custo unitário por código, vindo das auditorias (indexarEstoque).
+// Custo unitário por código, estimado pelas auditorias (indexarEstoque): "Custo Ruptura" ÷ estoque.
+// Só uma estimativa: o "Custo Ruptura" usa o estoque do dia da auditoria e o "Estoque atual" é o de hoje.
 export const custosDoIndice = (indice) => {
   const mapa = new Map()
   for (const r of indice?.itens?.values() || []) if (r.custoUnitario > 0) mapa.set(r.codigo, r.custoUnitario)
   return mapa
+}
+
+// Custo unitário de cada produto. Com o custo do cadastro do RUB (listas com CODIGO e CUSTO), vale ele
+// e a estimativa das auditorias não entra (ela erra muito quando o estoque mudou desde a auditoria).
+// Sem RUB, fica a estimativa. Devolve { custos: Map, origem: 'rub' | 'auditorias' | '' }.
+export const custosDosProdutos = ({ indice = null, listasRub = [] } = {}) => {
+  const rub = new Map()
+  for (const linhas of listasRub) {
+    for (const l of linhas || []) {
+      const codigo = String(l?.CODIGO ?? '').trim()
+      const custo = Number(String(l?.CUSTO ?? '').replace(',', '.'))
+      if (codigo && custo > 0 && !rub.has(codigo)) rub.set(codigo, custo)
+    }
+  }
+  if (rub.size) return { custos: rub, origem: 'rub' }
+  const estimados = custosDoIndice(indice)
+  return { custos: estimados, origem: estimados.size ? 'auditorias' : '' }
 }

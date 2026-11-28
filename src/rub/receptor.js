@@ -160,11 +160,14 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       } else {
         const lido = await lerArquivo(m, 'rub-validades.xlsx', COLUNAS_ESPERADAS.validades)
         if (!lido) return 'falhou'
-        // Mesma planilha no mesmo dia: os prazos não mudaram, não precisa importar de novo.
-        const assinatura = `${new Date().toDateString()}|${resumoTexto(JSON.stringify(lido.linhas))}`
-        if (rub.assinaturas['arquivo|validades'] !== assinatura || !vencimentos.itens.length) {
+        // Mesmas linhas que já estão no painel, importadas hoje: os prazos não mudaram, não precisa importar
+        // de novo. Compara com o que está de fato guardado (uma planilha importada à mão no meio é percebida).
+        const resumoLinhas = linhas => resumoTexto(JSON.stringify(linhas.map(l => [l['Código'], l['Data de validade'], l['Estoque atual'], l['Situação']])))
+        const iguais = vencimentos.itens.length === lido.linhas.length && resumoLinhas(vencimentos.itens) === resumoLinhas(lido.linhas)
+        const hoje = new Date().toDateString()
+        if (!iguais || rub.assinaturas['arquivo|validades'] !== hoje) {
           await vencimentos.processarExcelVencimentos(lido.arquivo)
-          await rub.marcarAssinatura('arquivo|validades', assinatura)
+          await rub.marcarAssinatura('arquivo|validades', hoje)
         }
       }
       await rub.marcarUltima('validades')

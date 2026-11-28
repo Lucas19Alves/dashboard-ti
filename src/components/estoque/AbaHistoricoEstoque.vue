@@ -4,7 +4,8 @@ import { useAnaliseEstoque } from '../../composables/useAnaliseEstoque'
 import { useEstoqueTotalStore } from '../../stores/estoqueTotalStore'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
 import { GRUPOS, temCabecalhoDeAba, usarAcoesDaAba } from '../../composables/useAcoes'
-import { custosDoIndice, giroDosItens, projetar, serieDoHistorico } from '../../utils/estoque/historicoEstoque'
+import { giroDosItens, projetar, serieDoHistorico } from '../../utils/estoque/historicoEstoque'
+import { useCustos } from '../../composables/useCustos'
 import { diasEntre } from '../../utils/data'
 import { formatarQuantidade } from '../../utils/estoque/estoqueTotal'
 import UiAcoes from '../ui/UiAcoes.vue'
@@ -20,7 +21,7 @@ import { reaisInteiros } from '../../utils/formato'
 const emit = defineEmits(['abrir', 'importar'])
 const store = useEstoqueTotalStore()
 const toast = (m, t) => useAuditoriasStore().addToast(m, t)
-const { indice, total, limiarParado } = useAnaliseEstoque()
+const { total, limiarParado } = useAnaliseEstoque()
 
 // Itens das fotos: carregados quando a aba abre e quando entra/sai uma foto.
 const fotos = shallowRef([])
@@ -31,7 +32,7 @@ const carregar = async () => {
 }
 watch(() => store.fotos.map(f => `${f.id}:${f.importadoEm}`).join('|'), carregar, { immediate: true })
 
-const custos = computed(() => custosDoIndice(indice.value))
+const { custos, textoOrigem: origemCusto } = useCustos()
 const serie = computed(() => serieDoHistorico(fotos.value, { custos: custos.value, limiarParado: limiarParado.value }))
 const ultima = computed(() => serie.value.at(-1) || null)
 const anterior = computed(() => serie.value.at(-2) || null)
@@ -45,7 +46,7 @@ const sinal = (v, f) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v))}`
 // --- Indicadores (com variação desde a foto anterior e projeção em 4 semanas) ---
 const METRICAS = [
   { chave: 'parados', rotulo: 'Itens parados', nota: () => `${limiarParado.value}+ dias sem venda, com estoque`, formato: int, subirEhRuim: true },
-  { chave: 'valorParado', rotulo: 'Valor parado (estimado)', nota: () => 'custo das auditorias × estoque dos parados', formato: reaisInteiros, subirEhRuim: true },
+  { chave: 'valorParado', rotulo: 'Valor parado (estimado)', nota: () => `${origemCusto.value} × estoque dos parados`, formato: reaisInteiros, subirEhRuim: true },
   { chave: 'semVenda90', rotulo: 'Sem venda há 90+ dias', nota: () => 'com estoque', formato: int, subirEhRuim: true },
   { chave: 'comEstoque', rotulo: 'Itens com estoque', nota: () => 'sem os insumos', formato: int, subirEhRuim: false },
   { chave: 'valor', rotulo: 'Valor do estoque (estimado)', nota: () => `custo conhecido de ${pct(ultima.value?.coberturaCusto)} dos itens`, formato: reaisInteiros, subirEhRuim: false }
