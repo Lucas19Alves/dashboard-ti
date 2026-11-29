@@ -134,7 +134,7 @@ const abasDetalhes = computed(() => {
 })
 const resumoNavegacao = computed(() => {
   const pendente = metricasGerais.value?.percentualPendente ?? 0
-  return { titulo: `${auditoria.value?.tipo || ''} · ${dataAuditoriaBR.value}`, pendente: `${pendente.toFixed(2)}% pendente`, naMeta: pendente <= 3 }
+  return { titulo: `${auditoria.value?.tipo || ''} · ${dataAuditoriaBR.value}`, pendente: `${pendente.toFixed(2).replace('.', ',')}% pendente`, naMeta: pendente <= 3 }
 })
 
 const sinaisAuditoria = computed(() => analisarSinaisAuditoria(auditoria.value?.dados, auditoria.value?.data, {
@@ -811,8 +811,8 @@ const handlePrintUsuarios = () => {
     { chave: 'posicao', titulo: '#', alinhamento: 'right' }, { chave: 'matricula', titulo: 'Matrícula' }, { chave: 'nomeExibicao', titulo: 'Nome' },
     { chave: 'totalLidos', titulo: 'Leituras', alinhamento: 'right' }, { chave: 'ritmo', titulo: 'Ritmo (/h)', alinhamento: 'right' },
     { chave: 'lidos', titulo: 'Lidos corretamente', alinhamento: 'right' }, { chave: 'comProblema', titulo: 'Com problema', alinhamento: 'right' },
-    { chave: 'percentualProblema', titulo: '% Problema', alinhamento: 'right', format: v => `${v.toFixed(1)}%` },
-    { chave: 'percentualAuditoria', titulo: '% da auditoria', alinhamento: 'right', format: v => `${v.toFixed(1)}%` }
+    { chave: 'percentualProblema', titulo: '% Problema', alinhamento: 'right', format: v => `${v.toFixed(1).replace('.', ',')}%` },
+    { chave: 'percentualAuditoria', titulo: '% da auditoria', alinhamento: 'right', format: v => `${v.toFixed(1).replace('.', ',')}%` }
   ]
   abrirSeletorRelatorio({
     id: 'auditoria-usuarios',
@@ -827,7 +827,7 @@ const handlePrintUsuarios = () => {
     ],
     colunas: { lista: colunasTabela.map(c => ({ chave: c.chave, titulo: c.titulo })), padrao: colunasTabela.map(c => c.chave) },
     secoes: [
-      { id: 'ranking', titulo: 'Leituras por usuário', descricao: 'Barras com as leituras de cada pessoa (até 25).', gerar: () => blocoBarras({ titulo: 'Leituras por usuário', barras: lista.slice(0, 25).map(u => ({ rotulo: rotuloUsuario(u.nome), valor: u.totalLidos, texto: `${u.totalLidos} · ${u.percentualAuditoria.toFixed(1)}%` })) }) },
+      { id: 'ranking', titulo: 'Leituras por usuário', descricao: 'Barras com as leituras de cada pessoa (até 25).', gerar: () => blocoBarras({ titulo: 'Leituras por usuário', barras: lista.slice(0, 25).map(u => ({ rotulo: rotuloUsuario(u.nome), valor: u.totalLidos, texto: `${u.totalLidos} · ${u.percentualAuditoria.toFixed(1).replace('.', ',')}%` })) }) },
       { id: 'horas', titulo: 'Leituras do time por hora', descricao: 'Soma de todos por hora do dia.', padrao: horas.length > 1, gerar: () => blocoColunas({ titulo: 'Leituras por hora', colunas: horas.map(h => ({ rotulo: `${String(h).padStart(2, '0')}h`, valor: porHora.get(h) })) }) },
       { id: 'tabela', titulo: 'Detalhamento por usuário', descricao: 'Tabela com leituras, ritmo e problemas de cada pessoa.', gerar: ({ colunas }) => blocoTabela({ colunas: colunasTabela.filter(c => colunas.includes(c.chave)), linhas }) }
     ]
@@ -906,7 +906,7 @@ const acoesCabecalho = computed(() => [
         <div class="text-right flex flex-col items-end gap-3">
           <UiAcoes :acoes="acoesCabecalho" :contexto="`Auditoria de ${auditoria.tipo}`" />
           <div>
-            <div class="text-4xl font-black tracking-tight">{{ (metricasGerais?.percentualPendente ?? auditoria.analise?.parcialPercentual ?? 0).toFixed(2) }}%</div>
+            <div class="text-4xl font-black tracking-tight">{{ (metricasGerais?.percentualPendente ?? auditoria.analise?.parcialPercentual ?? 0).toFixed(2).replace('.', ',') }}%</div>
             <p class="text-blue-100">Pendente</p>
             <div class="mt-2">
               <span
@@ -1082,7 +1082,7 @@ const acoesCabecalho = computed(() => [
           </div>
           <div class="rounded-xl p-3" :class="resumoItensModal.perc > 3 ? 'bg-red-50' : 'bg-slate-50'">
             <p class="text-xs font-semibold text-slate-500">% pendente</p>
-            <p class="text-xl font-bold" :class="resumoItensModal.perc > 3 ? 'text-red-700' : 'text-slate-800'">{{ resumoItensModal.perc.toFixed(1) }}%</p>
+            <p class="text-xl font-bold" :class="resumoItensModal.perc > 3 ? 'text-red-700' : 'text-slate-800'">{{ resumoItensModal.perc.toFixed(1).replace('.', ',') }}%</p>
           </div>
         </div>
         <UiListaItens :itens="itensModalLista" :colunas="colunasListaItens" :facetas="facetasListaItens" :titulo="tituloModalItens" :ordem-inicial="{ chave: 'status', direcao: 'desc' }" :busca-inicial="buscaItensModal" />

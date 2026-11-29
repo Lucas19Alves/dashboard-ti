@@ -20,10 +20,11 @@ export const separarUsuario = (valor) => {
   return { original, matricula: '', nome: original }
 }
 
-// Chave da pessoa: a matrícula quando há; senão o texto em minúsculas, sem espaços sobrando.
+// Chave da pessoa, a mesma em todo o sistema: a matrícula quando há; senão o texto em minúsculas,
+// sem acentos e sem espaços sobrando.
 export const chaveUsuario = (valor) => {
   const { matricula, original } = separarUsuario(valor)
-  return matricula || original.toLowerCase().replace(/\s+/g, ' ')
+  return matricula || original.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ')
 }
 
 // Texto curto para gráficos e impressão: "Gisele Ferreira de Noronha (5485398)".

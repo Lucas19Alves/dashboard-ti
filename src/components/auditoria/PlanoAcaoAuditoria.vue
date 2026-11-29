@@ -285,7 +285,7 @@ const rotuloStatus = v => STATUS_ACAO.find(s => s.valor === v)?.rotulo || v
 
 const linhasExport = () => visiveis.value.map(a => ({
   ...a, prioridadeTexto: ROTULO_PRIORIDADE[a.prioridade], statusTexto: rotuloStatus(a.status), prazoBR: formatarDataBR(a.prazo),
-  responsavelTexto: a.responsavel ? rotuloUsuario(a.responsavel) : '', percTexto: a.pendentes ? `${Number(a.perc || 0).toFixed(1)}%` : '',
+  responsavelTexto: a.responsavel ? rotuloUsuario(a.responsavel) : '', percTexto: a.pendentes ? `${Number(a.perc || 0).toFixed(1).replace('.', ',')}%` : '',
   motivosTexto: (a.motivos || []).join(' · ')
 }))
 const COLUNAS = [
@@ -509,7 +509,7 @@ const imprimir = () => {
                   <span v-for="m in a.motivos" :key="m" class="rounded bg-slate-100 px-1.5 py-0.5 text-[0.625rem] font-semibold" :class="m.startsWith('Fora da meta') ? 'bg-red-50 text-red-700' : m.includes('R$') ? 'bg-amber-50 text-amber-800' : 'text-slate-600'">{{ m }}</span>
                 </p>
               </div>
-              <span v-if="a.pendentes" class="shrink-0 text-right"><b class="block text-sm text-amber-700">{{ a.pendentes }}</b><span class="text-[0.625rem] text-slate-500">{{ Number(a.perc || 0).toFixed(1) }}%</span></span>
+              <span v-if="a.pendentes" class="shrink-0 text-right"><b class="block text-sm text-amber-700">{{ a.pendentes }}</b><span class="text-[0.625rem] text-slate-500">{{ Number(a.perc || 0).toFixed(1).replace('.', ',') }}%</span></span>
             </div>
             <div class="mt-2 flex items-center gap-2 text-[0.6875rem]">
               <span v-if="a.responsavel" class="inline-flex min-w-0 items-center gap-1 text-slate-600" :title="rotuloUsuario(a.responsavel)"><span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-100 text-[0.5625rem] font-black text-blue-700">{{ iniciais(a.responsavel) }}</span><span class="truncate">{{ rotuloUsuario(a.responsavel) }}</span></span>
@@ -551,7 +551,7 @@ const imprimir = () => {
         </template>
         <template #celula-pendentes="{ item: a }">
           <span v-if="a.pendentes" class="font-bold text-amber-700">{{ a.pendentes }}</span><span v-else class="text-slate-400">—</span>
-          <p v-if="a.pendentes" class="text-[0.6875rem] text-slate-500">{{ Number(a.perc || 0).toFixed(1) }}%</p>
+          <p v-if="a.pendentes" class="text-[0.6875rem] text-slate-500">{{ Number(a.perc || 0).toFixed(1).replace('.', ',') }}%</p>
         </template>
         <template #celula-responsavel="{ item: a }">
           <input :value="a.responsavel" list="usuarios-plano" class="ui-input w-48 py-1.5 text-xs" placeholder="Responsável" :aria-label="`Responsável por ${a.local}`" @change="atualizar(a, { responsavel: $event.target.value.trim() })">

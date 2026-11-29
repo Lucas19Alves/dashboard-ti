@@ -13,7 +13,7 @@ const setoresComAnalise = computed(() => props.setores)
 const locaisComAnalise = computed(() => props.locais)
 const abrirModalSetorLocal = (...args) => emit('abrir-setor-local', ...args)
 
-const perc = v => `${(Number(v) || 0).toFixed(2)}%`
+const perc = v => `${(Number(v) || 0).toFixed(2).replace('.', ',')}%`
 const COLUNAS_SETORES = [
   { chave: 'nome', titulo: 'Setor', tipo: 'texto' },
   { chave: 'total', titulo: 'Total', tipo: 'numero' },

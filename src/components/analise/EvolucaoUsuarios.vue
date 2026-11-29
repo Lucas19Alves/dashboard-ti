@@ -36,7 +36,7 @@ const COLUNAS = [
   { chave: 'ritmoMedio', titulo: 'Ritmo médio', tipo: 'numero', formato: v => `${fmt(v)}/h` },
   { chave: 'ritmoRecente', titulo: 'Últimas 3', tipo: 'numero', formato: v => `${fmt(v)}/h` },
   { chave: 'tendenciaRitmo', titulo: 'Tendência do ritmo', tipo: 'categoria', rapido: true, oculta: true, valor: u => SETAS[u.tendenciaRitmo]?.texto },
-  { chave: 'percProblemaMedio', titulo: '% problema', tipo: 'numero', formato: v => (v === null || v === undefined ? '—' : `${v.toFixed(1)}%`) },
+  { chave: 'percProblemaMedio', titulo: '% problema', tipo: 'numero', formato: v => (v === null || v === undefined ? '—' : `${v.toFixed(1).replace('.', ',')}%`) },
   { chave: 'tendenciaProblema', titulo: 'Tendência do problema', tipo: 'categoria', rapido: true, oculta: true, valor: u => SETAS[u.tendenciaProblema]?.texto }
 ]
 const ATALHOS = [

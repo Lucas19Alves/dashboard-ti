@@ -47,7 +47,7 @@ const aoMover = (evento) => {
       :class="alturaClasse"
       preserveAspectRatio="none"
       role="img"
-      :aria-label="`${rotulo}: ${pontos.map(p => `${formatarDataBR(p.data)} ${p.valor.toFixed(1)}%`).join(', ')}`"
+      :aria-label="`${rotulo}: ${pontos.map(p => `${formatarDataBR(p.data)} ${p.valor.toFixed(1).replace('.', ',')}%`).join(', ')}`"
       @mousemove="aoMover"
       @mouseleave="ativo = null"
       @click="pontoAtivo && emit('selecionar', pontoAtivo)"
@@ -68,7 +68,7 @@ const aoMover = (evento) => {
       class="pointer-events-none absolute -top-9 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[0.6875rem] font-medium text-white shadow-lg"
       :style="{ left: `${Math.min(85, Math.max(15, (x(ativo) / L) * 100))}%` }"
     >
-      {{ formatarDataBR(pontoAtivo.data) }} · <span class="font-bold">{{ pontoAtivo.valor.toFixed(1) }}%</span> {{ rotulo.toLowerCase() }}
+      {{ formatarDataBR(pontoAtivo.data) }} · <span class="font-bold">{{ pontoAtivo.valor.toFixed(1).replace('.', ',') }}%</span> {{ rotulo.toLowerCase() }}
     </div>
   </div>
 </template>

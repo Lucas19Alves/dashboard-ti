@@ -158,6 +158,14 @@ export const custosDoIndice = (indice) => {
   return mapa
 }
 
+// Lista "custos" do RUB: ela só traz os produtos com estoque; quem zerou desde a última fica com o
+// último custo conhecido (é justamente quem saiu do estoque que precisa de valor).
+export const juntarCustos = (novas = [], anteriores = []) => {
+  if (!novas.length) return anteriores
+  const vistos = new Set(novas.map(l => String(l?.CODIGO ?? '')))
+  return [...novas, ...anteriores.filter(l => !vistos.has(String(l?.CODIGO ?? '')))]
+}
+
 // Custo unitário de cada produto. Com o custo do cadastro do RUB (listas com CODIGO e CUSTO), vale ele
 // e a estimativa das auditorias não entra (ela erra muito quando o estoque mudou desde a auditoria).
 // Sem RUB, fica a estimativa. Devolve { custos: Map, origem: 'rub' | 'auditorias' | '' }.

@@ -49,7 +49,7 @@ const COLUNAS_RANKING = [
   { chave: 'valor', titulo: 'Média por auditoria', tipo: 'numero', formato: moeda },
   { chave: 'ultima', titulo: 'Na última auditoria', tipo: 'numero', formato: moeda },
   { chave: 'itens', titulo: 'Itens (média)', tipo: 'numero', formato: v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) },
-  { chave: 'participacao', titulo: '% do valor', tipo: 'numero', formato: v => `${v.toFixed(1)}%` }
+  { chave: 'participacao', titulo: '% do valor', tipo: 'numero', formato: v => `${v.toFixed(1).replace('.', ',')}%` }
 ]
 const COLUNAS_PRODUTOS = [
   { chave: 'chave', titulo: 'Código', tipo: 'texto' },
@@ -142,7 +142,7 @@ const visao = ref('fornecedor')
           <div v-for="x in (visao === 'fornecedor' ? r.porFornecedor : r.porSetor).slice(0, 12)" :key="x.chave" class="grid grid-cols-[minmax(0,14rem)_1fr_auto] items-center gap-3 text-sm">
             <span class="truncate font-semibold text-slate-800" :title="x.chave">{{ x.chave }}</span>
             <span class="h-3 rounded-full bg-slate-100"><span class="block h-full rounded-full bg-red-400" :style="{ width: `${x.participacao}%` }"></span></span>
-            <span class="w-40 text-right tabular-nums"><b class="text-slate-900">{{ moeda(x.valor) }}</b> <span class="text-xs text-slate-500">{{ x.participacao.toFixed(1) }}%</span></span>
+            <span class="w-40 text-right tabular-nums"><b class="text-slate-900">{{ moeda(x.valor) }}</b> <span class="text-xs text-slate-500">{{ x.participacao.toFixed(1).replace('.', ',') }}%</span></span>
           </div>
         </div>
         <div class="mt-5">

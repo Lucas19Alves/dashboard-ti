@@ -158,7 +158,7 @@ const kpis = computed(() => {
   return [
     { titulo: 'Auditorias', valor: String(r.total), detalhe: `${r.fechadas} fechadas · ${r.abertas} abertas${canceladasPeriodo.value.length ? ` · ${canceladasPeriodo.value.length} canceladas` : ''}`, icone: 'fas fa-clipboard-list', delta: variacao(r.total, ant?.total), formatoDelta: v => `${v > 0 ? '+' : ''}${v}`, melhorQuandoMenor: null },
     { titulo: 'Taxa na meta', valor: r.taxaMeta === null ? '—' : `${r.taxaMeta.toFixed(0)}%`, detalhe: `${r.dentroMeta} dentro · ${r.foraMeta} fora`, icone: 'fas fa-bullseye', delta: variacao(r.taxaMeta, ant?.taxaMeta), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toFixed(0)} p.p.`, melhorQuandoMenor: false, alerta: r.taxaMeta !== null && r.taxaMeta < 70 },
-    { titulo: '% pendente médio', valor: r.mediaPendente === null ? '—' : `${r.mediaPendente.toFixed(2)}%`, detalhe: `Meta: até ${META}%`, icone: 'fas fa-hourglass-half', delta: variacao(r.mediaPendente, ant?.mediaPendente), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toFixed(2)} p.p.`, melhorQuandoMenor: true, alerta: r.mediaPendente !== null && r.mediaPendente > META },
+    { titulo: '% pendente médio', valor: r.mediaPendente === null ? '—' : `${r.mediaPendente.toFixed(2).replace('.', ',')}%`, detalhe: `Meta: até ${META}%`, icone: 'fas fa-hourglass-half', delta: variacao(r.mediaPendente, ant?.mediaPendente), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toFixed(2).replace('.', ',')} p.p.`, melhorQuandoMenor: true, alerta: r.mediaPendente !== null && r.mediaPendente > META },
     { titulo: 'Itens auditados', valor: r.itensAuditados.toLocaleString('pt-BR'), detalhe: `${r.itensPendentes.toLocaleString('pt-BR')} ficaram pendentes`, icone: 'fas fa-boxes-stacked', delta: variacao(r.itensAuditados, ant?.itensAuditados), formatoDelta: v => `${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR')}`, melhorQuandoMenor: null }
   ]
 })
@@ -316,7 +316,7 @@ const colunasComparacao = [
   { chave: 'setor', titulo: 'Setor', tipo: 'texto' },
   { chave: 'anterior', titulo: 'Antes', tipo: 'numero', formato: v => fmtPerc(v, 1) },
   { chave: 'atual', titulo: 'Depois', tipo: 'numero', formato: v => fmtPerc(v, 1) },
-  { chave: 'diferenca', titulo: 'Diferença (p.p.)', tipo: 'numero', formato: (v, s) => (v === null ? (s.atual === null ? 'ausente' : 'novo') : `${v > 0 ? '+' : ''}${v.toFixed(1)} p.p.`) }
+  { chave: 'diferenca', titulo: 'Diferença (p.p.)', tipo: 'numero', formato: (v, s) => (v === null ? (s.atual === null ? 'ausente' : 'novo') : `${v > 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')} p.p.`) }
 ]
 
 const abrirAuditoria = (id) => {
@@ -677,7 +677,7 @@ const acoesCabecalho = computed(() => [
               <p class="text-[0.625rem] text-slate-500">auditorias</p>
             </div>
             <div class="rounded-xl bg-slate-50 p-2">
-              <p class="text-lg font-bold" :class="(t.mediaPendente ?? 0) > META ? 'text-red-700' : 'text-emerald-700'">{{ t.mediaPendente === null ? '—' : t.mediaPendente.toFixed(1) + '%' }}</p>
+              <p class="text-lg font-bold" :class="(t.mediaPendente ?? 0) > META ? 'text-red-700' : 'text-emerald-700'">{{ t.mediaPendente === null ? '—' : t.mediaPendente.toFixed(1).replace('.', ',') + '%' }}</p>
               <p class="text-[0.625rem] text-slate-500">pendente médio</p>
             </div>
             <div class="rounded-xl bg-slate-50 p-2">
@@ -703,7 +703,7 @@ const acoesCabecalho = computed(() => [
       </div>
       <p v-if="totalSetores" class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
         <b>Geral:</b> {{ auditoriasFiltradas.length }} auditorias, {{ totalSetores.lidos.toLocaleString('pt-BR') }} lidos, {{ totalSetores.pendentes.toLocaleString('pt-BR') }} pendentes,
-        <b :class="totalSetores.percPendente > META ? 'text-red-700' : 'text-emerald-700'">{{ totalSetores.percPendente.toFixed(2) }}% pendente</b>, {{ totalSetores.percProblema.toFixed(2) }}% com problema.
+        <b :class="totalSetores.percPendente > META ? 'text-red-700' : 'text-emerald-700'">{{ totalSetores.percPendente.toFixed(2).replace('.', ',') }}% pendente</b>, {{ totalSetores.percProblema.toFixed(2).replace('.', ',') }}% com problema.
       </p>
       <div class="mt-4">
         <UiTabela id="analise-setores" titulo="Setores no período" :itens="setores" :colunas="colunasSetores" :atalhos="atalhosSetores" :ordem-inicial="{ chave: 'reincidencia', direcao: 'desc' }" chave-item="setor" :agrupavel="false" vazio="Nenhum setor no período.">
@@ -797,10 +797,10 @@ const acoesCabecalho = computed(() => [
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-xl bg-slate-50 p-3">
             <p class="text-xs font-semibold text-slate-500">% Pendente</p>
-            <p class="mt-1 text-lg font-bold text-slate-900">{{ comparacao.resultado.anterior.percentualPendente.toFixed(2) }}% → {{ comparacao.resultado.atual.percentualPendente.toFixed(2) }}%</p>
+            <p class="mt-1 text-lg font-bold text-slate-900">{{ comparacao.resultado.anterior.percentualPendente.toFixed(2).replace('.', ',') }}% → {{ comparacao.resultado.atual.percentualPendente.toFixed(2).replace('.', ',') }}%</p>
             <p class="text-xs font-semibold" :class="comparacao.resultado.diferencaPendente <= 0 ? 'text-emerald-700' : 'text-red-700'">
               <i :class="comparacao.resultado.diferencaPendente <= 0 ? 'fas fa-arrow-down' : 'fas fa-arrow-up'"></i>
-              {{ Math.abs(comparacao.resultado.diferencaPendente).toFixed(2) }} p.p.
+              {{ Math.abs(comparacao.resultado.diferencaPendente).toFixed(2).replace('.', ',') }} p.p.
             </p>
           </div>
           <div class="rounded-xl bg-slate-50 p-3">

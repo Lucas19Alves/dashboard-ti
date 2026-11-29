@@ -114,7 +114,7 @@ const auditoriasEncontradas = computed(() => {
   return filtradas.slice(0, consulta.value.trim() ? 8 : 4).map(a => comRota({
     id: `aud-${a.id}`,
     titulo: `${a.tipo} · ${formatarDataBR(a.data)}`,
-    detalhe: `#${a.id} · ${a.status === 'fechada' ? 'Fechada' : 'Em andamento'}${a.parcial !== undefined && a.parcial !== null ? ` · ${Number(a.parcial).toFixed(2)}% pendente` : ''}`,
+    detalhe: `#${a.id} · ${a.status === 'fechada' ? 'Fechada' : 'Em andamento'}${a.parcial !== undefined && a.parcial !== null ? ` · ${Number(a.parcial).toFixed(2).replace('.', ',')}% pendente` : ''}`,
     icone: a.status === 'fechada' ? 'fas fa-lock' : 'fas fa-clipboard-list',
     rota: `/auditoria/${a.id}`
   }))

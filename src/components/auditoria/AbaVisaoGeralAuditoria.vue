@@ -339,7 +339,7 @@ const graficoAndamento = computed(() => {
             <i class="fas fa-check-circle text-sm shrink-0 text-slate-400" aria-hidden="true"></i>
           </div>
           <p class="text-3xl font-bold text-slate-900">{{ metricasGerais?.totalLidos }}</p>
-          <p class="text-[0.6875rem] text-slate-400">{{ metricasGerais?.percentualConclusao?.toFixed(2) }}% concluído  |  Meta: {{ metricasGerais?.metaConclusao }}%</p>
+          <p class="text-[0.6875rem] text-slate-400">{{ metricasGerais?.percentualConclusao?.toFixed(2).replace('.', ',') }}% concluído  |  Meta: {{ metricasGerais?.metaConclusao }}%</p>
         </div>
         <div
           @click="abrirModalMetrica('pendentes')"
@@ -351,8 +351,8 @@ const graficoAndamento = computed(() => {
           </div>
           <p class="text-3xl font-bold text-amber-700">{{ metricasGerais?.pendentes }}</p>
           <p class="text-[0.6875rem]" :class="metricasGerais?.percentualPendente <= 3 ? 'text-emerald-500' : 'text-red-500'">
-            {{ metricasGerais?.percentualPendente?.toFixed(2) }}% pendente  |  Meta: {{ metricasGerais?.metaPendente }}%
-            <span v-if="metricasGerais?.faltaParaMeta > 0"> (+{{ metricasGerais?.faltaParaMeta.toFixed(2) }}%)</span>
+            {{ metricasGerais?.percentualPendente?.toFixed(2).replace('.', ',') }}% pendente  |  Meta: {{ metricasGerais?.metaPendente }}%
+            <span v-if="metricasGerais?.faltaParaMeta > 0"> (+{{ metricasGerais?.faltaParaMeta.toFixed(2).replace('.', ',') }}%)</span>
           </p>
         </div>
         <div
@@ -420,7 +420,7 @@ const graficoAndamento = computed(() => {
             </select>
             <div v-if="andamentoAuditoriaPorHora" class="rounded-lg bg-slate-50 px-4 py-2 text-right shrink-0">
               <p class="text-xs font-semibold text-slate-500">Progresso atual</p>
-              <p class="text-xl font-semibold text-slate-900">{{ andamentoAuditoriaPorHora.percentualFinal.toFixed(2) }}%</p>
+              <p class="text-xl font-semibold text-slate-900">{{ andamentoAuditoriaPorHora.percentualFinal.toFixed(2).replace('.', ',') }}%</p>
             </div>
           </div>
         </div>
@@ -479,7 +479,7 @@ const graficoAndamento = computed(() => {
                 />
                 <circle :cx="p.x" :cy="p.y" r="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="4" />
                 <text :x="p.x" :y="Math.max(14, p.y - 13)" text-anchor="middle" class="fill-slate-700 text-[11px] font-bold">
-                  {{ p.percentual.toFixed(1) }}%
+                  {{ p.percentual.toFixed(1).replace('.', ',') }}%
                 </text>
                 <text :x="p.x" :y="graficoAndamento.altura - 22" text-anchor="middle" class="fill-slate-500 text-[11px] font-medium">
                   {{ p.rotulo }}
@@ -507,7 +507,7 @@ const graficoAndamento = computed(() => {
             <div>
               <div class="flex justify-between text-sm mb-2">
                 <span class="text-gray-700 font-medium">Concluído (Lidos + Problemas)</span>
-                <span class="font-bold text-green-600">{{ metricasGerais?.percentualConclusao?.toFixed(2) }}%</span>
+                <span class="font-bold text-green-600">{{ metricasGerais?.percentualConclusao?.toFixed(2).replace('.', ',') }}%</span>
               </div>
               <div class="w-full h-6 bg-gray-200 rounded-full overflow-hidden">
                 <div 
@@ -525,7 +525,7 @@ const graficoAndamento = computed(() => {
               <div class="flex justify-between text-sm mb-2">
                 <span class="text-gray-700 font-medium">Pendente</span>
                 <span class="font-bold" :class="metricasGerais?.percentualPendente <= 3 ? 'text-green-600' : 'text-orange-600'">
-                  {{ metricasGerais?.percentualPendente?.toFixed(2) }}%
+                  {{ metricasGerais?.percentualPendente?.toFixed(2).replace('.', ',') }}%
                 </span>
               </div>
               <div class="w-full h-6 bg-gray-200 rounded-full overflow-hidden">
@@ -537,7 +537,7 @@ const graficoAndamento = computed(() => {
               <p class="text-xs mt-1" :class="metricasGerais?.percentualPendente <= 3 ? 'text-green-600' : 'text-orange-600'">
                 {{ metricasGerais?.pendentes }} itens pendentes | Meta: {{ metricasGerais?.metaPendente }}%
                 <span v-if="metricasGerais?.faltaParaMeta > 0" class="font-bold">
-                  (Faltam {{ metricasGerais?.faltaParaMeta.toFixed(2) }}% para meta)
+                  (Faltam {{ metricasGerais?.faltaParaMeta.toFixed(2).replace('.', ',') }}% para meta)
                 </span>
               </p>
             </div>

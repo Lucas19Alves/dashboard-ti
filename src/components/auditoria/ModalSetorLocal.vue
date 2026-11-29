@@ -55,7 +55,7 @@
               </div>
             </div>
             <span class="w-20 shrink-0 rounded-full px-2 py-1 text-center text-xs font-bold" :class="percentualPendenteDe(item) > META ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'">
-              {{ percentualPendenteDe(item).toFixed(1) }}%
+              {{ percentualPendenteDe(item).toFixed(1).replace('.', ',') }}%
             </span>
             <span class="hidden shrink-0 text-xs font-semibold text-blue-600 sm:inline">
               {{ tipo === 'setor' ? 'Ver locais' : 'Ver itens' }} <i class="fas fa-chevron-right text-[0.625rem]"></i>

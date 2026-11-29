@@ -46,7 +46,7 @@ const kpis = computed(() => {
     { rotulo: 'Leituras', valor: (e?.leituras || 0).toLocaleString('pt-BR'), detalhe: `${fmt(e ? e.leituras / Math.max(1, e.auditorias) : 0)} por auditoria` },
     { rotulo: 'Ritmo médio', valor: `${fmt(e?.ritmoMedio)}/h`, detalhe: 'leituras por hora ativa' },
     { rotulo: 'Ritmo recente', valor: `${fmt(e?.ritmoRecente)}/h`, detalhe: `últimas 3 · ${TENDENCIA[e?.tendenciaRitmo || 'indefinida']}`, tom: e?.tendenciaRitmo === 'subindo' ? 'bom' : e?.tendenciaRitmo === 'caindo' ? 'ruim' : '' },
-    { rotulo: '% com problema', valor: e?.percProblemaMedio === null || e?.percProblemaMedio === undefined ? '—' : `${e.percProblemaMedio.toFixed(1)}%`, detalhe: TENDENCIA[e?.tendenciaProblema || 'indefinida'], tom: (e?.percProblemaMedio || 0) > 5 ? 'ruim' : '' },
+    { rotulo: '% com problema', valor: e?.percProblemaMedio === null || e?.percProblemaMedio === undefined ? '—' : `${e.percProblemaMedio.toFixed(1).replace('.', ',')}%`, detalhe: TENDENCIA[e?.tendenciaProblema || 'indefinida'], tom: (e?.percProblemaMedio || 0) > 5 ? 'ruim' : '' },
     { rotulo: 'Setores', valor: setores.value.length, detalhe: setores.value[0] ? `principal: ${setores.value[0].setor}` : '' }
   ]
 })
@@ -57,7 +57,7 @@ const COLUNAS_PARTICIPACAO = [
   { chave: 'tipo', titulo: 'Tipo' },
   { chave: 'leituras', titulo: 'Leituras', alinhamento: 'right' },
   { chave: 'ritmo', titulo: 'Ritmo (/h)', alinhamento: 'right', formato: v => (v === null || v === undefined ? '—' : `${Math.round(v)}/h`) },
-  { chave: 'percProblema', titulo: '% com problema', alinhamento: 'right', formato: v => `${Number(v || 0).toFixed(1)}%` }
+  { chave: 'percProblema', titulo: '% com problema', alinhamento: 'right', formato: v => `${Number(v || 0).toFixed(1).replace('.', ',')}%` }
 ]
 const COLUNAS_SETORES = [
   { chave: 'setor', titulo: 'Setor' },

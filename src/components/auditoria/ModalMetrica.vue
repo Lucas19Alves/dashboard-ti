@@ -13,7 +13,7 @@
         <div class="rounded-xl bg-slate-50 p-4">
           <div class="flex items-center justify-between text-xs">
             <span class="font-semibold text-slate-600">Composição da auditoria</span>
-            <span class="font-bold text-slate-800">{{ composicao.conclusao.toFixed(1) }}% concluído</span>
+            <span class="font-bold text-slate-800">{{ composicao.conclusao.toFixed(1).replace('.', ',') }}% concluído</span>
           </div>
           <div class="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full bg-white">
             <span v-for="p in composicao.partes" :key="p.chave" class="h-full transition-opacity" :class="[p.cor, destaque(p.chave) ? '' : 'opacity-25']" :style="{ width: `${composicao.total ? (p.valor / composicao.total) * 100 : 0}%` }"></span>

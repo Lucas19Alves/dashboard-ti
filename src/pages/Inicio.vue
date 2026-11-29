@@ -113,7 +113,7 @@ const prioridades = computed(() => {
     const faltam = itensParaMeta(a)
     if (faltam === null) continue
     lista.push(faltam > 0
-      ? { tom: 'urgente', icone: 'fas fa-bullseye', titulo: `${a.tipo} de ${curtoBR(a.data)}: faltam ${plural(faltam, 'item', 'itens')} para a meta`, detalhe: `${metricasAuditoria(a).percentualPendente.toFixed(1)}% pendente, meta de ${META_PENDENTE_PERCENTUAL}%.`, to: `/auditoria/${a.id}`, ordem: 1 }
+      ? { tom: 'urgente', icone: 'fas fa-bullseye', titulo: `${a.tipo} de ${curtoBR(a.data)}: faltam ${plural(faltam, 'item', 'itens')} para a meta`, detalhe: `${metricasAuditoria(a).percentualPendente.toFixed(1).replace('.', ',')}% pendente, meta de ${META_PENDENTE_PERCENTUAL}%.`, to: `/auditoria/${a.id}`, ordem: 1 }
       : { tom: 'info', icone: 'fas fa-lock', titulo: `${a.tipo} de ${curtoBR(a.data)} está na meta`, detalhe: 'Pode ser fechada.', to: `/auditoria/${a.id}`, ordem: 6 })
   }
   const r = resumoVenc.value
@@ -291,7 +291,7 @@ const acoesCabecalho = computed(() => [
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-bold">{{ item.tipo }}</span>
                   <span class="block text-[0.6875rem] font-medium opacity-80">
-                    {{ estadosAgenda[item.estado].rotulo }}<template v-if="item.auditoria"> · {{ metricasAuditoria(item.auditoria).percentualPendente.toFixed(1) }}%</template>
+                    {{ estadosAgenda[item.estado].rotulo }}<template v-if="item.auditoria"> · {{ metricasAuditoria(item.auditoria).percentualPendente.toFixed(1).replace('.', ',') }}%</template>
                   </span>
                 </span>
               </button>
@@ -319,10 +319,10 @@ const acoesCabecalho = computed(() => [
               </div>
               <template v-if="serie.pontos.length">
                 <div class="mt-1 flex items-baseline gap-2">
-                  <p class="text-2xl font-bold tracking-tight text-slate-900">{{ serie.atual.toFixed(1) }}%</p>
+                  <p class="text-2xl font-bold tracking-tight text-slate-900">{{ serie.atual.toFixed(1).replace('.', ',') }}%</p>
                   <p v-if="serie.variacao !== null" class="text-xs font-semibold text-slate-500">
                     <i :class="serie.variacao <= 0 ? 'fas fa-arrow-down' : 'fas fa-arrow-up'"></i>
-                    {{ Math.abs(serie.variacao).toFixed(1) }} p.p.
+                    {{ Math.abs(serie.variacao).toFixed(1).replace('.', ',') }} p.p.
                   </p>
                 </div>
                 <SparklineMeta

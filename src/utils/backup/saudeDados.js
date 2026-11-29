@@ -43,9 +43,9 @@ export const precisaLembrarBackup = (data, temDados, agora = new Date(), alterac
 export const formatarBytes = (bytes) => {
   const valor = Number(bytes) || 0
   if (valor < 1024) return `${valor} B`
-  if (valor < 1024 ** 2) return `${(valor / 1024).toFixed(1)} KB`
-  if (valor < 1024 ** 3) return `${(valor / 1024 ** 2).toFixed(1)} MB`
-  return `${(valor / 1024 ** 3).toFixed(2)} GB`
+  if (valor < 1024 ** 2) return `${(valor / 1024).toFixed(1).replace('.', ',')} KB`
+  if (valor < 1024 ** 3) return `${(valor / 1024 ** 2).toFixed(1).replace('.', ',')} MB`
+  return `${(valor / 1024 ** 3).toFixed(2).replace('.', ',')} GB`
 }
 
 export const obterUsoArmazenamento = async () => {

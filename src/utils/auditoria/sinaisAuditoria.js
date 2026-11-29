@@ -1,4 +1,5 @@
 import { extrairDataISOPlanilha } from './auditoriaHorario'
+import { chaveUsuario } from '../colaboradores/usuario'
 
 const texto = valor => String(valor ?? '').trim()
 
@@ -92,12 +93,6 @@ const foiLido = item => {
     .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   if (situacao.includes('nao lido') || situacao.includes('sem presenca') || situacao.includes('sem leitura')) return false
   return situacao.includes('com presenca') || situacao.includes('atualizado') || situacao.includes('lido sem estoque') || situacao.includes('lido nao pertence')
-}
-
-const chaveUsuario = valor => {
-  const usuario = texto(valor)
-  const matricula = usuario.match(/^(\d+)\s*\(/)
-  return matricula ? `matricula:${matricula[1]}` : usuario.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
 }
 
 const criarLeitura = item => ({
@@ -311,7 +306,7 @@ export const analisarSinaisAuditoria = (dados, dataAuditoria, opcoes = {}) => {
         const { contexto, referencias } = contextoHistorico(registros, usuario, historico)
         sinais.push(criarSinal({
           tipo: 'retomada', usuario, titulo: 'Retomada concentrada após queda de atividade',
-          resumo: `Este usuário respondeu por ${(registros.length / depois.length * 100).toFixed(1)}% das leituras do bloco seguinte, em ${classes} classes de produto e ${new Set(registros.map(item => item.local)).size} locais. Confira o fluxo e a disposição física dos produtos.`,
+          resumo: `Este usuário respondeu por ${(registros.length / depois.length * 100).toFixed(1).replace('.', ',')}% das leituras do bloco seguinte, em ${classes} classes de produto e ${new Set(registros.map(item => item.local)).size} locais. Confira o fluxo e a disposição física dos produtos.`,
           criterio: 'Blocos consecutivos de 30 min: equipe ≥5 vezes, usuário ≥4 vezes, participação ≥50%, ≥80 códigos distintos e ≥12 classes de produto.',
           leituras: registros, inicio: registros[0].momento.instante, fim: registros.at(-1).momento.instante,
           contextoHistorico: contexto, referencias, itensHistoricos: historico.itens,
@@ -359,7 +354,7 @@ export const analisarSinaisAuditoria = (dados, dataAuditoria, opcoes = {}) => {
     if (excepcionais.length >= 15 && taxa >= 0.15 && taxa >= taxaGeralExcecao * 1.5) {
       sinais.push(criarSinal({
         tipo: 'excecoes', usuario, titulo: 'Concentração de leituras com exceção',
-        resumo: `${excepcionais.length} de ${lista.length} leituras deste usuário (${(taxa * 100).toFixed(1)}%) são “Lido sem estoque” ou “Lido não pertence”; no relatório completo, a proporção é ${(taxaGeralExcecao * 100).toFixed(1)}%.`,
+        resumo: `${excepcionais.length} de ${lista.length} leituras deste usuário (${(taxa * 100).toFixed(1).replace('.', ',')}%) são “Lido sem estoque” ou “Lido não pertence”; no relatório completo, a proporção é ${(taxaGeralExcecao * 100).toFixed(1).replace('.', ',')}%.`,
         criterio: 'Pelo menos 15 leituras com exceção, 15% das leituras do usuário e 1,5 vez a proporção geral.',
         leituras: excepcionais
       }))

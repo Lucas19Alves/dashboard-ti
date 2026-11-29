@@ -120,10 +120,10 @@ const COLUNAS_BASE = [
   { chave: 'matricula', titulo: 'Matrícula', tipo: 'texto' },
   { chave: 'exibicao', titulo: 'Nome', tipo: 'texto' },
   { chave: 'leituras', titulo: 'Leituras', tipo: 'numero' },
-  { chave: 'participacao', titulo: 'Participação', tipo: 'numero', alinhamento: 'left', formato: v => `${v.toFixed(1)}%` },
+  { chave: 'participacao', titulo: 'Participação', tipo: 'numero', alinhamento: 'left', formato: v => `${v.toFixed(1).replace('.', ',')}%` },
   { chave: 'ritmo', titulo: 'Ritmo (/h)', tipo: 'numero', formato: v => `${Math.round(v)}/h` },
   { chave: 'periodo', titulo: 'Período', tipo: 'texto', valor: periodo, ordenavel: false },
-  { chave: 'percProblema', titulo: 'Problemas', tipo: 'numero', formato: (v, u) => `${u.comProblema} · ${v.toFixed(1)}%` },
+  { chave: 'percProblema', titulo: 'Problemas', tipo: 'numero', formato: (v, u) => `${u.comProblema} · ${v.toFixed(1).replace('.', ',')}%` },
   { chave: 'setorPrincipal', titulo: 'Setor principal', tipo: 'categoria', rapido: true },
   { chave: 'comProblema', titulo: 'Com problema', tipo: 'numero', oculta: true },
   { chave: 'estoqueZero', titulo: 'Lidos com estoque zero', tipo: 'numero', oculta: true },
@@ -180,7 +180,7 @@ const setoresDependentes = computed(() => cobertura.value.filter(s => s.pessoas.
         <StatCard title="Usuários" :value="resumo.total" description="participaram da contagem" icon="fas fa-users" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" />
         <StatCard title="Leituras" :value="resumo.leituras.toLocaleString('pt-BR')" :description="`média ${Math.round(resumo.media).toLocaleString('pt-BR')} por usuário`" icon="fas fa-barcode" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'leituras', direcao: 'desc' }" />
         <StatCard title="Ritmo médio" :value="`${Math.round(resumo.ritmoMedio).toLocaleString('pt-BR')}/h`" description="leituras por hora ativa" icon="fas fa-gauge" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'ritmo', direcao: 'desc' }" />
-        <StatCard title="Leituras com problema" :value="`${resumo.percProblema.toFixed(1)}%`" description="sem estoque ou fora do local" icon="fas fa-triangle-exclamation" :tone="resumo.percProblema > 5 ? 'red' : 'green'" :critical="resumo.percProblema > 5" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'percProblema', direcao: 'desc' }" />
+        <StatCard title="Leituras com problema" :value="`${resumo.percProblema.toFixed(1).replace('.', ',')}%`" description="sem estoque ou fora do local" icon="fas fa-triangle-exclamation" :tone="resumo.percProblema > 5 ? 'red' : 'green'" :critical="resumo.percProblema > 5" :itens="usuarios" :colunas="COLUNAS_BASE" :ao-clicar-item="u => emit('detalhes', u.nome)" :ordem-inicial="{ chave: 'percProblema', direcao: 'desc' }" />
         <StatCard class="col-span-2 md:col-span-1" title="Pico do time" :value="resumo.picoHora === null ? '—' : formatarHora(resumo.picoHora)" :description="`${resumo.picoQtd.toLocaleString('pt-BR')} leituras na hora`" icon="fas fa-clock" explicacao="Leituras do time em cada hora da contagem." :detalhes="HORAS.map((h, i) => ({ rotulo: formatarHora(h), valor: (resumo.porHora[i] || 0).toLocaleString('pt-BR'), destaque: h === resumo.picoHora }))" />
       </div>
 
@@ -261,13 +261,13 @@ const setoresDependentes = computed(() => cobertura.value.filter(s => s.pessoas.
             </div>
             <div class="mt-4 flex items-baseline justify-between">
               <p class="text-2xl font-bold text-slate-900">{{ u.leituras.toLocaleString('pt-BR') }} <span class="text-xs font-semibold text-slate-500">leituras</span></p>
-              <p class="text-xs font-semibold text-slate-600">{{ u.participacao.toFixed(1) }}% do total</p>
+              <p class="text-xs font-semibold text-slate-600">{{ u.participacao.toFixed(1).replace('.', ',') }}% do total</p>
             </div>
             <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-blue-600" :style="{ width: `${u.participacao}%` }"></div></div>
             <div class="mt-4 grid grid-cols-3 gap-2 text-center">
               <div class="rounded-xl bg-slate-50 py-2"><p class="text-sm font-bold text-slate-900">{{ Math.round(u.ritmo) }}/h</p><p class="text-[0.625rem] text-slate-500">ritmo</p></div>
               <div class="rounded-xl bg-slate-50 py-2"><p class="text-sm font-bold text-slate-900">{{ u.pico === null ? '—' : formatarHora(u.pico) }}</p><p class="text-[0.625rem] text-slate-500">pico</p></div>
-              <div class="rounded-xl py-2" :class="classeProblema(u.percProblema)"><p class="text-sm font-bold">{{ u.percProblema.toFixed(1) }}%</p><p class="text-[0.625rem] opacity-80">problemas</p></div>
+              <div class="rounded-xl py-2" :class="classeProblema(u.percProblema)"><p class="text-sm font-bold">{{ u.percProblema.toFixed(1).replace('.', ',') }}%</p><p class="text-[0.625rem] opacity-80">problemas</p></div>
             </div>
             <div class="mt-4 flex gap-0.5" :aria-label="`Leituras por hora de ${u.exibicao}`">
               <span v-for="(v, i) in u.horas" :key="i" class="h-3 flex-1 rounded-sm" :class="corCalor(v)" :title="`${formatarHora(HORAS[i])}: ${v}`"></span>
@@ -281,7 +281,7 @@ const setoresDependentes = computed(() => cobertura.value.filter(s => s.pessoas.
       <!-- Tabela -->
       <UiTabela v-else-if="visao === 'tabela'" id="auditoria-usuarios" titulo="Desempenho individual" :itens="usuarios" :colunas="COLUNAS_BASE" :atalhos="ATALHOS" :ordem-inicial="{ chave: 'leituras', direcao: 'desc' }" chave-item="nome" clicavel placeholder="Nome, matrícula ou setor..." @linha="emit('detalhes', $event.nome)">
         <template #celula-participacao="{ item: u }">
-          <div class="flex items-center gap-2"><div class="h-1.5 w-28 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-blue-600" :style="{ width: `${u.participacao}%` }"></div></div><span class="text-xs text-slate-600">{{ u.participacao.toFixed(1) }}%</span></div>
+          <div class="flex items-center gap-2"><div class="h-1.5 w-28 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-blue-600" :style="{ width: `${u.participacao}%` }"></div></div><span class="text-xs text-slate-600">{{ u.participacao.toFixed(1).replace('.', ',') }}%</span></div>
         </template>
         <template #celula-percProblema="{ item: u, texto }"><span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="classeProblema(u.percProblema)">{{ texto }}</span></template>
       </UiTabela>

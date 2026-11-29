@@ -37,7 +37,7 @@ const dataBR = computed(() => formatarDataBR(props.auditoria?.data))
 
 const cards = computed(() => [
   { rotulo: 'SKU', valor: m.value.total, detalhe: 'itens a auditar', classe: 'bg-slate-50', texto: 'text-slate-900' },
-  { rotulo: 'Lidos', valor: m.value.lidos, detalhe: `${m.value.percentualConclusao.toFixed(1)}% concluído`, classe: 'bg-emerald-50', texto: 'text-emerald-800' },
+  { rotulo: 'Lidos', valor: m.value.lidos, detalhe: `${m.value.percentualConclusao.toFixed(1).replace('.', ',')}% concluído`, classe: 'bg-emerald-50', texto: 'text-emerald-800' },
   { rotulo: 'Pendentes', valor: m.value.pendentes, detalhe: faltam.value > 0 ? `faltam ${faltam.value.toLocaleString('pt-BR')} para a meta` : 'dentro da meta', classe: 'bg-amber-50', texto: 'text-amber-800' },
   { rotulo: 'Com problema', valor: problemas.value, detalhe: 'sem estoque ou fora do local', classe: problemas.value ? 'bg-red-50' : 'bg-slate-50', texto: problemas.value ? 'text-red-700' : 'text-slate-900' },
   ...(ehEtiqueta.value ? [{ rotulo: 'Desatualizados', valor: desatualizados.value, detalhe: 'etiquetas a corrigir', classe: 'bg-yellow-50', texto: 'text-yellow-800' }] : [])
@@ -65,7 +65,7 @@ const fonteSetor = computed(() => Math.max(13, Math.min(21, Math.round(linhaSeto
 const cardsImagem = computed(() => cards.value.map((c, i) => ({
   ...c,
   // Os três primeiros cards são mais estreitos: textos curtos para não cortar.
-  detalhe: c.rotulo === 'Pendentes' ? (faltam.value > 0 ? `faltam ${faltam.value.toLocaleString('pt-BR')} p/ meta` : 'dentro da meta') : c.rotulo === 'Lidos' ? `${m.value.percentualConclusao.toFixed(1)}% concluído` : c.detalhe,
+  detalhe: c.rotulo === 'Pendentes' ? (faltam.value > 0 ? `faltam ${faltam.value.toLocaleString('pt-BR')} p/ meta` : 'dentro da meta') : c.rotulo === 'Lidos' ? `${m.value.percentualConclusao.toFixed(1).replace('.', ',')}% concluído` : c.detalhe,
   coluna: cards.value.length === 5 ? (i < 3 ? 'col-span-2' : 'col-span-3') : 'col-span-3'
 })))
 
@@ -204,7 +204,7 @@ const corClassificacao = c => ({ Excelente: 'bg-emerald-50 text-emerald-700', Bo
           <p class="text-sm text-blue-100">{{ auditoria.status === 'fechada' ? 'Fechada' : 'Em andamento' }} · #{{ auditoria.id }}</p>
         </div>
         <div class="text-left sm:text-right">
-          <p class="text-4xl font-black tracking-tight">{{ m.percentualPendente.toFixed(2) }}%</p>
+          <p class="text-4xl font-black tracking-tight">{{ m.percentualPendente.toFixed(2).replace('.', ',') }}%</p>
           <p class="text-sm text-blue-100">pendente</p>
           <span class="mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold" :class="naMeta ? 'bg-emerald-400/20 text-emerald-100' : 'bg-red-400/25 text-red-100'">
             <i :class="naMeta ? 'fas fa-check' : 'fas fa-xmark'"></i>{{ naMeta ? 'Dentro da meta' : 'Fora da meta' }} ({{ META }}%)
@@ -252,7 +252,7 @@ const corClassificacao = c => ({ Excelente: 'bg-emerald-50 text-emerald-700', Bo
                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-amber-700">{{ (s.pendentes || 0).toLocaleString('pt-BR') }}</td>
                 <td class="px-4 py-2.5 text-right tabular-nums text-slate-600">{{ (s.comProblema || 0).toLocaleString('pt-BR') }}</td>
                 <td v-if="ehEtiqueta" class="px-4 py-2.5 text-right tabular-nums text-slate-600">{{ (s.desatualizados || 0).toLocaleString('pt-BR') }}</td>
-                <td class="px-4 py-2.5 text-right tabular-nums text-base font-bold" :class="s.percentualPendente > META ? 'text-red-700' : 'text-emerald-700'">{{ s.percentualPendente.toFixed(2) }}%</td>
+                <td class="px-4 py-2.5 text-right tabular-nums text-base font-bold" :class="s.percentualPendente > META ? 'text-red-700' : 'text-emerald-700'">{{ s.percentualPendente.toFixed(2).replace('.', ',') }}%</td>
                 <td class="px-4 py-2.5 text-center"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="corClassificacao(s.classificacao)">{{ s.classificacao }}</span></td>
               </tr>
             </tbody>
@@ -270,7 +270,7 @@ const corClassificacao = c => ({ Excelente: 'bg-emerald-50 text-emerald-700', Bo
               <span class="inline-flex size-7 items-center justify-center rounded-lg text-xs font-bold" :class="i < 3 ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'">{{ i + 1 }}</span>
               <span class="truncate text-sm font-semibold text-slate-800" :title="l.nome">{{ l.nome }}</span>
               <span class="h-4 rounded-full bg-slate-100"><span class="block h-full rounded-full bg-amber-500" :style="{ width: `${(l.pendentes / maiorLocal) * 100}%` }"></span></span>
-              <span class="w-28 text-right text-sm"><b class="text-slate-900">{{ l.pendentes }}</b> <span class="text-xs text-slate-500">pend. · {{ l.percentualPendente.toFixed(1) }}%</span></span>
+              <span class="w-28 text-right text-sm"><b class="text-slate-900">{{ l.pendentes }}</b> <span class="text-xs text-slate-500">pend. · {{ l.percentualPendente.toFixed(1).replace('.', ',') }}%</span></span>
             </li>
           </ol>
         </section>
@@ -300,7 +300,7 @@ const corClassificacao = c => ({ Excelente: 'bg-emerald-50 text-emerald-700', Bo
         <div class="grid h-[270px] shrink-0 grid-cols-[430px_1fr] gap-5">
           <div class="flex flex-col justify-center rounded-[28px] bg-blue-700 px-8 text-white">
             <p class="text-[24px] font-semibold text-blue-100">% pendente</p>
-            <p class="font-black leading-[1.05] tracking-tight" :style="{ fontSize: `${m.percentualPendente >= 10 ? 92 : 108}px` }">{{ m.percentualPendente.toFixed(2) }}%</p>
+            <p class="font-black leading-[1.05] tracking-tight" :style="{ fontSize: `${m.percentualPendente >= 10 ? 92 : 108}px` }">{{ m.percentualPendente.toFixed(2).replace('.', ',') }}%</p>
             <p class="mt-2 inline-flex w-fit items-center gap-2 rounded-full px-4 py-1 text-[20px] font-bold" :class="naMeta ? 'bg-emerald-400/25 text-emerald-50' : 'bg-red-400/30 text-red-50'">
               <i :class="naMeta ? 'fas fa-check' : 'fas fa-xmark'"></i>{{ naMeta ? 'Dentro da meta' : 'Fora da meta' }} ({{ META }}%)
             </p>
@@ -333,7 +333,7 @@ const corClassificacao = c => ({ Excelente: 'bg-emerald-50 text-emerald-700', Bo
                 <tr v-for="s in setoresOrdenados" :key="s.nome" class="border-t border-slate-100" :style="{ height: `${linhaSetor}px`, fontSize: `${fonteSetor}px` }">
                   <td class="pr-2 font-semibold leading-[1.1]"><span :class="setoresOrdenados.length <= 14 ? 'line-clamp-2' : 'block truncate'">{{ s.nome }}</span></td>
                   <td class="text-right font-bold text-amber-700">{{ s.pendentes }}</td>
-                  <td class="text-right font-black" :class="s.percentualPendente > META ? 'text-red-700' : 'text-emerald-700'">{{ s.percentualPendente.toFixed(2) }}%</td>
+                  <td class="text-right font-black" :class="s.percentualPendente > META ? 'text-red-700' : 'text-emerald-700'">{{ s.percentualPendente.toFixed(2).replace('.', ',') }}%</td>
                 </tr>
               </tbody>
             </table>
@@ -348,7 +348,7 @@ const corClassificacao = c => ({ Excelente: 'bg-emerald-50 text-emerald-700', Bo
                 <div class="min-w-0 flex-1">
                   <div class="flex items-baseline justify-between gap-3">
                     <span class="truncate text-[19px] font-bold">{{ l.nome }}</span>
-                    <span class="shrink-0 text-[19px] font-black">{{ l.pendentes }} <span class="text-[14px] font-semibold text-slate-500">· {{ l.percentualPendente.toFixed(1) }}%</span></span>
+                    <span class="shrink-0 text-[19px] font-black">{{ l.pendentes }} <span class="text-[14px] font-semibold text-slate-500">· {{ l.percentualPendente.toFixed(1).replace('.', ',') }}%</span></span>
                   </div>
                   <div class="mt-1 h-2.5 rounded-full bg-slate-100"><div class="h-full rounded-full bg-amber-500" :style="{ width: `${(l.pendentes / maiorLocal) * 100}%` }"></div></div>
                 </div>

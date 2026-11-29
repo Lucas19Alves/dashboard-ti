@@ -577,8 +577,8 @@ const COLUNAS_HISTORICO = [
   { chave: 'mes', titulo: 'Mês', tipo: 'categoria', ordenavel: false },
   { chave: 'status', titulo: 'Situação', tipo: 'categoria', rapido: true },
   { chave: 'meta', titulo: 'Meta', tipo: 'categoria', rapido: true },
-  { chave: 'pendente', titulo: '% pendente', tipo: 'numero', formato: v => `${v.toFixed(2)}%` },
-  { chave: 'conclusao', titulo: '% conclusão', tipo: 'numero', formato: v => `${v.toFixed(2)}%` },
+  { chave: 'pendente', titulo: '% pendente', tipo: 'numero', formato: v => `${v.toFixed(2).replace('.', ',')}%` },
+  { chave: 'conclusao', titulo: '% conclusão', tipo: 'numero', formato: v => `${v.toFixed(2).replace('.', ',')}%` },
   { chave: 'pendentes', titulo: 'Pendentes', tipo: 'numero' },
   { chave: 'total', titulo: 'SKU', tipo: 'numero' }
 ]
@@ -774,7 +774,7 @@ const acoesDaAuditoria = a => [
               <template v-for="tipo in ['Etiqueta', 'Presença', 'Ruptura']" :key="tipo + d.data">
                 <div v-if="auditoriasPorDiaTipo[d.data][tipo]?.length" class="flex items-center gap-1">
                   <span class="font-semibold">{{ tipo }}</span>
-                  <span>· {{ getMetricasCard(auditoriasPorDiaTipo[d.data][tipo][0]).percentualPendente.toFixed(2) }}% pendente</span>
+                  <span>· {{ getMetricasCard(auditoriasPorDiaTipo[d.data][tipo][0]).percentualPendente.toFixed(2).replace('.', ',') }}% pendente</span>
                 </div>
               </template>
             </div>
@@ -1023,7 +1023,7 @@ const acoesDaAuditoria = a => [
                   </div>
                 </div>
                 <div class="w-20 shrink-0 text-right">
-                  <p class="text-sm font-bold" :class="l.pendente <= META ? 'text-emerald-700' : 'text-red-700'">{{ l.pendente.toFixed(2) }}%</p>
+                  <p class="text-sm font-bold" :class="l.pendente <= META ? 'text-emerald-700' : 'text-red-700'">{{ l.pendente.toFixed(2).replace('.', ',') }}%</p>
                   <p class="text-[0.6875rem] text-slate-500">pendente</p>
                 </div>
                 <div class="hidden w-28 shrink-0 text-right lg:block">

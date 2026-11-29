@@ -237,14 +237,14 @@ export const gerarInsights = ({ resumo, resumoAnterior, meses, tipos, setores })
     insights.push({
       tom: dPend < 0 ? 'bom' : 'ruim',
       icone: dPend < 0 ? 'fas fa-circle-arrow-down' : 'fas fa-circle-arrow-up',
-      texto: `% pendente médio ${dPend < 0 ? 'caiu' : 'subiu'} ${Math.abs(dPend).toFixed(1)} p.p. em relação ao período anterior.`
+      texto: `% pendente médio ${dPend < 0 ? 'caiu' : 'subiu'} ${Math.abs(dPend).toFixed(1).replace('.', ',')} p.p. em relação ao período anterior.`
     })
   }
 
   const comMedia = meses.filter(m => m.mediaPendente !== null)
   if (comMedia.length >= 2) {
     const melhor = comMedia.reduce((a, b) => (b.mediaPendente < a.mediaPendente ? b : a))
-    insights.push({ tom: 'neutro', icone: 'fas fa-trophy', texto: `Melhor mês: ${melhor.rotulo}, com ${melhor.mediaPendente.toFixed(1)}% pendente em média.` })
+    insights.push({ tom: 'neutro', icone: 'fas fa-trophy', texto: `Melhor mês: ${melhor.rotulo}, com ${melhor.mediaPendente.toFixed(1).replace('.', ',')}% pendente em média.` })
   }
 
   const piorTipo = tipos.filter(x => x.taxaMeta !== null).sort((a, b) => a.taxaMeta - b.taxaMeta)[0]

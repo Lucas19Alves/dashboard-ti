@@ -2,6 +2,7 @@ import { codigoDoItem, itemPendente, localDoItem, produtoDoItem, setorDoItem, us
 import { isItemLido } from './itemLido'
 import { analisarSinaisAuditoria, momentoLeitura } from './sinaisAuditoria'
 import { tempoAtivoMs } from './historicoAuditorias'
+import { chaveUsuario } from '../colaboradores/usuario'
 
 // Aba "Atenção" da auditoria: colaboradores com padrões de leitura que pedem conferência.
 // Junta os sinais de comportamento das leituras (sinaisAuditoria.js) e duas checagens que comparam
@@ -24,7 +25,7 @@ export const rotuloNivel = n => NIVEIS.find(x => x.nivel === n)?.rotulo || '—'
 const dia = v => String(v || '').slice(0, 10)
 const limitar = n => Math.max(1, Math.min(4, n))
 const pct = v => `${(v * 100).toFixed(1).replace('.', ',')}%`
-export const chaveUsuario = u => String(u || '').trim().toLowerCase()
+export { chaveUsuario }
 
 // Sinais de comportamento que dizem respeito a uma pessoa (os de planilha e de estoque ficam de fora).
 export const TIPOS_DE_COLABORADOR = new Set(['locais', 'ritmo', 'retomada', 'historico', 'excecoes', 'concentracao', 'raros', 'naoConfirmadas', 'foraDoPadrao'])

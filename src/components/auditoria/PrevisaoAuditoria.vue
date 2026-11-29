@@ -15,7 +15,7 @@ const fmt = n => Math.round(n || 0).toLocaleString('pt-BR')
 const estado = computed(() => ({
   naMeta: { titulo: 'Dentro da meta', texto: 'O pendente já está dentro da meta.', classe: 'bg-emerald-50 text-emerald-800 ring-emerald-200', icone: 'fa-circle-check' },
   noPrazo: { titulo: 'Deve bater a meta', texto: `No ritmo atual, a meta é atingida por volta das ${p.value?.instanteMeta ? horaDe(p.value.instanteMeta) : '—'}.`, classe: 'bg-blue-50 text-blue-800 ring-blue-200', icone: 'fa-flag-checkered' },
-  atrasada: { titulo: 'Não bate a meta no ritmo atual', texto: `Previsão às ${props.fim}: ${p.value?.percentualPrevisto.toFixed(2)}% pendente. Meta só por volta das ${p.value?.instanteMeta ? horaDe(p.value.instanteMeta) : '—'}.`, classe: 'bg-red-50 text-red-800 ring-red-200', icone: 'fa-triangle-exclamation' },
+  atrasada: { titulo: 'Não bate a meta no ritmo atual', texto: `Previsão às ${props.fim}: ${p.value?.percentualPrevisto.toFixed(2).replace('.', ',')}% pendente. Meta só por volta das ${p.value?.instanteMeta ? horaDe(p.value.instanteMeta) : '—'}.`, classe: 'bg-red-50 text-red-800 ring-red-200', icone: 'fa-triangle-exclamation' },
   parada: { titulo: 'Sem leituras na última hora', texto: 'Não há ritmo recente para projetar o fechamento.', classe: 'bg-slate-100 text-slate-700 ring-slate-200', icone: 'fa-pause' }
 })[p.value?.situacao] || null)
 
@@ -26,7 +26,7 @@ const indicadores = computed(() => {
     { rotulo: 'Última leitura', valor: horaDe(x.ultima), detalhe: `${x.horasRestantes.toFixed(1).replace('.', ',')}h até ${props.fim}` },
     { rotulo: 'Ritmo atual', valor: `${fmt(x.ritmo)}/h`, detalhe: `${x.pessoasAtivas} pessoa(s) na última hora` },
     { rotulo: 'Faltam para a meta', valor: fmt(x.faltam), detalhe: `até ${fmt(x.permitido)} pendentes (${x.meta}%)` },
-    { rotulo: `Previsão às ${props.fim}`, valor: `${x.percentualPrevisto.toFixed(2)}%`, detalhe: `${fmt(x.pendentesPrevistos)} pendentes`, alerta: x.percentualPrevisto > x.meta },
+    { rotulo: `Previsão às ${props.fim}`, valor: `${x.percentualPrevisto.toFixed(2).replace('.', ',')}%`, detalhe: `${fmt(x.pendentesPrevistos)} pendentes`, alerta: x.percentualPrevisto > x.meta },
     { rotulo: 'Ritmo necessário', valor: Number.isFinite(x.ritmoNecessario) ? `${fmt(x.ritmoNecessario)}/h` : '—', detalhe: x.faltam ? 'para bater a meta no horário' : 'meta já atingida' },
     { rotulo: 'Pessoas necessárias', valor: x.pessoasNecessarias === null ? '—' : String(x.pessoasNecessarias), detalhe: x.ritmoPorPessoa ? `${fmt(x.ritmoPorPessoa)}/h por pessoa` : 'sem ritmo por pessoa', alerta: x.pessoasNecessarias > x.pessoasAtivas }
   ]

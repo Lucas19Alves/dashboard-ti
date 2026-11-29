@@ -66,15 +66,15 @@ const progressoMeta = computed(() => {
           :class="comparacao.diferencaPendente <= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
         >
           <i :class="comparacao.diferencaPendente <= 0 ? 'fas fa-arrow-down' : 'fas fa-arrow-up'"></i>
-          {{ Math.abs(comparacao.diferencaPendente).toFixed(2) }} p.p.
+          {{ Math.abs(comparacao.diferencaPendente).toFixed(2).replace('.', ',') }} p.p.
         </span>
       </div>
 
       <p v-if="!comparacao" class="mt-3 text-sm text-slate-500">Sem auditoria anterior deste tipo para comparar.</p>
       <template v-else>
         <p class="mt-2 text-sm text-slate-700">
-          Pendente foi de <b>{{ comparacao.anterior.percentualPendente.toFixed(2) }}%</b> para
-          <b :class="comparacao.diferencaPendente <= 0 ? 'text-emerald-700' : 'text-red-700'">{{ comparacao.atual.percentualPendente.toFixed(2) }}%</b>
+          Pendente foi de <b>{{ comparacao.anterior.percentualPendente.toFixed(2).replace('.', ',') }}%</b> para
+          <b :class="comparacao.diferencaPendente <= 0 ? 'text-emerald-700' : 'text-red-700'">{{ comparacao.atual.percentualPendente.toFixed(2).replace('.', ',') }}%</b>
           ({{ comparacao.diferencaPendentes > 0 ? '+' : '' }}{{ comparacao.diferencaPendentes }} itens).
         </p>
         <div class="mt-3 grid grid-cols-2 gap-3 text-xs">
@@ -83,7 +83,7 @@ const progressoMeta = computed(() => {
             <p v-if="!comparacao.pioraram.length" class="text-slate-400">Nenhum</p>
             <p v-for="s in comparacao.pioraram.slice(0, 3)" :key="s.setor" class="flex justify-between gap-2">
               <span class="truncate text-slate-700" :title="s.setor">{{ s.setor }}</span>
-              <span class="shrink-0 font-semibold text-red-700">+{{ s.diferenca.toFixed(1) }}</span>
+              <span class="shrink-0 font-semibold text-red-700">+{{ s.diferenca.toFixed(1).replace('.', ',') }}</span>
             </p>
           </div>
           <div>
@@ -91,7 +91,7 @@ const progressoMeta = computed(() => {
             <p v-if="!comparacao.melhoraram.length" class="text-slate-400">Nenhum</p>
             <p v-for="s in comparacao.melhoraram.slice(0, 3)" :key="s.setor" class="flex justify-between gap-2">
               <span class="truncate text-slate-700" :title="s.setor">{{ s.setor }}</span>
-              <span class="shrink-0 font-semibold text-emerald-700">{{ s.diferenca.toFixed(1) }}</span>
+              <span class="shrink-0 font-semibold text-emerald-700">{{ s.diferenca.toFixed(1).replace('.', ',') }}</span>
             </p>
           </div>
         </div>

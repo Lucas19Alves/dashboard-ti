@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { custosDosProdutos, dataDaPlanilha, fotoDoEstoque, giroDosItens, projetar, resumoDaFoto, serieDoHistorico, vendaEstimada } from './historicoEstoque'
+import { custosDosProdutos, juntarCustos, dataDaPlanilha, fotoDoEstoque, giroDosItens, projetar, resumoDaFoto, serieDoHistorico, vendaEstimada } from './historicoEstoque'
 
 const foto = (data, itens) => ({ id: data, data, itens })
 
@@ -57,12 +57,17 @@ describe('histórico do estoque', () => {
 })
 
 describe('custo dos produtos', () => {
-  const indice = { itens: new Map([['1343414', { codigo: '1343414', custoUnitario: 4176 }], ['9', { codigo: '9', custoUnitario: 3 }]]) }
+  const indice = { itens: new Map([['7000123', { codigo: '7000123', custoUnitario: 4176 }], ['9', { codigo: '9', custoUnitario: 3 }]]) }
   it('com o cadastro do RUB, vale o custo dele e a estimativa das auditorias não entra', () => {
-    const r = custosDosProdutos({ indice, listasRub: [[{ CODIGO: '1343414', CUSTO: '44.680200' }], [{ CODIGO: '1343414', CUSTO: '99' }]] })
+    const r = custosDosProdutos({ indice, listasRub: [[{ CODIGO: '7000123', CUSTO: '44.680200' }], [{ CODIGO: '7000123', CUSTO: '99' }]] })
     expect(r.origem).toBe('rub')
-    expect(r.custos.get('1343414')).toBeCloseTo(44.6802, 4)
+    expect(r.custos.get('7000123')).toBeCloseTo(44.6802, 4)
     expect(r.custos.has('9')).toBe(false)
+  })
+  it('quem zerou o estoque fica com o último custo conhecido do RUB', () => {
+    const anteriores = [{ CODIGO: '1', CUSTO: 2 }, { CODIGO: '2', CUSTO: 5 }]
+    expect(juntarCustos([{ CODIGO: '1', CUSTO: 3 }], anteriores)).toEqual([{ CODIGO: '1', CUSTO: 3 }, { CODIGO: '2', CUSTO: 5 }])
+    expect(juntarCustos([], anteriores)).toBe(anteriores)
   })
   it('sem RUB, fica a estimativa das auditorias', () => {
     const r = custosDosProdutos({ indice, listasRub: [[], []] })

@@ -22,7 +22,7 @@ describe('saudeDados', () => {
 
   it('formata bytes', () => {
     expect(formatarBytes(512)).toBe('512 B')
-    expect(formatarBytes(2048)).toBe('2.0 KB')
-    expect(formatarBytes(5 * 1024 ** 2)).toBe('5.0 MB')
+    expect(formatarBytes(2048)).toBe('2,0 KB')
+    expect(formatarBytes(5 * 1024 ** 2)).toBe('5,0 MB')
   })
 })

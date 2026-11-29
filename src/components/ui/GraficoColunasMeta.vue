@@ -20,7 +20,7 @@ const maximo = computed(() => {
 const altura = valor => `${Math.max(0, Math.min(100, (valor / maximo.value) * 100))}%`
 const grade = computed(() => [maximo.value, maximo.value / 2, 0])
 const ultimoIndice = computed(() => props.pontos.length - 1)
-const formatar = v => `${v.toFixed(1)}${props.sufixo}`
+const formatar = v => `${v.toFixed(1).replace('.', ',')}${props.sufixo}`
 </script>
 
 <template>
@@ -29,12 +29,12 @@ const formatar = v => `${v.toFixed(1)}${props.sufixo}`
       <!-- Grade e eixo Y: cada linha tem altura 0 para ficar exatamente na altura do valor. -->
       <div class="pointer-events-none absolute inset-y-0 left-0 right-0">
         <div v-for="g in grade" :key="g" class="absolute left-0 right-0 flex h-0 items-center" :style="{ bottom: altura(g) }">
-          <span class="w-8 pr-1 text-right text-[0.625rem] leading-none text-slate-400">{{ g }}{{ sufixo }}</span>
+          <span class="w-8 pr-1 text-right text-[0.625rem] leading-none text-slate-400">{{ String(g).replace('.', ',') }}{{ sufixo }}</span>
           <span class="h-px flex-1 bg-slate-100"></span>
         </div>
         <div class="absolute left-9 right-0 flex h-0 items-center" :style="{ bottom: altura(meta) }">
           <span class="h-0 flex-1 border-t border-dashed border-slate-400"></span>
-          <span class="ml-1 rounded bg-white px-1 text-[0.625rem] font-semibold leading-none text-slate-500">meta {{ meta }}{{ sufixo }}</span>
+          <span class="ml-1 rounded bg-white px-1 text-[0.625rem] font-semibold leading-none text-slate-500">meta {{ String(meta).replace('.', ',') }}{{ sufixo }}</span>
         </div>
       </div>
 

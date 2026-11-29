@@ -187,7 +187,7 @@ const classeFace = (area, face) => classeDados(area?.faces?.[face])
 const valorTexto = (d) => {
   if (!d?.total) return ''
   if (pinturaAtiva.value) return pinturaAtiva.value.texto(d)
-  if (modo.value === 'pendente') return `${percentualPendente(d).toFixed(1)}%`
+  if (modo.value === 'pendente') return `${percentualPendente(d).toFixed(1).replace('.', ',')}%`
   return String(leiturasDe(d) || '')
 }
 watch(modo, v => { if (v === 'usuario' && !usuarioFoco.value) usuarioFoco.value = usuarios.value[0]?.nome || '' })
@@ -365,7 +365,7 @@ const tamanhoFonte = computed(() => Math.max(9, Math.min(15, celula.value * 0.6)
           </p>
           <div class="mt-2 flex flex-wrap gap-1.5">
             <button v-for="o in outros" :key="o.bloco" type="button" class="rounded-lg bg-white px-2 py-1 text-xs font-semibold shadow-sm hover:ring-2 hover:ring-blue-300" :title="editando ? 'Adicionar ao mapa' : ''" @click="editando ? adicionarAoMapa(o.bloco) : (selecionado = o.bloco)">
-              <i v-if="editando" class="fas fa-plus mr-1 text-[0.625rem] text-blue-600"></i>{{ o.bloco }} <span :class="percentualPendente(o) > META ? 'text-red-700' : 'text-slate-500'">{{ percentualPendente(o).toFixed(1) }}%</span>
+              <i v-if="editando" class="fas fa-plus mr-1 text-[0.625rem] text-blue-600"></i>{{ o.bloco }} <span :class="percentualPendente(o) > META ? 'text-red-700' : 'text-slate-500'">{{ percentualPendente(o).toFixed(1).replace('.', ',') }}%</span>
             </button>
           </div>
         </div>
@@ -390,7 +390,7 @@ const tamanhoFonte = computed(() => Math.max(9, Math.min(15, celula.value * 0.6)
             <div class="rounded-xl bg-slate-50 py-2"><p class="text-lg font-black">{{ areaSelecionada.lidos }}</p><p class="text-[0.625rem] text-slate-500">{{ textos.lidos }}</p></div>
             <div class="rounded-xl bg-amber-50 py-2"><p class="text-lg font-black text-amber-800">{{ areaSelecionada.pendentes }}</p><p class="text-[0.625rem] text-amber-700">{{ textos.pendentes }}</p></div>
             <div class="rounded-xl py-2" :class="percentualPendente(areaSelecionada) > META ? 'bg-red-50' : 'bg-emerald-50'">
-              <p class="text-lg font-black" :class="percentualPendente(areaSelecionada) > META ? 'text-red-700' : 'text-emerald-700'">{{ percentualPendente(areaSelecionada).toFixed(1) }}%</p>
+              <p class="text-lg font-black" :class="percentualPendente(areaSelecionada) > META ? 'text-red-700' : 'text-emerald-700'">{{ percentualPendente(areaSelecionada).toFixed(1).replace('.', ',') }}%</p>
               <p class="text-[0.625rem] text-slate-500">{{ textos.curto }}</p>
             </div>
           </div>
@@ -411,7 +411,7 @@ const tamanhoFonte = computed(() => Math.max(9, Math.min(15, celula.value * 0.6)
                 <td class="py-1.5 font-bold">{{ areaSelecionada.bloco }}{{ f }}</td>
                 <td class="text-right">{{ areaSelecionada.faces[f]?.lidos ?? '—' }}</td>
                 <td class="text-right text-amber-700">{{ areaSelecionada.faces[f]?.pendentes ?? '—' }}</td>
-                <td class="text-right font-bold" :class="percentualPendente(areaSelecionada.faces[f]) > META ? 'text-red-700' : 'text-emerald-700'">{{ areaSelecionada.faces[f] ? percentualPendente(areaSelecionada.faces[f]).toFixed(1) + '%' : '—' }}</td>
+                <td class="text-right font-bold" :class="percentualPendente(areaSelecionada.faces[f]) > META ? 'text-red-700' : 'text-emerald-700'">{{ areaSelecionada.faces[f] ? percentualPendente(areaSelecionada.faces[f]).toFixed(1).replace('.', ',') + '%' : '—' }}</td>
               </tr>
             </tbody>
           </table>
@@ -459,7 +459,7 @@ const tamanhoFonte = computed(() => Math.max(9, Math.min(15, celula.value * 0.6)
                   <span class="block truncate text-sm font-semibold text-slate-800">{{ titulo(a) }}</span>
                   <span class="block text-xs text-slate-500">{{ a.pendentes }} {{ textos.pendentes }} de {{ a.total }}</span>
                 </span>
-                <span class="text-sm font-black" :class="percentualPendente(a) > META ? 'text-red-700' : 'text-emerald-700'">{{ percentualPendente(a).toFixed(1) }}%</span>
+                <span class="text-sm font-black" :class="percentualPendente(a) > META ? 'text-red-700' : 'text-emerald-700'">{{ percentualPendente(a).toFixed(1).replace('.', ',') }}%</span>
               </button>
             </li>
           </ul>
@@ -501,7 +501,7 @@ const tamanhoFonte = computed(() => Math.max(9, Math.min(15, celula.value * 0.6)
       >
         <b>{{ titulo(areaDica) }}</b><br>
         <template v-if="pinturaAtiva?.dica">{{ pinturaAtiva.dica(areaDica) }}</template>
-        <template v-else>{{ percentualPendente(areaDica).toFixed(1) }}% {{ textos.curto }} · {{ areaDica.pendentes }} {{ textos.pendentes }} · {{ areaDica.lidos }} {{ textos.lidos }}</template>
+        <template v-else>{{ percentualPendente(areaDica).toFixed(1).replace('.', ',') }}% {{ textos.curto }} · {{ areaDica.pendentes }} {{ textos.pendentes }} · {{ areaDica.lidos }} {{ textos.lidos }}</template>
       </div>
     </Teleport>
   </div>

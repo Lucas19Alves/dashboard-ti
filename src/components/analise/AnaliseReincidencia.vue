@@ -76,7 +76,7 @@ const COLUNAS_LOCAIS = [
   { chave: 'auditorias', titulo: 'Auditorias', tipo: 'numero', oculta: true },
   { chave: 'taxaFora', titulo: '% fora', tipo: 'numero', formato: v => `${v.toFixed(0)}%` },
   { chave: 'sequencia', titulo: 'Seguidas', tipo: 'numero' },
-  { chave: 'percMedio', titulo: '% pendente médio', tipo: 'numero', formato: v => `${v.toFixed(2)}%` },
+  { chave: 'percMedio', titulo: '% pendente médio', tipo: 'numero', formato: v => `${v.toFixed(2).replace('.', ',')}%` },
   { chave: 'historico', titulo: 'Histórico', tipo: 'texto', ordenavel: false, filtravel: false, busca: false, valor: () => '' },
   { chave: 'ultimaData', titulo: 'Última', tipo: 'data' }
 ]
@@ -151,7 +151,7 @@ const facetasProdutos = [{ chave: 'setor', titulo: 'Setor' }, { chave: 'vezes', 
                   <span class="w-12 shrink-0 text-right font-bold tabular-nums" :class="l.foraMeta ? 'text-red-700' : 'text-emerald-700'">{{ l.foraMeta }}/{{ l.auditorias }}</span>
                 </div>
                 <div class="mt-1 flex gap-0.5" :aria-label="`Histórico de ${l.local}`">
-                  <span v-for="(h, i) in l.historico" :key="i" class="h-2.5 flex-1 rounded-sm" :class="h.fora ? 'bg-red-500' : 'bg-emerald-400'" :title="`${formatarDataBR(h.data)}: ${h.perc.toFixed(1)}%`"></span>
+                  <span v-for="(h, i) in l.historico" :key="i" class="h-2.5 flex-1 rounded-sm" :class="h.fora ? 'bg-red-500' : 'bg-emerald-400'" :title="`${formatarDataBR(h.data)}: ${h.perc.toFixed(1).replace('.', ',')}%`"></span>
                 </div>
               </li>
             </ul>
@@ -177,7 +177,7 @@ const facetasProdutos = [{ chave: 'setor', titulo: 'Setor' }, { chave: 'vezes', 
           <template #celula-sequencia="{ item: l }"><span class="rounded-full px-2 py-0.5 text-xs font-bold" :class="l.sequencia >= 3 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'">{{ l.sequencia }}</span></template>
           <template #celula-historico="{ item: l }">
             <div class="flex gap-0.5" :aria-label="`Histórico de ${l.local}`">
-              <span v-for="(h, i) in l.historico" :key="i" class="h-4 w-2 rounded-sm" :class="h.fora ? 'bg-red-500' : 'bg-emerald-400'" :title="`${formatarDataBR(h.data)}: ${h.perc.toFixed(1)}%`"></span>
+              <span v-for="(h, i) in l.historico" :key="i" class="h-4 w-2 rounded-sm" :class="h.fora ? 'bg-red-500' : 'bg-emerald-400'" :title="`${formatarDataBR(h.data)}: ${h.perc.toFixed(1).replace('.', ',')}%`"></span>
             </div>
           </template>
         </UiTabela>

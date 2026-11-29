@@ -5,6 +5,7 @@ import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { useRubStore } from '../stores/rubStore'
+import { juntarCustos } from '../utils/estoque/historicoEstoque'
 import { CANAL_PAINEL, MSG, PARAMETRO_RECEBER, VERSAO_PROTOCOLO, numeroDaLoja, origemRubValida } from './protocolo'
 import { agruparAuditoriasRub, configColeta, etapasDaColeta, planejarPedido, resumoTexto } from './planejamento'
 import {
@@ -182,6 +183,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
         const novos = new Set((item.codigos || []).map(String))
         linhas = [...rub.lista('validadeLotes').filter(l => !novos.has(String(l.CODIGO))), ...linhas]
       }
+      if (item.lista === 'custos') linhas = juntarCustos(linhas, rub.lista('custos'))
       // Veio igual ao que já está guardado: não grava nem recalcula o painel, só confirma a hora.
       const assinatura = resumoTexto(JSON.stringify(linhas))
       if (rub.listas[item.lista]?.assinatura === assinatura) await rub.confirmarLista(item.lista)
