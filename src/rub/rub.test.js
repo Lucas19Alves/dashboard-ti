@@ -87,6 +87,10 @@ describe('auditorias do RUB agrupadas por dia', () => {
     const dias = planejarPedido({ grupos, agora, estado: { assinaturas } }).itens.filter(i => i.tipo === 'itens').map(i => i.dia)
     expect(dias).toEqual(grupos.filter(g => !g.encerrada).map(g => g.dia).sort())
     expect(dias).toContain('2026-11-26')
+    // Encerrada no RUB, mas ainda aberta no painel: também busca
+    const encerrado = grupos.find(g => g.encerrada)
+    const comPainel = planejarPedido({ grupos, agora, estado: { assinaturas }, abertasNoPainel: [encerrado.chave] }).itens.filter(i => i.tipo === 'itens').map(i => i.dia)
+    expect(comPainel).toContain(encerrado.dia)
   })
 })
 

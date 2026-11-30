@@ -158,14 +158,16 @@ export const precisaAtualizar = (quando, horas, agora = new Date()) => {
 // codigosValidade: produtos da lista de validades guardada; o coletor lê os lotes de cada um.
 // codigosComLotes: produtos que já têm os lotes guardados (entre as leituras completas, só os outros).
 // movimentacoesConhecidas: requisições já guardadas e finalizadas (o coletor só lê os produtos das outras).
-export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [], codigosComLotes = [], movimentacoesConhecidas = [] } = {}) => {
+// abertasNoPainel: chaves (programa|dia) de auditorias que ainda estão abertas no painel.
+export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [], codigosComLotes = [], movimentacoesConhecidas = [], abertasNoPainel = [] } = {}) => {
+  const abertasPainel = new Set(abertasNoPainel)
   const assinaturas = estado.assinaturas || {}
   const ultimas = estado.ultimas || {}
   // Mais antigo primeiro: a ruptura usa os locais da presença anterior.
   const auditorias = grupos
-    // Dia com auditoria ainda aberta no RUB: busca em todo ciclo (as leituras avançam sem que os números da
-    // lista de auditorias mudem). A assinatura só poupa os dias já encerrados que não mudaram.
-    .filter(g => !g.encerrada || assinaturas[g.chave] !== g.assinatura)
+    // Auditoria aberta (no RUB ou ainda aberta no painel): busca em toda atualização (as leituras avançam sem
+    // que os números da lista de auditorias mudem). A assinatura só poupa os dias encerrados nos dois lados.
+    .filter(g => !g.encerrada || abertasPainel.has(g.chave) || assinaturas[g.chave] !== g.assinatura)
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.programa.localeCompare(b.programa))
     .map(g => ({ chave: `itens|${g.chave}`, tipo: 'itens', programa: g.programa, dia: g.dia, grupo: g.chave, esperado: itensEsperadosDoDia(g), rotulo: `Itens da auditoria de ${g.tipo} de ${dataBR(g.dia)}` }))
   const itens = [...auditorias]

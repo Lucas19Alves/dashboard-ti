@@ -322,7 +322,10 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       // Lotes de validade: os produtos da lista de validades guardada (a deste ciclo chega depois).
       const codigosValidade = [...new Set(vencimentos.itens.map(i => String(i._codigo ?? '').trim()).filter(Boolean))]
       const codigosComLotes = [...new Set(rub.lista('validadeLotes').map(l => String(l.CODIGO ?? '').trim()).filter(Boolean))]
-      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade, codigosComLotes, movimentacoesConhecidas: requisicoesFinalizadas(acompanhamento.baixas) })
+      // Auditorias ainda abertas no painel: o dia delas é buscado de novo mesmo que o RUB pareça igual.
+      const programaDoTipo = tipo => (tipo === 'Etiqueta' ? 'etiqueta' : 'presenca')
+      const abertasNoPainel = auditorias.auditorias.filter(a => !a.cancelamento && a.status !== 'fechada').map(a => `${programaDoTipo(a.tipo)}|${String(a.data).slice(0, 10)}`)
+      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade, codigosComLotes, movimentacoesConhecidas: requisicoesFinalizadas(acompanhamento.baixas), abertasNoPainel })
       itens = pedido.itens
       status = Object.fromEntries(itens.map(i => [i.chave, 'pendente']))
       fila = []
