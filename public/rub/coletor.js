@@ -6,7 +6,7 @@
 (function () {
   'use strict'
   // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
-  var PROTOCOLO = 7
+  var PROTOCOLO = 8
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
@@ -145,6 +145,8 @@
     var pd = acharPagina(prog.start, pagina)
     var columns = {}
     var campos = new Set(opcoes.extras || [])
+    // Tela aberta sem a definição desta página: vêm todos os campos (cortar deixaria só os extras).
+    var todos = opcoes.todosCampos || !pd
     ;((pd && pd.columnDefs) || []).forEach(function (c) { columns[c.fieldName] = true; campos.add(c.fieldName) })
     ;((pd && pd.keyFields) || []).forEach(function (c) { campos.add(c) })
     var od = prog.start.find(function (x) { return x.tipo === 'ORDER_DATA' && (x.uuid === 'ROOT' ? prog.raiz === pagina : x.uuid === pagina) })
@@ -152,7 +154,7 @@
     var pai = opcoes.pai ? Object.assign({}, opcoes.pai, { $LIST: [opcoes.pai] }) : {}
     var j = await req('program/' + prog.pid + '/' + encodeURIComponent(pagina) + '/data', { data: pai, rowCount: opcoes.limite || 100000, order: ordem, filterData: filterData, columns: columns })
     var ld = j.find(function (x) { return x.tipo === 'LIST_DATA' })
-    return ((ld && ld.rows) || []).map(function (r) { return limparLinha(r, opcoes.todosCampos ? null : campos) })
+    return ((ld && ld.rows) || []).map(function (r) { return limparLinha(r, todos ? null : campos) })
   }
   // Ação que gera planilha: o RUB devolve um link de uso único; baixa na memória (sem janela de download).
   async function gerarPlanilha (caminho, corpo) {
@@ -268,21 +270,39 @@
     if (extra) Object.keys(extra).forEach(function (k) { dados[k] = extra[k] })
     return gerarPlanilha('program/' + tela.pid + '/RELATORIO_AUDITORIA_ITEM/action/ACT_OKXLS', Object.assign({ data: dados }, corpoRelatorio(tela.raiz)))
   }
+  // Tela de auditorias pronta para o relatório: como na tela do RUB, a lista de auditorias é carregada antes
+  // de pedir o relatório. Sem ela, o RUB responde "this.lst is null" (o relatório usa a lista da tela).
+  async function prepararTela (ctx, tela) {
+    await listar(tela, tela.raiz, { filtros: [filtro('DATA_HORA_INI', 4, 3, dataBR(diasAtras(ctx.config.diasAuditorias)))], ordem: 'DATA_HORA_INI desc', limite: 500 })
+    return tela
+  }
+  async function telaPronta (ctx, prog) { return prepararTela(ctx, await abrir(PROGRAMAS_AUDITORIA[prog])) }
   // As telas do relatório ficam abertas no ciclo e servem a todos os dias; abertas uma de cada vez.
   async function telasDoRelatorio (ctx, prog) {
     ctx.telasRelatorio = ctx.telasRelatorio || {}
     if (!ctx.telasRelatorio[prog]) {
       ctx.telasRelatorio[prog] = (async function () {
         var telas = []
-        for (var k = 0; k < PARTES_AUDITORIA; k++) telas.push(await abrir(PROGRAMAS_AUDITORIA[prog]))
+        for (var k = 0; k < PARTES_AUDITORIA; k++) telas.push(await telaPronta(ctx, prog))
         return telas
       })()
+      // Se a abertura falhar, o próximo pedido tenta de novo (não guarda a falha).
+      ctx.telasRelatorio[prog].catch(function () { delete ctx.telasRelatorio[prog] })
     }
     return ctx.telasRelatorio[prog]
   }
   async function relatorioItens (ctx, prog, dia, esperado, avisar) {
     var telas = await telasDoRelatorio(ctx, prog)
-    var inteiro = async function () { var b = await planilhaDoDia(telas[0], dia); return b ? [b] : [] }
+    // Relatório inteiro; se a tela der erro no RUB, uma tela nova (aberta e com a lista carregada) tenta de novo.
+    var inteiro = async function () {
+      var b
+      try { b = await planilhaDoDia(telas[0], dia) } catch (e) {
+        if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e
+        if (avisar) avisar('O RUB recusou o relatório; tentando de novo numa tela nova…')
+        b = await planilhaDoDia(await telaPronta(ctx, prog), dia)
+      }
+      return b ? [b] : []
+    }
     if (!(esperado > 0) || typeof DecompressionStream === 'undefined') return inteiro()
     var d = await dialogoRelatorio(telas[0])
     if (!d.classes.length) return inteiro()
@@ -420,10 +440,10 @@
     rupturaExposicao: async function (ctx) { var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO'); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_CESTQ_DEP_SESTQ_AREA_DE_VENDA')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
     estoqueNegativo: async function (ctx) { var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO'); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 4, '0')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
     semVenda: async function (ctx) { var p = await programa(ctx, 'produtos', 'CORE_OP_PRODUTO'); return listar(p, p.raiz, { filtros: [FILTRO_ATIVO(), filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_ITENS_SEM_VENDA')], extras: CAMPOS_PRODUTO, limite: 20000 }) },
-    locais: async function (ctx) { var p = await programa(ctx, 'locais', 'CORE_LOCAL'); return listar(p, 'local', { extras: ['ID_LOCAL', 'TIPO', 'ID_LOCAL_PAI'] }) },
+    locais: async function (ctx) { var p = await programa(ctx, 'locais', 'CORE_LOCAL'); return listar(p, acharPagina(p.start, 'local') ? 'local' : p.raiz, { extras: ['ID_LOCAL', 'TIPO', 'ID_LOCAL_PAI'] }) },
     vinculos: async function (ctx, avisar) {
       var p = await programa(ctx, 'locais', 'CORE_LOCAL')
-      var locais = await listar(p, 'local', { extras: ['ID_LOCAL'] })
+      var locais = await listar(p, acharPagina(p.start, 'local') ? 'local' : p.raiz, { extras: ['ID_LOCAL'] })
       // Todos os locais ativos (pega primeiro): item guardado só no depósito/reserva também tem local.
       var pegas = locais.filter(function (l) { return l.ATIVO === '1' }).sort(function (a, b) { return (b.PEGA === '1') - (a.PEGA === '1') })
       // 3 locais de cada vez; a saída mantém a ordem (pega primeiro).
@@ -451,7 +471,8 @@
     // Reincidências da Presença (botão "Reincidências" da tela Auditorias de Presença): quantas vezes cada
     // produto ativo e gerenciado ficou pendente nos últimos 6 meses. ACT_REINCIDENCIA só abre a consulta.
     reincidencias: async function (ctx) {
-      var pres = await abrir(PROGRAMAS_AUDITORIA.presenca)
+      // Como na tela do RUB: a lista de auditorias carregada antes de clicar em "Reincidências".
+      var pres = await telaPronta(ctx, 'presenca')
       var paginas = pres.start.filter(function (x) { return x.tipo === 'PAGE_DEF' }).map(function (x) { return x.pageDef.pageName })
       var porPagina = function (v) { var o = {}; paginas.forEach(function (p) { o[p] = typeof v === 'function' ? v() : v }); return o }
       var filtrosRaiz = (pres.start.find(function (x) { return x.tipo === 'FILTER_DATA' && x.uuid === 'ROOT' }) || {}).filterData || []
@@ -635,7 +656,18 @@
         mostrar(item.rotulo || 'Buscando no RUB…', fracao())
         try { enviar({ tipo: 'rub:buscando', chave: item.chave }) } catch (e) { if (e.tipo === 'painel') throw e }
         try {
-          var r = await executarItem(ctx, item, function (t) { mostrar(t, fracao()) })
+          var r
+          try {
+            r = await executarItem(ctx, item, function (t) { mostrar(t, fracao()) })
+          } catch (e1) {
+            if (e1.tipo === 'sessao' || e1.tipo === 'painel' || e1.tipo === 'acesso') throw e1
+            // Erro passageiro do RUB: espera um pouco e tenta de novo com telas novas antes de avisar.
+            mostrar('Tentando de novo: ' + (item.rotulo || ''), fracao())
+            if (item.tipo === 'itens' && ctx.telasRelatorio) delete ctx.telasRelatorio[item.programa]
+            ctx.progs = {}
+            await esperar(1500)
+            r = await executarItem(ctx, item, function (t) { mostrar(t, fracao()) })
+          }
           if (estado.substituido) return
           if (r.arquivos !== undefined) {
             if (!r.arquivos.length) enviar({ tipo: 'rub:dados', chave: item.chave, item: item, linhas: [], vazio: true })
