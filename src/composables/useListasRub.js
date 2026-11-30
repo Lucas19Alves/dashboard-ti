@@ -28,8 +28,8 @@ export const COLUNAS_MOVIMENTACAO_RUB = [
   { chave: 'tipo', titulo: 'Tipo', tipo: 'categoria' },
   { chave: 'situacao', titulo: 'Situação', tipo: 'categoria', rapido: true },
   { chave: 'custo', titulo: 'Custo', tipo: 'numero', alinhamento: 'right', formato: reais },
-  { chave: 'localOrigem', titulo: 'Local', tipo: 'categoria' },
-  { chave: 'iniciadaPor', titulo: 'Iniciada por', tipo: 'texto' }
+  { chave: 'localOrigem', titulo: 'Local', tipo: 'categoria', rapido: true },
+  { chave: 'iniciadaPor', titulo: 'Iniciada por', tipo: 'categoria', rapido: true }
 ]
 export const COLUNAS_TAREFA_RUB = [
   { chave: 'criada', titulo: 'Criada em', formato: v => formatarDataHora(v) },

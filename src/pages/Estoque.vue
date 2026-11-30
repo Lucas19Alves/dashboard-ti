@@ -43,6 +43,14 @@ const fotosEstoque = computed(() => useEstoqueTotalStore().fotos)
 const ABAS = ['visao', 'estoque-total', 'historico', 'reincidencias', 'falta-gondola', 'sem-estoque', 'negativo', 'parados', 'nunca-lidos', 'insumos', 'nao-vinculados', 'onde-agir', 'perdas']
 // Listas do RUB: falta na gôndola e estoque negativo em Problemas; baixas e locais fora da venda em Perdas.
 const { temFaltaGondola, temNegativo, temPerdas, faltaGondola, negativo, especiais, totalForaDaVenda, baixas, perdasMotivo, custoPerdas } = useListasRub()
+// Perdas por motivo: tabela padrão (busca, filtros, ordem e páginas).
+const COLUNAS_PERDAS_MOTIVO = [
+  { chave: 'motivo', titulo: 'Motivo', tipo: 'texto' },
+  { chave: 'grupo', titulo: 'Grupo', tipo: 'categoria', rapido: true, valor: p => (p.vencimento ? 'Vencimento' : String(p.motivo).split(' - ')[0] || 'Outros') },
+  { chave: 'quantidade', titulo: 'Baixas', tipo: 'numero' },
+  { chave: 'custo', titulo: 'Custo', tipo: 'numero', formato: v => reais(v) },
+  { chave: 'participacao', titulo: '% do total', tipo: 'numero', valor: p => (custoPerdas.value ? (p.custo / custoPerdas.value) * 100 : 0), formato: v => `${Math.round(v)}%` }
+]
 const aba = ref(ABAS.includes(route.query.aba) ? route.query.aba : 'visao')
 watch(() => route.query.aba, v => { if (ABAS.includes(v)) aba.value = v })
 watch(aba, v => { if (route.query.aba !== v) router.replace({ query: { ...route.query, aba: v } }) })
@@ -462,16 +470,10 @@ const relatorioGeral = () => abrirRelatorio({
     <!-- Perdas (RUB): todas as baixas, por motivo, inclusive vencimento; e o que está fora da venda -->
     <section v-else-if="aba === 'perdas'" class="space-y-4">
       <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Baixas dos últimos 30 dias no RUB (movimentações internas), por motivo, inclusive as por vencimento: <b class="text-slate-800">{{ reais(custoPerdas) }}</b> em {{ inteiro(baixas.length) }} baixas.</p>
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] [&>*]:min-w-0">
         <section class="ui-card p-4">
-          <h2 class="text-sm font-semibold text-slate-900">Por motivo</h2>
-          <p v-if="!perdasMotivo.length" class="py-4 text-sm text-slate-500">Nenhuma baixa nos últimos 30 dias.</p>
-          <table v-else class="mt-2 w-full text-sm">
-            <thead><tr class="text-left text-xs text-slate-500"><th class="py-1 font-semibold">Motivo</th><th class="py-1 text-right font-semibold">Baixas</th><th class="py-1 text-right font-semibold">Custo</th><th class="py-1 text-right font-semibold">% do total</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="p in perdasMotivo" :key="p.motivo"><td class="py-1.5 text-slate-800">{{ p.motivo }}</td><td class="py-1.5 text-right tabular-nums">{{ inteiro(p.quantidade) }}</td><td class="py-1.5 text-right font-semibold tabular-nums text-slate-900">{{ reais(p.custo) }}</td><td class="py-1.5 text-right tabular-nums text-slate-500">{{ custoPerdas ? ((p.custo / custoPerdas) * 100).toFixed(0) : 0 }}%</td></tr>
-            </tbody>
-          </table>
+          <h2 class="mb-2 text-sm font-semibold text-slate-900">Por motivo</h2>
+          <UiTabela id="estoque-perdas-motivo" titulo="Perdas por motivo" :itens="perdasMotivo" :colunas="COLUNAS_PERDAS_MOTIVO" :ordem-inicial="{ chave: 'custo', direcao: 'desc' }" chave-item="motivo" :tamanho-pagina="10" :agrupavel="false" vazio="Nenhuma baixa nos últimos 30 dias." />
         </section>
         <section v-if="especiais.length" class="ui-card p-4">
           <h2 class="text-sm font-semibold text-slate-900">Fora da venda: {{ inteiro(totalForaDaVenda) }} produtos</h2>
