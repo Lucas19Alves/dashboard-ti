@@ -99,3 +99,38 @@ db.version(10).stores({
   estoqueFotoItens: 'id',
   rub: 'chave'
 })
+
+// Histórico das validades: uma foto por dia da lista de validades (utils/estoque/historicoValidades.js).
+// validadeFotos guarda o resumo (data, total); validadeFotoItens, os lotes da foto. Vai no backup.
+db.version(11).stores({
+  auditorias: '++id, data, tipo, status, [data+tipo]',
+  vencimentos: '++id, _validadeISO, _prazo, _setor, _fornecedor, _codigo',
+  planosAcao: '++id, auditoriaId, status',
+  config: 'chave',
+  naoVinculados: 'codigo, status',
+  itensAuditoria: 'auditoriaId',
+  estoqueTotal: 'codigo',
+  estoqueFotos: 'id',
+  estoqueFotoItens: 'id',
+  rub: 'chave',
+  validadeFotos: 'id',
+  validadeFotoItens: 'id'
+})
+
+// Acompanhamento (stores/acompanhamentoStore.js): histórico das tarefas de validade e das baixas do RUB e
+// registro de entrada e saída das listas do RUB, para saber quem resolveu cada problema. Vai no backup.
+db.version(12).stores({
+  auditorias: '++id, data, tipo, status, [data+tipo]',
+  vencimentos: '++id, _validadeISO, _prazo, _setor, _fornecedor, _codigo',
+  planosAcao: '++id, auditoriaId, status',
+  config: 'chave',
+  naoVinculados: 'codigo, status',
+  itensAuditoria: 'auditoriaId',
+  estoqueTotal: 'codigo',
+  estoqueFotos: 'id',
+  estoqueFotoItens: 'id',
+  rub: 'chave',
+  validadeFotos: 'id',
+  validadeFotoItens: 'id',
+  acompanhamento: 'chave'
+})

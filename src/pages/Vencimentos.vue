@@ -22,6 +22,7 @@ import UiPageHeader from '../components/ui/UiPageHeader.vue'
 import UiTabs from '../components/ui/UiTabs.vue'
 import UiTabela from '../components/ui/UiTabela.vue'
 import VencimentosMapaRuptura from '../components/vencimentos/VencimentosMapaRuptura.vue'
+import AbaHistoricoValidades from '../components/vencimentos/AbaHistoricoValidades.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -35,14 +36,15 @@ const mostrarUpload = ref(false)
 const hoverDrop = ref(false)
 const inputRef = ref(null)
 
-// Abas (3 tabs)
+// Abas
 const abaAtiva = ref('visao')
-const abas = ['visao', 'explorar', 'analise', 'mapa']
-const abasDisplay = { visao: 'Visão Geral', explorar: 'Explorar', analise: 'Análise', mapa: 'Mapa e ruptura' }
+const abas = ['visao', 'explorar', 'analise', 'historico', 'mapa']
+const abasDisplay = { visao: 'Visão Geral', explorar: 'Explorar', analise: 'Análise', historico: 'Histórico', mapa: 'Mapa e ruptura' }
 const iconeAba = (tab) => ({
   visao: 'fas fa-chart-line',
   explorar: 'fas fa-search',
   analise: 'fas fa-chart-bar',
+  historico: 'fas fa-clock-rotate-left',
   mapa: 'fas fa-map-location-dot'
 })[tab]
 const abasVencimentos = abas.map(tab => ({ value: tab, label: abasDisplay[tab], icon: iconeAba(tab) }))
@@ -570,6 +572,7 @@ const acoesCabecalho = computed(() => (store.itens.length ? [
       <!-- ============================================================ -->
       <!-- ===== TAB 3: ANALISE ===== -->
       <!-- ============================================================ -->
+      <AbaHistoricoValidades v-if="store.itens.length > 0 && abaAtiva === 'historico'" />
       <VencimentosMapaRuptura v-if="store.itens.length > 0 && abaAtiva === 'mapa'" :itens="store.itens" :auditorias="toastStore.auditorias" />
 
       <template v-if="store.itens.length > 0 && abaAtiva === 'analise'">

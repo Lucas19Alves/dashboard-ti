@@ -28,5 +28,6 @@ describe('separarUsuario', () => {
   it('gera rótulo curto', () => {
     expect(rotuloUsuario('5485398 (GISELE FERREIRA DE NORONHA)')).toBe('Gisele Ferreira de Noronha (5485398)')
     expect(rotuloUsuario('Ana')).toBe('Ana')
+    expect(rotuloUsuario('MARIA CLARA DA SOUZA')).toBe('Maria Clara da Souza')
   })
 })

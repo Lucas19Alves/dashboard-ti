@@ -5,10 +5,14 @@ import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { useRubStore } from '../stores/rubStore'
+import { useAcompanhamentoStore } from '../stores/acompanhamentoStore'
+import { requisicoesFinalizadas } from '../utils/acompanhamento/acompanhamento'
+import { quantidadeRub } from './extras'
 import { juntarCustos } from '../utils/estoque/historicoEstoque'
 import { CANAL_PAINEL, MSG, PARAMETRO_RECEBER, VERSAO_PROTOCOLO, numeroDaLoja, origemRubValida } from './protocolo'
 import { agruparAuditoriasRub, configColeta, etapasDaColeta, planejarPedido, resumoTexto } from './planejamento'
 import {
+  juntarPorCodigo,
   CAMPOS_ESPERADOS,
   COLUNAS_ESPERADAS,
   aplicarAuditoriaRub,
@@ -37,6 +41,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
   const vencimentos = useVencimentosStore(pinia)
   const naoVinculados = useNaoVinculadosStore(pinia)
   const estoque = useEstoqueTotalStore(pinia)
+  const acompanhamento = useAcompanhamentoStore(pinia)
 
   let fonte = null
   let origem = ''
@@ -136,9 +141,16 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
     }
     if (item.tipo === 'estoque') {
       if (vazio) { avisar('O RUB não trouxe o estoque total', 'A planilha de produtos com estoque veio vazia. O estoque do painel não foi alterado.'); return 'falhou' }
-      const lido = await lerArquivo(m, 'rub-estoque-total.xlsx', COLUNAS_ESPERADAS.estoque)
-      if (!lido) return 'falhou'
-      const r = await estoque.importar(lido.arquivo)
+      // Vem em partes (faixas de estoque, com sobreposição): junta e tira as linhas repetidas pelo código.
+      const partes = Array.isArray(m.partes) ? m.partes : [m.bytes]
+      const lidas = []
+      for (let k = 0; k < partes.length; k++) {
+        const lido = await lerArquivo(m, `rub-estoque-total-${k + 1}.xlsx`, COLUNAS_ESPERADAS.estoque, partes[k])
+        if (!lido) return 'falhou'
+        lidas.push(lido)
+      }
+      const linhas = juntarPorCodigo(lidas.map(l => l.linhas))
+      const r = await estoque.importar(lidas[0].arquivo, { planilha: { linhas, colunas: Object.keys(linhas[0] || {}) } })
       const d = divergenciaEstoque(r.comEstoque, rub.quadros)
       if (d) avisar(AVISO_ESTOQUE, d.detalhe, 'estoque')
       else rub.dispensarAviso(`estoque|${AVISO_ESTOQUE}`)
@@ -184,12 +196,23 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
         linhas = [...rub.lista('validadeLotes').filter(l => !novos.has(String(l.CODIGO))), ...linhas]
       }
       if (item.lista === 'custos') linhas = juntarCustos(linhas, rub.lista('custos'))
+      // Histórico de quem resolveu (tabela própria, acumula além da janela que o RUB manda).
+      if (item.lista === 'tarefasAlteradas') { await acompanhamento.receberTarefas(linhas); await rub.marcarUltima(item.lista); return 'concluido' }
+      if (item.lista === 'itensMovimentacoes') { await acompanhamento.receberBaixas(linhas); await rub.marcarUltima(item.lista); return 'concluido' }
       // Veio igual ao que já está guardado: não grava nem recalcula o painel, só confirma a hora.
       const assinatura = resumoTexto(JSON.stringify(linhas))
       if (rub.listas[item.lista]?.assinatura === assinatura) await rub.confirmarLista(item.lista)
       else await rub.salvarLista(item.lista, linhas, assinatura)
       if (!(item.lista === 'validadeLotes' && item.parcial)) await rub.marcarUltima(item.lista)
       if (item.lista === 'vinculos') { await rub.marcarUltima('cadastros'); await rub.marcarUltima('vinculosTodosLocais') }
+      // Quando cada item entrou e saiu das listas de alerta (para saber quando e por quem foi resolvido).
+      const OCORRENCIAS = { rupturaExposicao: 'faltaGondola', estoqueNegativo: 'negativo' }
+      const porCodigo = l => [String(l.CODIGO ?? '').trim(), { produto: String(l.NOME ?? '').trim(), detalhe: l.ESTOQUE_DISPONIVEL ?? null }]
+      if (OCORRENCIAS[item.lista]) await acompanhamento.registrar(OCORRENCIAS[item.lista], new Map(linhas.map(porCodigo).filter(([c]) => c)))
+      if (item.lista === 'foraDaVenda') {
+        const noTransito = linhas.filter(l => /^TS\b|tr[aâ]nsito/i.test(String(l.LOCAL ?? '')) && quantidadeRub(l.QTD).valor > 0)
+        await acompanhamento.registrar('transito', new Map(noTransito.map(l => [String(l.CODIGO ?? '').trim(), { produto: '', detalhe: quantidadeRub(l.QTD).valor }]).filter(([c]) => c)))
+      }
       return 'concluido'
     }
     return 'concluido'
@@ -295,7 +318,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       // Lotes de validade: os produtos da lista de validades guardada (a deste ciclo chega depois).
       const codigosValidade = [...new Set(vencimentos.itens.map(i => String(i._codigo ?? '').trim()).filter(Boolean))]
       const codigosComLotes = [...new Set(rub.lista('validadeLotes').map(l => String(l.CODIGO ?? '').trim()).filter(Boolean))]
-      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade, codigosComLotes })
+      const pedido = planejarPedido({ grupos, estado: { assinaturas: rub.assinaturas, ultimas }, codigosValidade, codigosComLotes, movimentacoesConhecidas: requisicoesFinalizadas(acompanhamento.baixas) })
       itens = pedido.itens
       status = Object.fromEntries(itens.map(i => [i.chave, 'pendente']))
       fila = []

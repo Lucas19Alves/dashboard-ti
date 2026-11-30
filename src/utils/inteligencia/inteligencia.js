@@ -6,6 +6,7 @@
 
 import { diasEntre, hojeISO, somarDias } from '../data'
 import { numero, reais } from '../formato'
+import { rotuloUsuario } from '../colaboradores/usuario'
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0)
 const ordenarFotos = fotos => [...(fotos || [])].filter(f => f?.data && Array.isArray(f.itens)).sort((a, b) => a.data.localeCompare(b.data))
@@ -39,44 +40,117 @@ export const historicoNasFotos = (fotos, codigo) => {
 }
 
 // ---------- Linha do tempo do item ----------
-// Eventos em ordem decrescente de data: { data, tipo, titulo, detalhe, tom, futuro? }.
-// tom: bom | ruim | alerta | neutro
-export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], naoVinculado = null, tarefas = [], produto = null, hoje = hojeISO() } = {}) => {
+// Eventos em ordem decrescente de data: { data, tipo, grupo, titulo, detalhe, tom, futuro?, antes?, depois? }.
+// tom: bom | ruim | alerta | neutro. grupo (para filtrar): estoque | auditoria | validade | outros.
+// - Dias seguidos de venda viram um evento só ("Vendeu ~X entre … e …"), para os outros aparecerem.
+// - Queda sem venda maior que FATOR_ATIPICO × o estoque de costume do item: "fora do normal", conferir.
+// - ciclos: lotes de validade do item no histórico das validades (utils/estoque/historicoValidades.js);
+//   sem histórico, as validades da lista atual. custo: custo unitário (valor das quedas e das sobras).
+const dataBR = iso => String(iso || '').split('-').reverse().join('/')
+const diasTexto = n => `${n} ${n === 1 ? 'dia' : 'dias'}`
+// baixas: baixas do item no RUB (utils/acompanhamento, baixaRub); historicoTarefas: tarefas de validade do
+// item com quem encerrou (tarefaRub). Sem o histórico, as tarefas abertas da lista (`tarefas`).
+export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], ciclos = [], naoVinculado = null, tarefas = [], historicoTarefas = [], baixas = [], produto = null, custo = 0, hoje = hojeISO() } = {}) => {
   const ev = []
+  const un = produto?.unidade ? ` ${String(produto.unidade).toLowerCase()}` : ''
+  const qtd = v => `${numero(v, 3)}${un}`
+  const valor = q => (custo > 0 && q > 0 ? ` ≈ ${reais(custo * q)}.` : '')
   // Entradas por local (RUB): o recebimento entra no trânsito e depois passa para a loja.
   for (const l of produto?.locaisForaDaVenda || []) {
     if (!l.ultimaEntrada) continue
     const transito = /^TS\b|tr[aâ]nsito/i.test(l.local)
-    const qtd = l.quantidade > 0 ? ` Hoje há ${numero(l.quantidade, 3)}${l.unidade ? ` ${l.unidade.toLowerCase()}` : ''} lá.` : ' Já saiu de lá.'
-    if (/^LJ\b/i.test(l.local)) ev.push({ data: l.ultimaEntrada, tipo: 'entrada', titulo: 'Entrada na loja', detalhe: 'Última vez que entrou estoque disponível para venda.', tom: 'bom' })
-    else ev.push({ data: l.ultimaEntrada, tipo: 'transito', titulo: transito ? 'Recebido (entrou no trânsito)' : `Entrou em ${l.local.replace(/^[A-Z]{2} - /, '')}`, detalhe: (transito ? 'Mercadoria recebida, ainda não liberada para a loja.' : 'Estoque guardado fora da venda.') + qtd, tom: l.quantidade > 0 ? 'alerta' : 'neutro' })
+    const resto = l.quantidade > 0 ? ` Hoje há ${numero(l.quantidade, 3)}${l.unidade ? ` ${l.unidade.toLowerCase()}` : ''} lá.` : ' Já saiu de lá.'
+    if (/^LJ\b/i.test(l.local)) ev.push({ data: l.ultimaEntrada, tipo: 'entrada', grupo: 'estoque', titulo: 'Entrada na loja', detalhe: 'Última vez que entrou estoque disponível para venda.', tom: 'bom' })
+    else ev.push({ data: l.ultimaEntrada, tipo: 'transito', grupo: 'estoque', titulo: transito ? 'Recebido (entrou no trânsito)' : `Entrou em ${l.local.replace(/^[A-Z]{2} - /, '')}`, detalhe: (transito ? 'Mercadoria recebida, ainda não liberada para a loja.' : 'Estoque guardado fora da venda.') + resto, tom: l.quantidade > 0 ? 'alerta' : 'neutro' })
   }
+  const normal = Math.max(1, mediana(fotosItem.map(x => num(x.e))))
   for (let k = 1; k < fotosItem.length; k++) {
     const a = fotosItem[k - 1]
     const b = fotosItem[k]
     const dias = Math.max(1, diasEntre(a.data, b.data))
     const m = movimentoEntreFotos(a, b, dias)
-    if (m.comprou) ev.push({ data: b.data, tipo: 'entrada', titulo: 'Entrada de mercadoria', detalhe: `Estoque de ${numero(m.antes, 3)} para ${numero(m.depois, 3)}${b.u ? ` (compra de ${b.u.split('-').reverse().join('/')})` : ''}.`, tom: 'bom' })
-    else if (m.quedaSemVenda > 0) ev.push({ data: b.data, tipo: 'queda', titulo: 'Saiu sem venda', detalhe: `Estoque caiu ${numero(m.quedaSemVenda, 3)} sem venda nem compra no período: perda, troca, ajuste ou furto.`, tom: 'ruim' })
-    else if (m.vendeu && m.delta < 0) ev.push({ data: b.data, tipo: 'venda', titulo: 'Vendeu', detalhe: `Cerca de ${numero(-m.delta, 3)} em ${dias} dia(s).`, tom: 'neutro' })
-    else if (m.delta > 0 && !m.comprou) ev.push({ data: b.data, tipo: 'ajuste', titulo: 'Estoque subiu sem compra', detalhe: `De ${numero(m.antes, 3)} para ${numero(m.depois, 3)}: devolução, transferência ou ajuste.`, tom: 'alerta' })
+    const base = { data: b.data, grupo: 'estoque', antes: m.antes, depois: m.depois }
+    if (m.comprou) ev.push({ ...base, tipo: 'entrada', titulo: 'Entrada de mercadoria', detalhe: `${b.u ? `Compra de ${dataBR(b.u)}. ` : ''}${m.delta >= 0 ? `O estoque subiu ${qtd(m.delta)}.` : `Mesmo com a compra, o estoque caiu ${qtd(-m.delta)} (vendas ou saídas maiores que a entrada).`}`, tom: 'bom' })
+    else if (m.quedaSemVenda > 0 && m.quedaSemVenda > FATOR_ATIPICO * normal) ev.push({ ...base, tipo: 'queda', titulo: 'Queda fora do normal', detalhe: `Caiu ${qtd(m.quedaSemVenda)} sem venda, mais de ${FATOR_ATIPICO}× o estoque de costume do item (${qtd(normal)}): pode ser estoque lançado errado e corrigido. Confira no RUB; fica fora das perdas.`, tom: 'alerta' })
+    else if (m.quedaSemVenda > 0) ev.push({ ...base, tipo: 'queda', titulo: 'Saiu sem venda', detalhe: `Caiu ${qtd(m.quedaSemVenda)} sem venda nem compra no período: perda, troca, ajuste ou furto.${valor(m.quedaSemVenda)}`, tom: 'ruim', quantidade: m.quedaSemVenda })
+    else if (m.vendeu && m.delta < 0) ev.push({ ...base, tipo: 'venda', titulo: 'Vendeu', quantidade: -m.delta, dias, desde: a.data, tom: 'neutro' })
+    else if (m.delta > 0 && !m.comprou) ev.push({ ...base, tipo: 'ajuste', titulo: 'Estoque subiu sem compra', detalhe: `Subiu ${qtd(m.delta)}: devolução, transferência ou ajuste.`, tom: 'alerta' })
   }
   const SIT = { lido: ['Lido na gôndola', 'bom'], pendente: ['Não achado na gôndola (com estoque)', 'ruim'], lidoSemEstoque: ['Na gôndola, mas o sistema diz zero', 'alerta'], semEstoque: ['Sem estoque na auditoria', 'neutro'] }
   for (const h of auditorias) {
     const [titulo, tom] = SIT[h.situacao] || [h.situacao, 'neutro']
-    ev.push({ data: h.data, tipo: 'auditoria', titulo: `${h.tipo}: ${titulo}`, detalhe: `${h.local ? `Local ${h.local}` : 'Sem local'}${h.localLido ? `, achado em ${h.localLido}` : ''}${h.estoque !== undefined && h.estoque !== null ? `, estoque ${numero(h.estoque, 3)}` : ''}.`, tom, auditoriaId: h.auditoriaId })
+    ev.push({ data: h.data, tipo: 'auditoria', grupo: 'auditoria', titulo: `${h.tipo}: ${titulo}`, detalhe: `${h.local ? `Local ${h.local}` : 'Sem local'}${h.localLido ? `, achado em ${h.localLido}` : ''}${h.estoque !== undefined && h.estoque !== null ? `, estoque ${numero(h.estoque, 3)}` : ''}.`, tom, auditoriaId: h.auditoriaId })
   }
-  for (const v of validades) {
-    if (!v._validadeISO) continue
-    const futuro = v._validadeISO > hoje
-    ev.push({ data: v._validadeISO, tipo: 'validade', titulo: futuro ? 'Vence' : 'Venceu', detalhe: `${numero(v._estoque, 3)} un. com essa validade${v._local ? ` em ${v._local}` : ''}.`, tom: futuro ? 'alerta' : 'ruim', futuro })
+  if (ciclos.length) {
+    // Histórico das validades: de onde veio e como terminou cada lote.
+    for (const c of ciclos) {
+      const u = c.unidade ? ` ${c.unidade.toLowerCase()}` : un
+      const q = v => `${numero(v, 3)}${u}`
+      const lote = `Lote de ${dataBR(c.validade)}`
+      const aprox = c.estimado ? ' (estoque do produto: o RUB não trouxe a quantidade do lote)' : ''
+      if (!c.desdeOInicio) ev.push({ data: c.primeira, tipo: 'validade', grupo: 'validade', titulo: `${lote} entrou na lista de validades`, detalhe: `${q(c.qtdInicial)}${aprox}.`, tom: 'neutro' })
+      if (c.destino === 'ativo') ev.push({ data: c.validade, tipo: 'validade', grupo: 'validade', titulo: `${lote} vence`, detalhe: `Hoje há ${q(c.qtdUltima)} desse lote${aprox}.`, tom: 'alerta', futuro: c.validade > hoje })
+      else if (c.destino === 'venceu') {
+        const atraso = c.saiuEm ? diasEntre(c.validade, c.saiuEm) : 0
+        const depois = c.retiradaPendente ? ` Ainda na lista ${diasTexto(c.diasVencido)} depois: retirada pendente.` : c.saiuEm ? ` Saiu da lista em ${dataBR(c.saiuEm)}${atraso > 1 ? `, ${diasTexto(atraso)} depois de vencer (retirada atrasada)` : ''}.` : ''
+        ev.push({ data: c.validade, tipo: 'validade', grupo: 'validade', titulo: `${lote} venceu com ${q(c.sobra)} sobrando`, detalhe: `Chegou à validade com ${q(c.sobra)} de ${q(c.qtdMax)}${aprox}.${c.valorSobra ? ` Perda de ≈ ${reais(c.valorSobra)}.` : ''}${depois}`, tom: 'ruim' })
+      } else if (c.incerto) ev.push({ data: c.saiuEm, tipo: 'validade', grupo: 'validade', titulo: `${lote} saiu da lista`, detalhe: 'Não houve foto das validades perto da data: não dá para saber se acabou antes ou se venceu e foi retirado.', tom: 'neutro' })
+      else if (c.saiuEm) ev.push({ data: c.saiuEm, tipo: 'validade', grupo: 'validade', titulo: `${lote} acabou antes de vencer`, detalhe: `Saiu da lista ${diasTexto(Math.max(0, diasEntre(c.saiuEm, c.validade)))} antes da validade.`, tom: 'bom' })
+    }
+  } else {
+    for (const v of validades) {
+      if (!v._validadeISO) continue
+      const futuro = v._validadeISO > hoje
+      ev.push({ data: v._validadeISO, tipo: 'validade', grupo: 'validade', titulo: futuro ? 'Vence' : 'Venceu', detalhe: `${numero(v._estoque, 3)} un. com essa validade${v._local ? ` em ${v._local}` : ''}.`, tom: futuro ? 'alerta' : 'ruim', futuro })
+    }
   }
   if (naoVinculado) {
-    if (naoVinculado.primeiroVisto) ev.push({ data: naoVinculado.primeiroVisto, tipo: 'local', titulo: 'Sem local no sistema', detalhe: naoVinculado.sugestao?.local ? `Local sugerido: ${naoVinculado.sugestao.local}.` : 'Sem sugestão de local.', tom: 'alerta' })
-    if (naoVinculado.status === 'resolvido' && naoVinculado.resolvidoEm) ev.push({ data: naoVinculado.resolvidoEm, tipo: 'local', titulo: 'Vinculado a um local', detalhe: 'Saiu da lista de não vinculados.', tom: 'bom' })
+    if (naoVinculado.primeiroVisto) ev.push({ data: naoVinculado.primeiroVisto, tipo: 'local', grupo: 'outros', titulo: 'Sem local no sistema', detalhe: naoVinculado.sugestao?.local ? `Local sugerido: ${naoVinculado.sugestao.local}.` : 'Sem sugestão de local.', tom: 'alerta' })
+    if (naoVinculado.status === 'resolvido' && naoVinculado.resolvidoEm) ev.push({ data: naoVinculado.resolvidoEm, tipo: 'local', grupo: 'outros', titulo: 'Vinculado a um local', detalhe: 'Saiu da lista de não vinculados.', tom: 'bom' })
   }
-  for (const t of tarefas) ev.push({ data: String(t.criada || '').slice(0, 10), tipo: 'tarefa', titulo: `Tarefa de ${String(t.tipo || 'validade').toLowerCase()} aberta`, detalhe: `${t.situacao || 'Aberta'}${t.usuario && t.usuario !== '—' ? `, com ${t.usuario}` : ''}.`, tom: 'alerta' })
-  return ev.filter(e => e.data).sort((a, b) => b.data.localeCompare(a.data) || (a.futuro ? -1 : 1))
+  if (historicoTarefas.length) {
+    for (const tarefa of historicoTarefas) {
+      const t = { ...tarefa, usuario: tarefa.usuario ? rotuloUsuario(tarefa.usuario) : '' }
+      const criada = `Pedida em ${dataBR(t.criada)}`
+      if (t.encerrada) ev.push({ data: t.data, tipo: 'tarefa', grupo: 'validade', titulo: `Validade conferida${t.usuario ? ` por ${t.usuario}` : ''}`, detalhe: `${criada}, tarefa encerrada${t.hora ? ` às ${t.hora}` : ''}.`, tom: 'bom' })
+      else if (t.cancelada) ev.push({ data: t.data, tipo: 'tarefa', grupo: 'validade', titulo: t.peloSistema ? 'Tarefa de validade cancelada pelo sistema' : `Tarefa de validade cancelada${t.usuario ? ` por ${t.usuario}` : ''}`, detalhe: `${criada}.`, tom: 'neutro' })
+      else ev.push({ data: t.criada, tipo: 'tarefa', grupo: 'validade', titulo: 'Tarefa de validade aberta', detalhe: t.usuario ? `Com ${t.usuario}.` : 'Ainda sem responsável.', tom: 'alerta' })
+    }
+  } else {
+    for (const t of tarefas) ev.push({ data: String(t.criada || '').slice(0, 10), tipo: 'tarefa', grupo: 'outros', titulo: `Tarefa de ${String(t.tipo || 'validade').toLowerCase()} aberta`, detalhe: `${t.situacao || 'Aberta'}${t.usuario && t.usuario !== '—' ? `, com ${t.usuario}` : ''}.`, tom: 'alerta' })
+  }
+  // Baixas registradas no RUB (movimentações internas): motivo, quanto, quem e o custo.
+  for (const baixa of baixas) {
+    if (baixa.cancelada || !baixa.data) continue
+    const b = { ...baixa, usuario: baixa.usuario ? rotuloUsuario(baixa.usuario) : '' }
+    ev.push({ data: b.data, tipo: 'baixa', grupo: 'estoque', titulo: b.entrada ? `Recuperação registrada (${b.motivo.toLowerCase()})` : `Baixa: ${b.motivo.toLowerCase()}`, detalhe: `${qtd(b.quantidade)}${b.usuario ? ` por ${b.usuario}` : ''}, requisição ${b.requisicao}${b.custo ? `, custo de ${reais(b.custo)}` : ''}.`, tom: b.entrada ? 'neutro' : 'ruim' })
+  }
+  const ordem = ev.filter(e => e.data).sort((a, b) => b.data.localeCompare(a.data) || (a.futuro ? -1 : 1))
+  // Vendas seguidas viram uma linha só: junta enquanto não houver outro movimento de estoque (entrada,
+  // queda, ajuste) no meio; auditorias e validades no período não separam.
+  const saida = []
+  let venda = null
+  for (const e of ordem) {
+    if (e.tipo === 'venda' && venda) {
+      venda.quantidade += e.quantidade
+      venda.desde = e.desde
+      venda.antes = e.antes
+      venda.vezes = (venda.vezes || 1) + 1
+      continue
+    }
+    if (e.tipo === 'venda') { venda = { ...e }; saida.push(venda); continue }
+    if (e.grupo === 'estoque') venda = null
+    saida.push(e)
+  }
+  for (const e of saida) {
+    if (e.tipo !== 'venda') continue
+    e.dias = Math.max(1, diasEntre(e.desde, e.data))
+    const porDia = e.quantidade / e.dias
+    e.detalhe = e.vezes > 1
+      ? `Cerca de ${qtd(e.quantidade)} de ${dataBR(e.desde).slice(0, 5)} a ${dataBR(e.data).slice(0, 5)} (${diasTexto(e.dias)}, ≈ ${numero(porDia, 1)} por dia).`
+      : `Cerca de ${qtd(e.quantidade)} em ${diasTexto(e.dias)}.`
+  }
+  return saida
 }
 
 // ---------- Venda diária e cobertura de um item ----------
@@ -186,7 +260,10 @@ const mediana = (valores) => {
 // Todos os itens: quedas de estoque sem venda e sem compra nas fotos (a partir de `desde`).
 // custos: Map código → custo unitário. Devolve itens ordenados pelo valor; `atipica` guarda a quantidade
 // das quedas atípicas (fora de `quantidade` e do valor) e `conferir` marca o item que teve alguma.
-export const perdasSemExplicacao = ({ fotos = [], custos = new Map(), desde = '' } = {}) => {
+// baixas: Map código → baixas do RUB (utils/acompanhamento, baixasPorProduto). A queda coberta por uma baixa
+// registrada entre as duas fotos (avaria, vencimento, consumo...) não é perda sem explicação;
+// `registrada` guarda quanto foi descontado.
+export const perdasSemExplicacao = ({ fotos = [], custos = new Map(), desde = '', baixas = new Map() } = {}) => {
   const ordem = ordenarFotos(fotos).filter(f => !desde || f.data >= desde)
   const estoques = new Map()
   for (const foto of ordem) for (const i of foto.itens) (estoques.get(i.c) || estoques.set(i.c, []).get(i.c)).push(num(i.e))
@@ -201,9 +278,13 @@ export const perdasSemExplicacao = ({ fotos = [], custos = new Map(), desde = ''
     for (const b of depois.itens) {
       const a = mapa.get(b.c)
       if (!a) continue
-      const q = movimentoEntreFotos(a, b, dias).quedaSemVenda
+      const queda = movimentoEntreFotos(a, b, dias).quedaSemVenda
+      if (!(queda > 0)) continue
+      const registrada = (baixas.get(b.c) || []).filter(x => !x.entrada && x.data > antes.data && x.data <= depois.data).reduce((s, x) => s + num(x.quantidade), 0)
+      const q = queda - registrada
       if (!(q > 0)) continue
-      const r = porCodigo.get(b.c) || { codigo: b.c, setor: b.s || '', quantidade: 0, atipica: 0, vezes: 0, ultima: '' }
+      const r = porCodigo.get(b.c) || { codigo: b.c, setor: b.s || '', quantidade: 0, atipica: 0, registrada: 0, vezes: 0, ultima: '' }
+      r.registrada += Math.min(queda, registrada)
       if (q > FATOR_ATIPICO * (normal.get(b.c) || 1)) r.atipica += q
       else r.quantidade += q
       r.vezes++
@@ -228,7 +309,7 @@ export const previsaoVenceAntes = ({ validades = [], vendas = new Map(), estoque
   const proxima = new Map() // código → validade mais próxima ainda não vencida
   for (const v of validades) {
     const codigo = String(v._codigo ?? '').trim()
-    if (!codigo || !v._validadeISO || v._validadeISO < hoje) continue
+    if (!codigo || !v._validadeISO || v._validadeISO <= hoje) continue // validade hoje já é vencida (regra do RUB)
     const atual = proxima.get(codigo)
     if (!atual || v._validadeISO < atual._validadeISO) proxima.set(codigo, v)
   }

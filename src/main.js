@@ -14,6 +14,8 @@ import { useVencimentosStore } from './stores/vencimentosStore'
 import { useNaoVinculadosStore } from './stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from './stores/estoqueTotalStore'
 import { useRubStore } from './stores/rubStore'
+import { useAcompanhamentoStore } from './stores/acompanhamentoStore'
+import { protegerMigracao } from './db/protecaoMigracao'
 
 // Uma aba aberta antes do deploy pode pedir um chunk cujo nome ja nao existe.
 window.addEventListener('vite:preloadError', event => {
@@ -35,17 +37,21 @@ app.use(router)
 const auditoriasStore = useAuditoriasStore(pinia)
 const vencimentosStore = useVencimentosStore(pinia)
 
+// Antes de abrir o banco: se esta versão do sistema muda o banco, guarda uma cópia de segurança dele como está.
+const protecao = protegerMigracao().catch(e => console.error('Erro na cópia de segurança antes da atualização do banco', e))
+
 // Dados fictícios só no ambiente local: abra com ?demo (apaga os dados deste navegador).
 const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
-  ? import('./dev/demo.js').then(m => m.carregarDemo(pinia)).then(() => history.replaceState(null, '', location.pathname)).catch(e => console.error('Erro ao gerar dados de demonstração', e))
-  : Promise.resolve()
+  ? protecao.then(() => import('./dev/demo.js')).then(m => m.carregarDemo(pinia)).then(() => history.replaceState(null, '', location.pathname)).catch(e => console.error('Erro ao gerar dados de demonstração', e))
+  : protecao
 
 demo.then(() => Promise.all([
   auditoriasStore.carregarAuditoriasPersistidas(),
   vencimentosStore.carregarVencimentosPersistidos(),
   useNaoVinculadosStore(pinia).carregar().catch(e => console.error('Erro ao carregar não vinculados', e)),
   useEstoqueTotalStore(pinia).carregar().catch(e => console.error('Erro ao carregar o estoque total', e)),
-  useRubStore(pinia).carregar().catch(e => console.error('Erro ao carregar os dados do RUB', e))
+  useRubStore(pinia).carregar().catch(e => console.error('Erro ao carregar os dados do RUB', e)),
+  useAcompanhamentoStore(pinia).carregar().catch(e => console.error('Erro ao carregar o acompanhamento', e))
 ])).finally(() => {
   app.mount('#app')
   iniciarBackupAutomatico()
@@ -65,7 +71,8 @@ if (typeof BroadcastChannel !== 'undefined') {
       vencimentosStore.carregarVencimentosPersistidos(),
       useNaoVinculadosStore(pinia).carregar(),
       useEstoqueTotalStore(pinia).carregar(),
-      useRubStore(pinia).carregar()
+      useRubStore(pinia).carregar(),
+      useAcompanhamentoStore(pinia).carregar()
     ]).catch(e => console.error('Erro ao recarregar os dados atualizados pelo RUB', e))
   }
 }

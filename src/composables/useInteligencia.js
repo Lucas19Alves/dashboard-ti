@@ -9,6 +9,9 @@ import { useListasRub } from './useListasRub'
 import { useProdutos } from './useProdutos'
 import { giroDosItens } from '../utils/estoque/historicoEstoque'
 import { useCustos } from './useCustos'
+import { ciclosDosLotes } from '../utils/estoque/historicoValidades'
+import { useAcompanhamentoStore } from '../stores/acompanhamentoStore'
+import { baixasPorProduto, tarefasPorProduto } from '../utils/acompanhamento/acompanhamento'
 import {
   FATOR_ATIPICO, anomaliaDePerdas, anomaliasDeSetor, conferirPrevisao, diagnosticoDoItem, etapaDoItem, historicoNasFotos, linhaDoTempo,
   perdasSemExplicacao, previsaoPerdaDoMes, previsaoProximaAuditoria, previsaoVaiFaltar, previsaoVenceAntes, taxaDeAcerto, textos
@@ -43,6 +46,9 @@ const criar = () => {
   const estoque = useAnaliseEstoque()
   const rub = useListasRub()
   const produtos = useProdutos()
+  const acompanhamento = useAcompanhamentoStore()
+  const baixas = computed(() => baixasPorProduto(acompanhamento.baixas))
+  const tarefasValidade = computed(() => tarefasPorProduto(acompanhamento.tarefas))
 
   // ---------- Fotos recentes do estoque (carregadas quando o histórico muda) ----------
   const fotos = shallowRef([])
@@ -53,8 +59,21 @@ const criar = () => {
   }
   watch(() => estoqueStore.fotos.map(f => `${f.id}:${f.importadoEm}`).join('|'), carregarFotos, { immediate: true })
 
+  // ---------- Histórico das validades (últimos 120 dias): ciclo de cada lote, para a ficha do item ----------
+  const fotosValidade = shallowRef([])
+  const carregarFotosValidade = async () => {
+    try { fotosValidade.value = await vencimentos.itensDasFotos({ desde: somarDias(hojeISO(), -120) }) } catch { fotosValidade.value = [] }
+  }
+  watch(() => vencimentos.fotos.map(f => `${f.id}:${f.salvaEm}`).join('|'), carregarFotosValidade, { immediate: true })
+
   const { custos, textoOrigem: origemCusto } = useCustos()
   const giro = computed(() => giroDosItens({ total: estoque.total.value, fotos: fotos.value, custos: custos.value }))
+  const ciclos = computed(() => ciclosDosLotes(fotosValidade.value, { custos: custos.value }))
+  const ciclosPorCodigo = computed(() => {
+    const mapa = new Map()
+    for (const c of ciclos.value) (mapa.get(c.codigo) || mapa.set(c.codigo, []).get(c.codigo)).push(c)
+    return mapa
+  })
   const vendas = computed(() => new Map(giro.value.filter(g => g.diasObservados >= 7).map(g => [g.codigo, g.venda])))
   const faltaGondola = computed(() => new Set(rub.faltaGondola.value.map(p => p.codigo)))
   const negativo = computed(() => new Set(rub.negativo.value.map(p => p.codigo)))
@@ -65,7 +84,7 @@ const criar = () => {
   const venceAntes = computed(() => previsaoVenceAntes({ validades: vencimentos.itens, vendas: vendas.value, estoques: estoques.value, custos: custos.value, hoje: hojeISO() }))
   const perdaDoMes = computed(() => previsaoPerdaDoMes(rub.baixas.value, hojeISO()))
   const proximaPresenca = computed(() => previsaoProximaAuditoria(auditorias.auditoriasValidas, { tipo: 'Presença', meta: META_PENDENTE_PERCENTUAL }))
-  const semExplicacao = computed(() => perdasSemExplicacao({ fotos: fotos.value, custos: custos.value, desde: somarDias(hojeISO(), -30) }))
+  const semExplicacao = computed(() => perdasSemExplicacao({ fotos: fotos.value, custos: custos.value, desde: somarDias(hojeISO(), -30), baixas: baixas.value }))
   const anomaliasSetor = computed(() => anomaliasDeSetor(auditorias.auditoriasValidas, { tipo: 'Presença' }))
   const anomaliaPerdas = computed(() => anomaliaDePerdas(rub.baixas.value, hojeISO()))
 
@@ -119,7 +138,9 @@ const criar = () => {
     return {
       etapa: etapaDoItem(ctx),
       diagnosticos: diagnosticoDoItem(ctx),
-      linhaDoTempo: linhaDoTempo({ fotosItem, auditorias: r?.historico || [], validades, naoVinculado: nv, tarefas, produto: t, hoje: hojeISO() }),
+      linhaDoTempo: linhaDoTempo({ fotosItem, auditorias: r?.historico || [], validades, ciclos: ciclosPorCodigo.value.get(codigo) || [], naoVinculado: nv, tarefas, historicoTarefas: tarefasValidade.value.get(codigo) || [], baixas: baixas.value.get(codigo) || [], produto: t, custo: custos.value.get(codigo) || 0, hoje: hojeISO() }),
+      serieEstoque: fotosItem.map(f => ({ data: f.data, estoque: Number(f.e) || 0 })),
+      unidade: t?.unidade || '',
       fotos: fotosItem.length,
       giro: giro.value.find(g => g.codigo === codigo) || null
     }
@@ -148,8 +169,10 @@ const criar = () => {
     if (vaiFaltar.value.length) r.estoque.push({ id: 'vai-faltar', tom: 'alerta', icone: 'fas fa-hourglass-end', titulo: `${fmt(vaiFaltar.value.length)} itens vão faltar em até 3 dias`, detalhe: 'Vendem todo dia e o estoque acaba antes da próxima entrada esperada. Confirme pedido ou transferência.', evidencia: `Venda diária pela queda do estoque, ${baseFotos}. ${textoAcerto('vai-faltar')}`, lista: { titulo: 'Vão faltar em até 3 dias', itens: vaiFaltar.value, colunas: [...COL_PRODUTO, { chave: 'estoque', titulo: 'Estoque', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'venda', titulo: 'Vende/dia', tipo: 'numero', formato: v => fmt(v, 1) }, { chave: 'cobertura', titulo: 'Dura (dias)', tipo: 'numero', formato: v => fmt(v, 1) }] } })
     const perdaValor = semExplicacao.value.reduce((s, p) => s + p.valor, 0)
     const aConferir = semExplicacao.value.filter(p => p.conferir).length
+    const descontadas = semExplicacao.value.filter(p => p.registrada > 0).length
+    const notaBaixas = acompanhamento.baixas.length ? ` Já descontadas as baixas registradas no RUB${descontadas ? ` (${fmt(descontadas)} ${descontadas === 1 ? 'item teve' : 'itens tiveram'} parte da queda explicada)` : ''}.` : ''
     const notaConferir = aConferir ? ` ${fmt(aConferir)} ${aConferir === 1 ? 'item teve' : 'itens tiveram'} queda fora do normal (mais de ${FATOR_ATIPICO}× o estoque de costume, como estoque lançado errado e corrigido): ${aConferir === 1 ? 'ficou' : 'ficaram'} fora do valor; confira no RUB.` : ''
-    if (semExplicacao.value.length) r.estoque.push({ id: 'sem-explicacao', tom: 'ruim', icone: 'fas fa-user-secret', titulo: `${perdaValor ? real(perdaValor) : `${fmt(semExplicacao.value.length)} itens`} saíram do estoque sem venda`, detalhe: 'Quedas de estoque sem venda e sem compra no período: perda, troca, ajuste ou furto que não aparecem nas baixas.', evidencia: `Últimos 30 dias, ${baseFotos}. Valor pelo ${origemCusto.value} (${fmt(semExplicacao.value.filter(p => p.custoConhecido).length)} de ${fmt(semExplicacao.value.length)} itens com custo conhecido).${notaConferir}`, lista: { titulo: 'Saíram sem venda (30 dias)', itens: semExplicacao.value.map(p => ({ ...p, produto: nomeDe(p.codigo) })), colunas: [...COL_PRODUTO, { chave: 'quantidade', titulo: 'Quantidade', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'vezes', titulo: 'Vezes', tipo: 'numero' }, { chave: 'valor', titulo: 'Valor', tipo: 'numero', formato: v => (v ? real(v) : '—') }, { chave: 'atipica', titulo: 'Conferir no RUB', tipo: 'numero', formato: v => (v ? `${fmt(v, 3)} fora do normal` : '—'), badge: v => (v ? 'bg-amber-50 text-amber-800' : '') }, { chave: 'ultima', titulo: 'Última', tipo: 'data' }] } })
+    if (semExplicacao.value.length) r.estoque.push({ id: 'sem-explicacao', tom: 'ruim', icone: 'fas fa-user-secret', titulo: `${perdaValor ? real(perdaValor) : `${fmt(semExplicacao.value.length)} itens`} saíram do estoque sem venda`, detalhe: 'Quedas de estoque sem venda e sem compra no período: perda, troca, ajuste ou furto que não aparecem nas baixas.', evidencia: `Últimos 30 dias, ${baseFotos}. Valor pelo ${origemCusto.value} (${fmt(semExplicacao.value.filter(p => p.custoConhecido).length)} de ${fmt(semExplicacao.value.length)} itens com custo conhecido).${notaBaixas}${notaConferir}`, lista: { titulo: 'Saíram sem venda (30 dias)', itens: semExplicacao.value.map(p => ({ ...p, produto: nomeDe(p.codigo) })), colunas: [...COL_PRODUTO, { chave: 'quantidade', titulo: 'Quantidade', tipo: 'numero', formato: v => fmt(v, 3) }, { chave: 'vezes', titulo: 'Vezes', tipo: 'numero' }, { chave: 'valor', titulo: 'Valor', tipo: 'numero', formato: v => (v ? real(v) : '—') }, { chave: 'atipica', titulo: 'Conferir no RUB', tipo: 'numero', formato: v => (v ? `${fmt(v, 3)} fora do normal` : '—'), badge: v => (v ? 'bg-amber-50 text-amber-800' : '') }, { chave: 'ultima', titulo: 'Última', tipo: 'data' }] } })
     const pm = perdaDoMes.value
     if (anomaliaPerdas.value) r.estoque.push({ id: 'perdas-anomalia', tom: 'ruim', icone: 'fas fa-arrow-trend-up', titulo: `Perdas da semana fora do normal: ${real(anomaliaPerdas.value.atual)}`, detalhe: `A média das 3 semanas anteriores foi ${real(anomaliaPerdas.value.media)}. Veja os motivos em Perdas.`, evidencia: 'Baixas do RUB dos últimos 28 dias.', to: { path: '/estoque', query: { aba: 'perdas' } } })
     else if (pm.confiavel) r.estoque.push({ id: 'perda-mes', tom: pm.projetado > pm.anteriores30 * 1.15 ? 'alerta' : 'neutro', icone: 'fas fa-trash-can', titulo: `Perdas devem fechar o mês em ~${real(pm.projetado)}`, detalhe: `Até hoje: ${real(pm.ate)} em ${fmt(pm.baixas)} baixas. Nos 30 dias antes do mês: ${real(pm.anteriores30)}.`, evidencia: `Ritmo de ${pm.diasPassados} de ${pm.diasNoMes} dias do mês, pelas baixas do RUB.`, to: { path: '/estoque', query: { aba: 'perdas' } } })
@@ -170,5 +193,5 @@ const criar = () => {
     return r
   })
 
-  return { fotos, giro, vaiFaltar, venceAntes, perdaDoMes, proximaPresenca, semExplicacao, anomaliasSetor, anomaliaPerdas, acerto, registro, insights, analiseDoItem }
+  return { fotos, fotosValidade, ciclos, giro, vaiFaltar, venceAntes, perdaDoMes, proximaPresenca, semExplicacao, anomaliasSetor, anomaliaPerdas, acerto, registro, insights, analiseDoItem }
 }

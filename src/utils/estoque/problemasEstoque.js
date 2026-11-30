@@ -1,4 +1,4 @@
-import { codigoDoItem, codigoLocal, custoRupturaDoItem, fornecedorDoItem, localDoItem, numeroBR, produtoDoItem, setorDoItem, temEstoque } from '../auditoria/itemAuditoria'
+import { codigoDoItem, codigoLocal, custoRupturaDoItem, fornecedorDoItem, localDoItem, numeroBR, produtoDoItem, setorDoItem, temEstoque, usuarioDoItem } from '../auditoria/itemAuditoria'
 import { isItemLido } from '../auditoria/itemLido'
 import { ehInsumo } from './estoqueTotal'
 import { diasEntre } from '../data'
@@ -128,7 +128,7 @@ export const indexarEstoque = (auditorias) => {
         r.semEstoqueDesde = ''
       }
       r.situacao = situacao
-      r.historico.push({ data, tipo: auditoria.tipo, auditoriaId: auditoria.id, situacao, local: v.local || r.local, localLido: v.localLido, estoque, diasSemVenda: r.diasSemVenda })
+      r.historico.push({ data, tipo: auditoria.tipo, auditoriaId: auditoria.id, situacao, local: v.local || r.local, localLido: v.localLido, estoque, diasSemVenda: r.diasSemVenda, usuario: lido ? usuarioDoItem(item) : '' })
       itens.set(codigo, r)
     }
   }

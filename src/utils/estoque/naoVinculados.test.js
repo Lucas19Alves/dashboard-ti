@@ -9,6 +9,13 @@ const auditorias = [
 const linha = (codigo, extra = {}) => ({ 'Código': codigo, Nome: `N${codigo}`, Estoque: 10, 'Dias sem venda': 1, 'Classe de Produto': '35.6 - LEITE', 'Classe de Produto Raiz': '35 - MERCEARIA DOCE', ...extra })
 
 describe('não vinculados', () => {
+  it('lista vazia (o RUB não tem nenhum item sem local): todos os pendentes saem como vinculados', () => {
+    const anteriores = [{ codigo: '1', status: 'pendente', primeiroVisto: '2026-11-20' }, { codigo: '2', status: 'resolvido', resolvidoEm: '2026-11-25' }]
+    const r = mesclarImportacao(anteriores, [], '2026-11-30')
+    expect(r.find(i => i.codigo === '1')).toMatchObject({ status: 'resolvido', resolvidoEm: '2026-11-30' })
+    expect(r.find(i => i.codigo === '2')).toMatchObject({ status: 'resolvido', resolvidoEm: '2026-11-25' })
+    expect(r.filter(i => i.status === 'pendente')).toEqual([])
+  })
   it('sugere local: achado > vinculado antes > classe > nenhum', () => {
     const [x, b, n, z] = tratarPlanilha([linha('X'), linha('B'), linha('N'), linha('Z', { 'Classe de Produto': '99 - OUTRA' }), linha('X')], auditorias)
     expect(x.sugestao).toMatchObject({ local: 'G03A', confianca: 'alta' })

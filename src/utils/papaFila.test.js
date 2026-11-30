@@ -22,7 +22,7 @@ describe('papa-fila', () => {
     expect(r.horaPico).toMatchObject({ hora: 11, cestas: 2 })
     expect(r.diaPico).toMatchObject({ rotulo: 'Sáb', cestas: 3 })
     expect(r.porDia).toEqual([{ dia: '2025-12-26', finalizadas: 1, canceladas: 0, outras: 0 }, { dia: '2025-12-27', finalizadas: 2, canceladas: 1, outras: 0 }])
-    expect(r.colaboradores[0]).toMatchObject({ usuario: 'ANA', cestas: 2, valorPorCesta: 150 })
+    expect(r.colaboradores[0]).toMatchObject({ usuario: 'Ana', cestas: 2, valorPorCesta: 150 })
   })
   it('último uso e o período dele', () => {
     expect(ultimoUso(cestas)).toEqual({ ultima: '2025-12-27', primeira: '2024-01-05', periodo: { inicio: '2025-12-01', fim: '2025-12-27' } })
@@ -33,7 +33,7 @@ describe('papa-fila', () => {
       ...Array.from({ length: 20 }, (_, k) => linha(`2025-12-10 10:${String(k).padStart(2, '0')}:00`, 'Finalizada', 'ANA')),
       ...Array.from({ length: 12 }, (_, k) => linha(`2025-12-11 10:${String(k).padStart(2, '0')}:00`, k < 7 ? 'Cancelada' : 'Finalizada', 'BIA'))
     ].map(cestaRub)
-    expect(cancelamentoAlto(resumoPapaFila(muitas)).map(u => u.usuario)).toEqual(['BIA'])
+    expect(cancelamentoAlto(resumoPapaFila(muitas)).map(u => u.usuario)).toEqual(['Bia'])
   })
 
   it('junta a mesma pessoa com prefixos diferentes pela matrícula', () => {

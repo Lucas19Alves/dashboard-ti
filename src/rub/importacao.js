@@ -32,7 +32,20 @@ export const CAMPOS_ESPERADOS = {
   reincidencias: ['CODIGO', 'U0_ID_PRODUTO', 'ESTOQUE_DISPONIVEL'],
   validadeLotes: ['CODIGO', 'DATA_VALIDADE', 'QTD_VALIDADE'],
   papaFila: ['DATA_HORA', 'VIEW_COLUMN_SITUACAO', 'USUARIO', 'TOTAL', 'TOTAL_ITENS'],
-  custos: ['CODIGO', 'CUSTO']
+  custos: ['CODIGO', 'CUSTO'],
+  tarefasAlteradas: ['ID_TAREFA', 'TAREFA_SITUACAO', 'USUARIO_ATRIBUICAO', 'PRODUTO_CODIGO', 'ULTIMA_ALTERACAO'],
+  itensMovimentacoes: ['ID_REQUISICAO_AVARIA', 'MOTIVO', 'USERNAME', 'DATA_INICIO', 'SITUACAO_MOV']
+}
+// Partes da planilha de estoque (faixas com sobreposição): uma linha por código, a primeira que aparece.
+export const juntarPorCodigo = (partes) => {
+  const porCodigo = new Map()
+  for (const linhas of partes || []) {
+    for (const linha of linhas || []) {
+      const codigo = String(linha?.['Código'] ?? '').trim()
+      if (codigo && !porCodigo.has(codigo)) porCodigo.set(codigo, linha)
+    }
+  }
+  return [...porCodigo.values()]
 }
 const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
 export const colunasFaltando = (colunas, esperadas) => {

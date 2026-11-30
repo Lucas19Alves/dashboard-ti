@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { enderecoRub, montarFavorito, numeroDaLoja, origemRubValida } from './protocolo'
 import { agruparAuditoriasRub, etapasDaColeta, itensEsperadosDoDia, numeroRub, pedidoDeLotes, planejarPedido, precisaAtualizar, statusDaEtapa, tipoDaAuditoriaRub } from './planejamento'
 import { foraDaVendaPorProduto, movimentacaoRub, perdasPorMotivo, quadroValidade, quantidadeRub, tarefasDeValidadeAbertas } from './extras'
-import { aplicarAuditoriaRub, colunasFaltando, divergenciaEstoque, divergenciasDaAuditoria } from './importacao'
+import { aplicarAuditoriaRub, colunasFaltando, divergenciaEstoque, divergenciasDaAuditoria, juntarPorCodigo } from './importacao'
 import { mesclarImportacao, mesclarImportacaoDoDia } from '../utils/estoque/naoVinculados'
 import { presencaBaseDaRuptura } from '../utils/auditoria/rupturaPresenca'
 
@@ -181,6 +181,16 @@ describe('dados do RUB nas telas', () => {
 })
 
 describe('importação das planilhas do RUB', () => {
+  it('estoque em faixas: junta as partes sem repetir o código da sobreposição', () => {
+    const p1 = [{ 'Código': '1', Estoque: '11,5 KG' }, { 'Código': '2', Estoque: '3' }]
+    const p2 = [{ 'Código': '1', Estoque: '11,5 KG' }, { 'Código': '3', Estoque: '20' }, { 'Código': '' }]
+    expect(juntarPorCodigo([p1, p2, []]).map(l => l['Código'])).toEqual(['1', '2', '3'])
+  })
+  it('pede os produtos só das movimentações que ainda não tem finalizadas', () => {
+    const { itens } = planejarPedido({ estado: { ultimas: {} }, movimentacoesConhecidas: ['7', '8'] })
+    expect(itens.find(i => i.lista === 'itensMovimentacoes')).toMatchObject({ conhecidas: ['7', '8'] })
+    expect(itens.some(i => i.lista === 'tarefasAlteradas')).toBe(true)
+  })
   it('confere as colunas sem depender de acento ou maiúsculas', () => {
     expect(colunasFaltando(['Codigo', 'PRODUTO', 'Situação'], ['Código', 'Produto', 'Situação', 'Local'])).toEqual(['Local'])
   })

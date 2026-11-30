@@ -13,6 +13,8 @@ import { estadoBackup } from '../../utils/backup/lembreteBackup'
 import { useVencimentosStore } from '../../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../../stores/naoVinculadosStore'
 import { useEstoqueTotalStore } from '../../stores/estoqueTotalStore'
+import { arquivoDaCopia, listarCopiasDeSeguranca } from '../../db/protecaoMigracao'
+import { formatarDataHora } from '../../utils/data'
 
 // Configurações do sistema: aparência, auditorias, relatórios e backup. Tudo salvo neste navegador.
 const props = defineProps({ abaInicial: { type: String, default: 'aparencia' } })
@@ -49,6 +51,17 @@ const limparLembradas = () => {
 const armazenamento = ref(null)
 const atualizarArmazenamento = async () => { try { armazenamento.value = await obterUsoArmazenamento() } catch {} }
 onMounted(atualizarArmazenamento)
+// Cópias guardadas sozinhas antes de cada atualização do banco (db/protecaoMigracao.js).
+const copias = ref([])
+onMounted(async () => { copias.value = await listarCopiasDeSeguranca() })
+const baixarCopia = async (c) => {
+  const blob = await arquivoDaCopia(c.id)
+  if (!blob) return store.addToast('Não encontrei essa cópia.', 'warning')
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: `backup-antes-da-versao-${c.paraVersao}-${c.em.slice(0, 10)}.json.gz` })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 const protegerArmazenamento = async () => {
   const ok = await solicitarArmazenamentoPersistente()
   await atualizarArmazenamento()
@@ -243,6 +256,10 @@ const TEXTOS = [
         <p v-if="armazenamento" :class="armazenamento.persistente ? 'text-emerald-700' : ''">
           <i :class="armazenamento.persistente ? 'fas fa-lock' : 'fas fa-lock-open'" class="mr-1" aria-hidden="true"></i>{{ armazenamento.persistente ? 'Protegido contra limpeza automática do navegador.' : 'O navegador pode apagar os dados se faltar espaço.' }}
           <button v-if="!armazenamento.persistente" type="button" class="ml-1 font-semibold text-blue-700 hover:underline" @click="protegerArmazenamento">Proteger</button>
+        </p>
+        <p v-for="c in copias" :key="c.id">
+          <i class="fas fa-shield-halved mr-1" aria-hidden="true"></i>Cópia automática antes da atualização do banco ({{ formatarDataHora(c.em) }}, {{ c.registros.toLocaleString('pt-BR') }} registros, {{ formatarBytes(c.tamanho) }}).
+          <button type="button" class="ml-1 font-semibold text-blue-700 hover:underline" @click="baixarCopia(c)">Baixar</button>
         </p>
       </div>
     </div>

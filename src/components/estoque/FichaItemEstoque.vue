@@ -1,11 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useVencimentosStore } from '../../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../../stores/naoVinculadosStore'
 import { TIPOS_PROBLEMA } from '../../utils/estoque/problemasEstoque'
 import { formatarQuantidade } from '../../utils/estoque/estoqueTotal'
 import { useAnaliseEstoque } from '../../composables/useAnaliseEstoque'
 import UiModal from '../ui/UiModal.vue'
+import LinhaDoTempoItem from './LinhaDoTempoItem.vue'
 import { formatarData } from '../../utils/data'
 import { useInteligencia } from '../../composables/useInteligencia'
 
@@ -33,10 +34,7 @@ const diagnosticos = computed(() => {
   const cobertos = new Set(props.problemas.flatMap(p => MESMO_PROBLEMA[p.tipo] || []))
   return analise.value.diagnosticos.filter(d => !cobertos.has(d.regra))
 })
-const mostrarTudo = ref(false)
-const eventos = computed(() => (mostrarTudo.value ? analise.value.linhaDoTempo : analise.value.linhaDoTempo.slice(0, 12)))
 const COR_ETAPA = { 'sem-local': 'bg-blue-50 text-blue-800', transito: 'bg-violet-50 text-violet-800', deposito: 'bg-amber-50 text-amber-800', 'nao-achado': 'bg-red-50 text-red-700', gondola: 'bg-emerald-50 text-emerald-700', estoque: 'bg-slate-100 text-slate-700', 'sem-estoque': 'bg-slate-100 text-slate-500' }
-const COR_EVENTO = { bom: 'bg-emerald-500', ruim: 'bg-red-500', alerta: 'bg-amber-500', neutro: 'bg-slate-400' }
 const GRAVIDADE = { 3: 'border-red-200 bg-red-50/60', 2: 'border-amber-200 bg-amber-50/60', 1: 'border-slate-200 bg-slate-50' }
 
 const br = iso => formatarData(iso, '—')
@@ -121,19 +119,8 @@ const resumo = computed(() => {
         </div>
       </section>
 
-      <!-- Linha do tempo: estoque (fotos), auditorias, validades, local e tarefas -->
-      <section v-if="analise.linhaDoTempo.length">
-        <h3 class="mb-2 text-sm font-semibold text-slate-900">Linha do tempo</h3>
-        <ol class="relative space-y-3 border-l border-slate-200 pl-5">
-          <li v-for="(e, k) in eventos" :key="k" class="relative">
-            <span class="absolute -left-[1.6rem] top-1.5 size-2.5 rounded-full ring-2 ring-white" :class="COR_EVENTO[e.tom]"></span>
-            <p class="text-xs text-slate-500"><span class="tabular-nums">{{ br(e.data) }}</span><span v-if="e.futuro" class="ml-1 rounded bg-amber-50 px-1 font-semibold text-amber-700">a vencer</span></p>
-            <p class="text-sm font-semibold text-slate-900"><RouterLink v-if="e.auditoriaId" :to="`/auditoria/${e.auditoriaId}`" class="hover:text-blue-700 hover:underline">{{ e.titulo }}</RouterLink><template v-else>{{ e.titulo }}</template></p>
-            <p class="text-xs text-slate-600">{{ e.detalhe }}</p>
-          </li>
-        </ol>
-        <button v-if="analise.linhaDoTempo.length > 12" type="button" class="mt-2 text-xs font-semibold text-blue-700 hover:underline" @click="mostrarTudo = !mostrarTudo">{{ mostrarTudo ? 'Mostrar menos' : `Ver os ${analise.linhaDoTempo.length} eventos` }}</button>
-      </section>
+      <!-- Linha do tempo: estoque (fotos), auditorias, validades (ciclo dos lotes), local e tarefas -->
+      <LinhaDoTempoItem v-if="analise.linhaDoTempo.length" :eventos="analise.linhaDoTempo" :serie="analise.serieEstoque" :unidade="analise.unidade" />
     </div>
   </UiModal>
 </template>

@@ -50,8 +50,9 @@ export const useEstoqueTotalStore = defineStore('estoqueTotal', () => {
     return lista.map((f, k) => ({ ...f, itens: registros[k]?.itens || [] }))
   }
 
-  const importar = async (file) => {
-    const { linhas, colunas } = await lerPlanilha(file)
+  // `planilha` ({ linhas, colunas }): já lida (a atualização pelo RUB junta as partes antes); senão lê o arquivo.
+  const importar = async (file, { planilha = null } = {}) => {
+    const { linhas, colunas } = planilha || await lerPlanilha(file)
     const faltam = faltandoColunas(colunas)
     if (faltam.length) throw new Error(`A planilha não tem a(s) coluna(s) ${faltam.join(', ')}. Use o relatório de produtos com estoque do sistema.`)
     const novos = tratarEstoqueTotal(linhas)

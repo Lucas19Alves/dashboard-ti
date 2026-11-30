@@ -30,6 +30,7 @@ const links = [
   { to: '/auditorias/analise', label: 'Análise', icon: 'fas fa-chart-line' },
   { to: '/vencimentos', label: 'Vencimentos', icon: 'fas fa-calendar-alt' },
   { to: '/estoque', label: 'Estoque', icon: 'fas fa-boxes-stacked' },
+  { to: '/acompanhamento', label: 'Acompanhamento', icon: 'fas fa-route' },
   { to: '/rub', label: 'RUB', icon: 'fas fa-server' }
 ]
 

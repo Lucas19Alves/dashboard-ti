@@ -19,15 +19,28 @@ export const useNaoVinculadosStore = defineStore('naoVinculados', () => {
     const { linhas, colunas } = await lerPlanilha(file)
     if (!colunas.some(c => /^c[oó]digo$/i.test(c))) throw new Error('A planilha não tem a coluna Código.')
     const novos = tratarPlanilha(linhas, auditorias)
-    if (!novos.length) throw new Error('Nenhum item com código na planilha.')
+    // Planilha só com o cabeçalho = nenhum item sem local hoje: a lista fica zerada. Linhas sem código, não.
+    if (!novos.length && linhas.length) throw new Error('Nenhum item com código na planilha.')
     const resultado = mesclarImportacao(await db.naoVinculados.toArray(), novos, hojeISO())
     await db.transaction('rw', db.naoVinculados, async () => {
       await db.naoVinculados.clear()
-      await db.naoVinculados.bulkAdd(simples(resultado))
+      if (resultado.length) await db.naoVinculados.bulkAdd(simples(resultado))
     })
     itens.value = resultado
     registrarAlteracao('não vinculados importados')
     return { total: novos.length, resolvidos: resultado.filter(i => i.resolvidoEm === hojeISO()).length }
+  }
+
+  // O RUB não tem nenhum item sem local hoje (não gera a planilha): zera a lista, todos os pendentes viram vinculados.
+  const zerar = async () => {
+    const resultado = mesclarImportacao(await db.naoVinculados.toArray(), [], hojeISO())
+    await db.transaction('rw', db.naoVinculados, async () => {
+      await db.naoVinculados.clear()
+      if (resultado.length) await db.naoVinculados.bulkAdd(simples(resultado))
+    })
+    itens.value = resultado
+    registrarAlteracao('não vinculados zerados')
+    return { total: 0, resolvidos: resultado.filter(i => i.resolvidoEm === hojeISO()).length }
   }
 
   // Lista do RUB (atualização contínua). Lista vazia vale: todos os pendentes viram vinculados.
@@ -60,5 +73,5 @@ export const useNaoVinculadosStore = defineStore('naoVinculados', () => {
     registrarAlteracao('não vinculados apagados')
   }
 
-  return { itens, carregar, importar, sincronizar, atualizarSugestoes, limpar }
+  return { itens, carregar, importar, sincronizar, zerar, atualizarSugestoes, limpar }
 })

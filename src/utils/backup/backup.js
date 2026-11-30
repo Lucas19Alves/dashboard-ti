@@ -243,9 +243,10 @@ const restaurarConfiguracoes = (cfg = {}) => {
 
 // Monta o arquivo de backup: formato colunar compacto + gzip, gerado no Web Worker.
 export const gerarBackupArquivo = async () => {
-  const [auditorias, vencimentos, planosAcao, naoVinculados, estoqueTotal, estoqueTotalInfo, estoqueFotos, estoqueFotoItens] = await Promise.all([
+  const [auditorias, vencimentos, planosAcao, naoVinculados, estoqueTotal, estoqueTotalInfo, estoqueFotos, estoqueFotoItens, validadeFotos, validadeFotoItens, acompanhamento] = await Promise.all([
     db.auditorias.toArray(), db.vencimentos.toArray(), db.planosAcao.toArray(), db.naoVinculados.toArray(),
-    db.estoqueTotal.toArray(), db.config.get(CHAVE_INFO_ESTOQUE), db.estoqueFotos.toArray(), db.estoqueFotoItens.toArray()
+    db.estoqueTotal.toArray(), db.config.get(CHAVE_INFO_ESTOQUE), db.estoqueFotos.toArray(), db.estoqueFotoItens.toArray(),
+    db.validadeFotos.toArray(), db.validadeFotoItens.toArray(), db.acompanhamento.toArray()
   ])
   // Os itens ficam em outra tabela no banco; no arquivo, continuam dentro de cada auditoria.
   const itens = new Map((await db.itensAuditoria.toArray()).map(r => [r.auditoriaId, r.dados]))
@@ -257,7 +258,10 @@ export const gerarBackupArquivo = async () => {
     estoqueTotal,
     estoqueTotalInfo: estoqueTotalInfo || null,
     estoqueFotos,
-    estoqueFotoItens
+    estoqueFotoItens,
+    validadeFotos,
+    validadeFotoItens,
+    acompanhamento
   }
   const extras = {
     versao: BACKUP_VERSION,
@@ -309,7 +313,12 @@ export const importarBackupJson = async (file) => {
   // Histórico do estoque: idem (backups sem ele mantêm o histórico atual).
   const estoqueFotos = Array.isArray(dados.estoqueFotos) ? dados.estoqueFotos.filter(f => f && typeof f === 'object' && f.id) : null
   const estoqueFotoItens = Array.isArray(dados.estoqueFotoItens) ? dados.estoqueFotoItens.filter(f => f && typeof f === 'object' && f.id && Array.isArray(f.itens)) : null
-  await db.transaction('rw', [db.auditorias, db.itensAuditoria, db.vencimentos, db.planosAcao, db.naoVinculados, db.estoqueTotal, db.estoqueFotos, db.estoqueFotoItens, db.config], async () => {
+  // Histórico das validades: idem.
+  const validadeFotos = Array.isArray(dados.validadeFotos) ? dados.validadeFotos.filter(f => f && typeof f === 'object' && f.id) : null
+  const validadeFotoItens = Array.isArray(dados.validadeFotoItens) ? dados.validadeFotoItens.filter(f => f && typeof f === 'object' && f.id && Array.isArray(f.itens)) : null
+  // Acompanhamento (quem resolveu): idem.
+  const acompanhamento = Array.isArray(dados.acompanhamento) ? dados.acompanhamento.filter(r => r && typeof r === 'object' && r.chave) : null
+  await db.transaction('rw', [db.auditorias, db.itensAuditoria, db.vencimentos, db.planosAcao, db.naoVinculados, db.estoqueTotal, db.estoqueFotos, db.estoqueFotoItens, db.validadeFotos, db.validadeFotoItens, db.acompanhamento, db.config], async () => {
     await db.auditorias.clear()
     await db.itensAuditoria.clear()
     await db.vencimentos.clear()
@@ -340,6 +349,16 @@ export const importarBackupJson = async (file) => {
       await db.estoqueFotoItens.clear()
       if (estoqueFotos.length) await db.estoqueFotos.bulkPut(estoqueFotos)
       if (estoqueFotoItens.length) await db.estoqueFotoItens.bulkPut(estoqueFotoItens)
+    }
+    if (validadeFotos && validadeFotoItens) {
+      await db.validadeFotos.clear()
+      await db.validadeFotoItens.clear()
+      if (validadeFotos.length) await db.validadeFotos.bulkPut(validadeFotos)
+      if (validadeFotoItens.length) await db.validadeFotoItens.bulkPut(validadeFotoItens)
+    }
+    if (acompanhamento) {
+      await db.acompanhamento.clear()
+      if (acompanhamento.length) await db.acompanhamento.bulkPut(acompanhamento)
     }
   })
 

@@ -15,7 +15,7 @@
 //   painel  → coletor  rub:erro       coleta recusada (outra loja, versão do protocolo...)
 
 // Igual ao PROTOCOLO de public/rub/coletor.js: sobe sempre que o coletor passa a entender pedidos novos.
-export const VERSAO_PROTOCOLO = 6
+export const VERSAO_PROTOCOLO = 7
 export const CAMINHO_COLETOR = '/rub/coletor.js'
 export const NOME_JANELA_PAINEL = 'painel-rub'
 export const PARAMETRO_RECEBER = 'rub'
@@ -42,7 +42,8 @@ export const CONFIG_COLETA = {
   diasAuditorias: 14, // auditorias iniciadas nos últimos N dias entram no resumo
   intervaloMinutos: 30, // ciclo da atualização contínua
   diasMovimentacoes: 30,
-  diasTarefas: 7
+  diasTarefas: 7,
+  diasTarefasAlteradas: 3 // tarefas de validade alteradas (quem encerrou), todo ciclo
 }
 
 // Endereços aceitos como RUB: o nome da loja (l0<número>-rub01) ou um IP da rede interna.

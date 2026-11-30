@@ -109,7 +109,7 @@ export const itensEsperadosDoDia = grupo => (grupo?.locais || [])
 
 // Listas em JSON: as de alerta vêm em todo ciclo; as que mudam pouco ao longo do dia, a cada
 // HORAS_LISTAS_LENTAS; os cadastros, a cada HORAS_CADASTROS.
-export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'reincidencias']
+export const LISTAS_CICLO = ['rupturaExposicao', 'estoqueNegativo', 'reincidencias', 'tarefasAlteradas']
 export const LISTAS_LENTAS = ['movimentacoes', 'tarefas', 'dispositivos', 'semVenda']
 export const LISTAS_CADASTRO = ['locais', 'usuarios', 'vinculos']
 export const ROTULOS_LISTA = {
@@ -126,7 +126,9 @@ export const ROTULOS_LISTA = {
   foraDaVenda: 'Trânsito e estoque fora da venda, por produto',
   validadeLotes: 'Quantidade de cada validade (lotes)',
   papaFila: 'Papa-Fila (cestas)',
-  custos: 'Custo dos produtos'
+  custos: 'Custo dos produtos',
+  tarefasAlteradas: 'Tarefas de validade (quem encerrou)',
+  itensMovimentacoes: 'Produtos das movimentações internas'
 }
 export const HORAS_ESTOQUE = 2
 export const HORAS_LISTAS_LENTAS = 2
@@ -155,7 +157,8 @@ export const precisaAtualizar = (quando, horas, agora = new Date()) => {
 // estado = { assinaturas: {chave: assinatura}, ultimas: {estoque, cadastros, <lista>: quando} }
 // codigosValidade: produtos da lista de validades guardada; o coletor lê os lotes de cada um.
 // codigosComLotes: produtos que já têm os lotes guardados (entre as leituras completas, só os outros).
-export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [], codigosComLotes = [] } = {}) => {
+// movimentacoesConhecidas: requisições já guardadas e finalizadas (o coletor só lê os produtos das outras).
+export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), codigosValidade = [], codigosComLotes = [], movimentacoesConhecidas = [] } = {}) => {
   const assinaturas = estado.assinaturas || {}
   const ultimas = estado.ultimas || {}
   // Mais antigo primeiro: a ruptura usa os locais da presença anterior.
@@ -170,6 +173,7 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), c
   if (precisaAtualizar(ultimas.estoque, HORAS_ESTOQUE, agora)) itens.push({ chave: 'estoque', tipo: 'estoque', rotulo: 'Estoque total da loja' })
   itens.push({ chave: 'naoVinculados', tipo: 'naoVinculados', rotulo: 'Itens não vinculados' })
   for (const nome of LISTAS_LENTAS) if (precisaAtualizar(ultimas[nome], HORAS_LISTAS_LENTAS, agora)) itens.push(lista(nome))
+  if (precisaAtualizar(ultimas.itensMovimentacoes, HORAS_LISTAS_LENTAS, agora)) itens.push({ ...lista('itensMovimentacoes'), conhecidas: movimentacoesConhecidas })
   if (precisaAtualizar(ultimas.papaFila, HORAS_PAPA_FILA, agora)) itens.push(lista('papaFila'))
   const lotes = pedidoDeLotes({ codigosValidade, codigosComLotes, ultima: ultimas.validadeLotes, agora })
   if (lotes) itens.push({ ...lista('validadeLotes'), ...lotes })
@@ -201,11 +205,11 @@ export const CATEGORIAS_COLETA = [
   { id: 'estoque', rotulo: 'Estoque total', de: i => i.tipo === 'estoque' || i.lista === 'custos' },
   { id: 'naoVinculados', rotulo: 'Não vinculados', de: i => i.tipo === 'naoVinculados' },
   { id: 'alertas', rotulo: 'Alertas de estoque', de: i => ['rupturaExposicao', 'estoqueNegativo', 'semVenda', 'reincidencias'].includes(i.lista) },
-  { id: 'perdas', rotulo: 'Perdas', de: i => i.lista === 'movimentacoes' },
+  { id: 'perdas', rotulo: 'Perdas', de: i => ['movimentacoes', 'itensMovimentacoes'].includes(i.lista) },
   { id: 'foraDaVenda', rotulo: 'Trânsito e fora da venda', de: i => i.lista === 'foraDaVenda' },
   { id: 'coletores', rotulo: 'Coletores', de: i => i.lista === 'dispositivos' },
   { id: 'papaFila', rotulo: 'Papa-Fila', de: i => i.lista === 'papaFila' },
-  { id: 'tarefas', rotulo: 'Tarefas', de: i => i.lista === 'tarefas' },
+  { id: 'tarefas', rotulo: 'Tarefas', de: i => ['tarefas', 'tarefasAlteradas'].includes(i.lista) },
   { id: 'cadastros', rotulo: 'Locais, vínculos e usuários', de: i => ['locais', 'usuarios', 'vinculos'].includes(i.lista) }
 ]
 const FINAIS = ['concluido', 'semAcesso', 'falhou']

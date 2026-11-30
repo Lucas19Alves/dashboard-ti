@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useRubStore } from '../stores/rubStore'
-import { locaisEspeciais, movimentacaoRub, perdasPorMotivo, porGiro, produtoRub, tarefasDeValidadeAbertas } from '../rub/extras'
+import { ehPerdaRub, locaisEspeciais, movimentacaoRub, perdasPorMotivo, porGiro, produtoRub, tarefasDeValidadeAbertas } from '../rub/extras'
 import { formatarData, formatarDataHora } from '../utils/data'
 import { reais } from '../utils/formato'
 import { useProdutos } from './useProdutos'
@@ -49,7 +49,7 @@ export const useListasRub = () => {
   const negativo = computed(() => rub.lista('estoqueNegativo').map(produtoRub).map(completar).sort((a, b) => a.estoque - b.estoque))
   const especiais = computed(() => locaisEspeciais(rub.quadros))
   const totalForaDaVenda = computed(() => especiais.value.reduce((t, e) => t + e.produtos, 0))
-  const baixas = computed(() => rub.lista('movimentacoes').map(movimentacaoRub))
+  const baixas = computed(() => rub.lista('movimentacoes').map(movimentacaoRub).filter(ehPerdaRub))
   const perdasMotivo = computed(() => perdasPorMotivo(rub.lista('movimentacoes')))
   const custoPerdas = computed(() => perdasMotivo.value.reduce((s, p) => s + p.custo, 0))
   const tarefasValidade = computed(() => tarefasDeValidadeAbertas(rub.lista('tarefas')))

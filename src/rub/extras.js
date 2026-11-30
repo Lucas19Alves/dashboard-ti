@@ -87,9 +87,12 @@ export const movimentacaoRub = m => {
     localOrigem: texto(m.LOCAL_ORIGEM || m.T7_CODIGO)
   }
 }
+// Baixa de verdade: tira do estoque. Transferência, transformação e estorno movem ou devolvem; cancelada não
+// valeu; "recuperação" devolve ao estoque.
+export const ehPerdaRub = m => !/transf|estorno/i.test(m.tipo) && !/cancel/i.test(m.situacao) && !/^recupera/i.test(m.motivo)
 export const perdasPorMotivo = (movimentacoes) => {
   const mapa = new Map()
-  for (const m of (movimentacoes || []).map(movimentacaoRub)) {
+  for (const m of (movimentacoes || []).map(movimentacaoRub).filter(ehPerdaRub)) {
     const r = mapa.get(m.motivo) || { motivo: m.motivo, quantidade: 0, custo: 0, vencimento: m.vencimento }
     r.quantidade++
     r.custo += m.custo

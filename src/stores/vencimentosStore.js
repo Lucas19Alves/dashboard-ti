@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, shallowRef, watch } from 'vue'
 import { db } from '../db/appDb'
 import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
@@ -7,6 +7,8 @@ import { useRubStore } from './rubStore'
 import { lotesDeValidade } from '../rub/extras'
 import { aplicarLotes } from '../utils/estoque/lotesValidade'
 import { classificarPrazo, totaisDePrazo } from '../utils/estoque/prazoValidade'
+import { fotoDasValidades } from '../utils/estoque/historicoValidades'
+import { hojeISO } from '../utils/data'
 
 export const useVencimentosStore = defineStore('vencimentos', () => {
   // Linhas como vieram da planilha (é o que fica guardado).
@@ -17,6 +19,40 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
   const lotes = computed(() => lotesDeValidade(rub.lista('validadeLotes')))
   const itens = computed(() => aplicarLotes(brutos.value, lotes.value))
   const analise = computed(() => (brutos.value.length ? analisar(itens.value) : null))
+
+  // --- Histórico: uma foto por dia da lista de validades (com a quantidade de cada lote) ---
+  const fotos = shallowRef([]) // resumo: [{ id, data, salvaEm, total }]
+  const carregarFotos = async () => {
+    try { fotos.value = (await db.validadeFotos.toArray()).sort((a, b) => a.data.localeCompare(b.data)) } catch (e) { console.error('Erro ao carregar o histórico das validades', e) }
+  }
+  // A foto de hoje é refeita a cada importação e quando chegam os lotes do RUB (vale a última do dia).
+  const guardarFotoDoDia = async () => {
+    const f = fotoDasValidades(itens.value, hojeISO())
+    if (!f.total) return
+    const { itens: lotesDaFoto, ...meta } = f
+    try {
+      await db.transaction('rw', db.validadeFotos, db.validadeFotoItens, async () => {
+        await db.validadeFotos.put(meta)
+        await db.validadeFotoItens.put({ id: f.id, itens: lotesDaFoto })
+      })
+      await carregarFotos()
+    } catch (e) { console.error('Erro ao guardar a foto das validades', e) }
+  }
+  watch(lotes, () => { if (brutos.value.length && fotos.value.some(f => f.id === hojeISO())) guardarFotoDoDia() })
+  // Lotes de todas as fotos (a aba Histórico e a ficha do item). `desde` (AAAA-MM-DD) limita às recentes.
+  const itensDasFotos = async ({ desde = '' } = {}) => {
+    const lista = fotos.value.filter(f => !desde || f.data >= desde)
+    const registros = await db.validadeFotoItens.bulkGet(lista.map(f => f.id))
+    return lista.map((f, k) => ({ ...f, itens: registros[k]?.itens || [] }))
+  }
+  const apagarFoto = async (id) => {
+    await db.transaction('rw', db.validadeFotos, db.validadeFotoItens, async () => {
+      await db.validadeFotos.delete(id)
+      await db.validadeFotoItens.delete(id)
+    })
+    await carregarFotos()
+    registrarAlteracao('foto das validades apagada')
+  }
 
   const parseDateBR = (valor) => {
     if (!valor) return null
@@ -86,6 +122,9 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
     } catch (e) {
       console.error('Erro ao carregar vencimentos do IndexedDB', e)
     }
+    await carregarFotos()
+    // Validades guardadas antes do histórico existir: viram a primeira foto.
+    if (brutos.value.length && !fotos.value.length) await guardarFotoDoDia()
   }
 
   const processarExcelVencimentos = async (file) => {
@@ -136,6 +175,7 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
     } catch (e) {
       console.error('Erro ao salvar vencimentos no IndexedDB', e)
     }
+    await guardarFotoDoDia()
     return resultado
   }
 
@@ -192,6 +232,10 @@ export const useVencimentosStore = defineStore('vencimentos', () => {
     setores,
     processarExcelVencimentos,
     carregarVencimentosPersistidos,
-    limparVencimentos
+    limparVencimentos,
+    fotos,
+    carregarFotos,
+    itensDasFotos,
+    apagarFoto
   }
 })

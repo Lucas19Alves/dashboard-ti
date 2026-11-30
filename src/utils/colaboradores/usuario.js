@@ -31,5 +31,7 @@ export const chaveUsuario = (valor) => {
 export const rotuloUsuario = (valor) => {
   const { matricula, nome, original } = separarUsuario(valor)
   if (nome && matricula) return `${nome} (${matricula})`
-  return nome || matricula || original
+  // Só o nome, como vem nas tarefas e baixas do RUB ("MARIA CLARA SOUZA"): mesma grafia das auditorias.
+  const so = nome || matricula || original
+  return /\p{Lu}/u.test(so) && !/\p{Ll}/u.test(so) ? capitalizar(so) : so
 }

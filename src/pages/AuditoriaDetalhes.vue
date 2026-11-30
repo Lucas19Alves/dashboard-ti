@@ -1,20 +1,21 @@
 <script setup>
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch, defineAsyncComponent } from 'vue'
 import { codigoLocal } from '../utils/auditoria/itemAuditoria'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
-import UploadAnaliseAuditoria from '../components/auditoria/UploadAnaliseAuditoria.vue'
 import ModalMetrica from '../components/auditoria/ModalMetrica.vue'
 import ModalSetorLocal from '../components/auditoria/ModalSetorLocal.vue'
-import AbaUsuariosAuditoria from '../components/auditoria/AbaUsuariosAuditoria.vue'
-import RelatorioAuditoria from '../components/auditoria/RelatorioAuditoria.vue'
-import MapaLoja from '../components/auditoria/MapaLoja.vue'
-import PlanoAcaoAuditoria from '../components/auditoria/PlanoAcaoAuditoria.vue'
-import EscalaSugerida from '../components/auditoria/EscalaSugerida.vue'
-import AbaDadosAuditoria from '../components/auditoria/AbaDadosAuditoria.vue'
+import UploadAnaliseAuditoria from '../components/auditoria/UploadAnaliseAuditoria.vue'
 import AbaVisaoGeralAuditoria from '../components/auditoria/AbaVisaoGeralAuditoria.vue'
-import AbaEstatisticasAuditoria from '../components/auditoria/AbaEstatisticasAuditoria.vue'
-import AbaAtencaoAuditoria from '../components/auditoria/AbaAtencaoAuditoria.vue'
+// As outras abas, o mapa, o relatório e a importação só baixam quando abertas (a Visão geral abre primeiro).
+const AbaUsuariosAuditoria = defineAsyncComponent(() => import('../components/auditoria/AbaUsuariosAuditoria.vue'))
+const RelatorioAuditoria = defineAsyncComponent(() => import('../components/auditoria/RelatorioAuditoria.vue'))
+const MapaLoja = defineAsyncComponent(() => import('../components/auditoria/MapaLoja.vue'))
+const PlanoAcaoAuditoria = defineAsyncComponent(() => import('../components/auditoria/PlanoAcaoAuditoria.vue'))
+const EscalaSugerida = defineAsyncComponent(() => import('../components/auditoria/EscalaSugerida.vue'))
+const AbaDadosAuditoria = defineAsyncComponent(() => import('../components/auditoria/AbaDadosAuditoria.vue'))
+const AbaEstatisticasAuditoria = defineAsyncComponent(() => import('../components/auditoria/AbaEstatisticasAuditoria.vue'))
+const AbaAtencaoAuditoria = defineAsyncComponent(() => import('../components/auditoria/AbaAtencaoAuditoria.vue'))
 import NavAbasAuditoria from '../components/auditoria/NavAbasAuditoria.vue'
 import UiModal from '../components/ui/UiModal.vue'
 import UiButton from '../components/ui/UiButton.vue'

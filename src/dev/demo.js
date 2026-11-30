@@ -4,6 +4,7 @@
 import { db } from '../db/appDb'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
+import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { mesclarImportacao, tratarPlanilha } from '../utils/estoque/naoVinculados'
 import { configuracoes } from '../composables/useConfiguracoes'
 
@@ -139,15 +140,112 @@ const criarAuditorias = async (store, hoje) => {
   }
 }
 
+// Validades com 28 dias de histórico simulado: cada produto tem lotes (validade e quantidade), vende
+// todo dia do lote que vence antes (alguns fora de ordem), compra quando o estoque baixa e retira os
+// vencidos (às vezes com atraso). Daí saem as fotos diárias do estoque e das validades, as planilhas de
+// validades e de estoque total de hoje e os lotes do RUB.
+const DIAS_HISTORICO = 28
+let lotesDemo = []
 const criarVencimentos = async (hoje) => {
-  const linhas = catalogo.filter(p => !/BAZAR|LIMPEZA/.test(p.setor) && chance(0.35)).map(p => {
-    const validade = somar(hoje, int(-6, 45))
-    return {
-      'Código': p.codigo, Produto: p.produto, Situação: 'Ativo', 'Data de validade': br(validade), 'Estoque atual': int(0, 60),
-      'Classe de Produto Raiz': p.setor, Fornecedor: p.fornecedor, Locais: p.local, Usuário: um(USUARIOS), 'Última compra': br(somar(hoje, -int(2, 40)))
+  const produtos = catalogo.filter(p => !/BAZAR|LIMPEZA/.test(p.setor) && chance(0.35))
+  const fotosEstoque = new Map()
+  const fotosValidade = new Map()
+  const adicionar = (mapa, data, item) => { if (!mapa.has(data)) mapa.set(data, []); mapa.get(data).push(item) }
+  const linhas = []
+  const estoqueHoje = []
+  const removidos = []
+  const quedas = []
+  lotesDemo = []
+  for (const p of produtos) {
+    const venda = p.perfil === 'parado' ? 0 : rnd() * 4
+    const foraDeOrdem = chance(0.08)
+    const atrasaRetirada = chance(0.3)
+    const comQueda = chance(0.06)
+    let lotes = [{ v: -DIAS_HISTORICO + int(2, 18), q: int(4, 30), sai: null }, { v: -DIAS_HISTORICO + int(15, 40), q: int(4, 30), sai: null }]
+    let compra = -DIAS_HISTORICO - int(1, 10)
+    let d = int(0, 3)
+    for (let t = -DIAS_HISTORICO + 1; t <= 0; t++) {
+      // Vencido fica na lista até ser retirado (no dia seguinte, ou dias depois).
+      for (const l of lotes) if (l.v <= t && l.sai === null) l.sai = l.v + (atrasaRetirada ? int(2, 5) : 1)
+      for (const l of lotes) if (l.sai !== null && t >= l.sai && l.q > 0) removidos.push({ p, dia: t, q: l.q })
+      lotes = lotes.filter(l => l.sai === null || t < l.sai)
+      const validos = lotes.filter(l => l.v > t && l.q > 0).sort((a, b) => a.v - b.v)
+      if (foraDeOrdem) validos.reverse()
+      let s = venda ? Math.round(rnd() * venda * 2) : 0
+      const vendeu = s > 0 && validos.length > 0
+      for (const l of validos) { const x = Math.min(l.q, s); l.q -= x; s -= x }
+      // De vez em quando o estoque cai sem venda (avaria, troca).
+      if (comQueda && t === -6 && validos[0]?.q > 2) { validos[0].q -= 2; quedas.push({ p, dia: t }) }
+      lotes = lotes.filter(l => l.q > 0)
+      d = vendeu ? 0 : d + 1
+      if (lotes.reduce((a, l) => a + l.q, 0) < 6 && chance(0.6)) { lotes.push({ v: t + int(6, 30), q: int(10, 40), sai: null }); compra = t }
+      const data = iso(somar(hoje, t))
+      const e = lotes.reduce((a, l) => a + l.q, 0)
+      adicionar(fotosEstoque, data, { c: p.codigo, e, d, u: iso(somar(hoje, compra)), s: p.setor.replace(/^\d+\s*-\s*/, '') })
+      for (const l of lotes) adicionar(fotosValidade, data, { c: p.codigo, v: iso(somar(hoje, l.v)), q: l.q, e, k: 1, u: 'UN', s: 'Ativo', st: p.setor, f: p.fornecedor, p: p.produto })
     }
-  })
+    const e = lotes.reduce((a, l) => a + l.q, 0)
+    estoqueHoje.push({ 'Código': p.codigo, Nome: p.produto, Estoque: e, 'Estoque Indisponível': 0, 'Dias sem venda': d, 'Última venda': br(somar(hoje, -d)), 'Última Compra': br(somar(hoje, compra)), 'Classe de Produto': p.classe, 'Classe de Produto Raiz': p.setor, Fornecedor: p.fornecedor })
+    for (const l of lotes) {
+      linhas.push({
+        'Código': p.codigo, Produto: p.produto, Situação: 'Ativo', 'Data de validade': br(somar(hoje, l.v)), 'Estoque atual': e,
+        'Classe de Produto Raiz': p.setor, Fornecedor: p.fornecedor, Locais: p.local, Usuário: um(USUARIOS), 'Última compra': br(somar(hoje, compra))
+      })
+      lotesDemo.push({ CODIGO: p.codigo, DATA_VALIDADE: iso(somar(hoje, l.v)), QTD_VALIDADE: String(l.q), DATA_ENTRADA: iso(somar(hoje, compra)), LOCAL: p.local })
+    }
+  }
   await useVencimentosStore().processarExcelVencimentos(csv('validades', Object.keys(linhas[0]), linhas))
+  const agora = new Date().toISOString()
+  await db.estoqueFotos.bulkPut([...fotosEstoque].map(([data, itens]) => ({ id: data, data, importadoEm: agora, arquivo: 'demonstração', total: itens.length })))
+  await db.estoqueFotoItens.bulkPut([...fotosEstoque].map(([data, itens]) => ({ id: data, itens })))
+  await db.validadeFotos.bulkPut([...fotosValidade].map(([data, itens]) => ({ id: data, data, salvaEm: agora, total: itens.length })))
+  await db.validadeFotoItens.bulkPut([...fotosValidade].map(([data, itens]) => ({ id: data, itens })))
+  await db.acompanhamento.bulkPut(criarAcompanhamento(hoje, produtos, removidos, quedas))
+  // Estoque total de hoje (a mesma simulação): a foto de hoje é refeita pela importação, com os mesmos números.
+  await useEstoqueTotalStore().importar(csv('estoque', Object.keys(estoqueHoje[0]), estoqueHoje))
+}
+
+// Registros de quem resolveu (tabela `acompanhamento`), no formato do RUB: tarefas de validade, baixas (por
+// vencimento dos lotes retirados, por avaria das quedas) e entrada e saída das listas de alerta.
+const criarAcompanhamento = (hoje, produtos, removidos, quedas) => {
+  const nome = u => u.replace(/^d+s*((.*))$/, '$1')
+  const quando = (dias, hora = '10:00') => `${iso(somar(hoje, dias))} ${hora}:00.000`
+  const tarefas = []
+  const baixas = []
+  let req = 52000
+  let tarefa = 490000
+  const baixa = (p, dias, motivo, qtd) => {
+    const u = um(USUARIOS)
+    baixas.push({ ID_REQUISICAO_AVARIA: String(req++), MOTIVO: motivo, TIPO_MOV: 'MIP', SITUACAO_MOV: 'Finalizada', DATA_INICIO: quando(dias, `${int(8, 18)}:${int(10, 59)}`), DATA_FIM: quando(dias, '19:00'), USERNAME: u, LOCAL_ORIGEM: 'LJ', CODIGO: p.codigo, QTD: String(qtd), CUSTO: (qtd * (int(150, 3000) / 100)).toFixed(2) })
+  }
+  const novaTarefa = (p, criada, dias, situacao, usuario) => tarefas.push({ ID_TAREFA: String(tarefa++), TAREFA_TIPO: 'Validade', TIPO: '26', TAREFA_SITUACAO: situacao, PRODUTO_CODIGO: p.codigo, PRODUTO_NOME: p.produto, CLASSE: p.setor, DATA_CRIACAO: quando(criada, '04:00'), ULTIMA_ALTERACAO: quando(dias, `${int(7, 17)}:${int(10, 59)}`), USUARIO_ATRIBUICAO: usuario })
+  // Lote vencido retirado: com baixa por vencimento, só com a tarefa encerrada ou sem registro.
+  for (const r of removidos) {
+    const x = rnd()
+    if (x < 0.6) baixa(r.p, r.dia - (chance(0.3) ? 1 : 0), '338: LOJA - VENCIMENTO', r.q)
+    else if (x < 0.85) novaTarefa(r.p, r.dia - 1, r.dia, 'Encerrada', nome(um(USUARIOS)))
+  }
+  for (const q of quedas) if (chance(0.5)) baixa(q.p, q.dia, '334: LOJA - AVARIA OPERACIONAL', 2)
+  // Tarefas de validade dos últimos dias, em todas as situações.
+  for (const p of produtos.slice(0, 60)) {
+    const criada = -int(0, 10)
+    const x = rnd()
+    const situacao = x < 0.5 ? 'Encerrada' : x < 0.7 ? 'Cancelada Usuário' : x < 0.8 ? 'Cancelada Sistema' : 'Aberta'
+    const feita = situacao === 'Aberta' ? criada : Math.min(0, criada + int(0, 2))
+    novaTarefa(p, criada, feita, situacao, situacao === 'Cancelada Sistema' || (situacao === 'Aberta' && chance(0.5)) ? '' : nome(um(USUARIOS)))
+  }
+  // Listas de alerta: quando o item entrou e saiu (estoque negativo resolvido por ajuste com baixa).
+  const registro = []
+  for (const [tipo, n] of [['negativo', 10], ['faltaGondola', 14], ['transito', 8]]) {
+    for (let k = 0; k < n; k++) {
+      const p = um(catalogo)
+      const abre = -int(2, 20)
+      const fecha = chance(0.75) ? Math.min(0, abre + int(1, 5)) : null
+      if (tipo === 'negativo' && fecha !== null && chance(0.7)) baixa(p, fecha, '9996: IDENTIFICACAO DE QUANTIDADE/VALOR', int(1, 6))
+      registro.push({ id: `${tipo}|${p.codigo}|${abre}`, tipo, codigo: p.codigo, produto: p.produto, detalhe: null, abertaEm: `${iso(somar(hoje, abre))}T08:00:00.000Z`, vistaEm: `${iso(somar(hoje, fecha ?? 0))}T08:00:00.000Z`, fechadaEm: fecha === null ? null : `${iso(somar(hoje, fecha))}T09:00:00.000Z`, antesDoRegistro: false })
+    }
+  }
+  return [{ chave: 'tarefas', valor: tarefas }, { chave: 'baixas', valor: baixas }, { chave: 'registro', valor: registro }]
 }
 
 const criarNaoVinculados = async (hoje, auditorias) => {
@@ -189,6 +287,7 @@ const criarRub = async (store, hoje) => {
     rupturaExposicao: sorteio(23).map(p => produto(p)),
     estoqueNegativo: sorteio(9).map(p => produto(p, { ESTOQUE_DISPONIVEL: String(-int(1, 24)) })),
     semVenda: sorteio(14).map(p => produto(p, { DIAS_SEM_VENDA: int(31, 140) })),
+    validadeLotes: lotesDemo,
     movimentacoes: Array.from({ length: 38 }, (_, i) => ({ ID_REQUISICAO_AVARIA: String(70100 + i), CODIGO: um(motivos), VIEW_COLUMN_TIPO: 'Perda', VIEW_COLUMN_SITUACAO: 'Encerrada', CUSTO: (rnd() * 180 + 4).toFixed(2), DATA_INICIO: iso(somar(hoje, -int(0, 29))), USERNAME: um(USUARIOS), LOCAL_ORIGEM: um(Object.values(SETORES).flat()) })),
     tarefas: sorteio(17).map(p => ({ TAREFA_TIPO: 'Validade', TAREFA_SITUACAO: chance(0.7) ? 'Aberta' : 'Em execução', USUARIO_ATRIBUICAO: chance(0.6) ? um(USUARIOS) : '', DATA_CRIACAO: `${iso(somar(hoje, -int(0, 2)))} 0${int(6, 9)}:${int(10, 59)}`, PRODUTO_CODIGO: p.codigo, PRODUTO_NOME: p.produto, CLASSE: p.setor, ESTOQUE: String(int(1, 40)) })),
     dispositivos: Array.from({ length: 14 }, (_, i) => ({ IDENTIFICACAO: `COLETOR ${String(i + 1).padStart(2, '0')}`, VIEW_COLUMN_STATUS: i < 6 ? 'Logado' : i < 13 ? 'Offline' : 'Bloqueado', NOME: i < 6 ? USUARIOS[i] : '', TIPO: 'TC21', VERSAO: '4.12.0', PATRIMONIO: String(880100 + i), T2_NOME: i === 13 ? 'Manutenção' : '' }))
@@ -224,7 +323,7 @@ const criarRub = async (store, hoje) => {
 }
 
 export const carregarDemo = async (pinia) => {
-  await Promise.all([db.auditorias.clear(), db.vencimentos.clear(), db.planosAcao.clear(), db.naoVinculados.clear(), db.itensAuditoria.clear(), db.rub.clear()])
+  await Promise.all([db.auditorias.clear(), db.vencimentos.clear(), db.planosAcao.clear(), db.naoVinculados.clear(), db.itensAuditoria.clear(), db.rub.clear(), db.estoqueTotal.clear(), db.config.delete('estoqueTotal'), db.estoqueFotos.clear(), db.estoqueFotoItens.clear(), db.validadeFotos.clear(), db.validadeFotoItens.clear(), db.acompanhamento.clear()])
   const store = useAuditoriasStore(pinia)
   store.auditorias = []
   const hoje = new Date()

@@ -30,6 +30,35 @@ describe('linha do tempo e diagnóstico', () => {
     expect(ev.map(e => e.tipo)).toEqual(['validade', 'entrada', 'queda', 'auditoria'])
     expect(ev[0].futuro).toBe(true)
   })
+  it('junta dias seguidos de venda numa linha e marca a queda fora do normal', () => {
+    const ev = linhaDoTempo({
+      fotosItem: [f('2026-11-01', 20, 0), f('2026-11-02', 18, 0), f('2026-11-03', 15, 0), f('2026-11-04', 12, 0), f('2026-11-05', 900, 0), f('2026-11-06', 12, 1)],
+      custo: 2,
+      hoje: '2026-11-10'
+    })
+    expect(ev.map(e => e.titulo)).toEqual(['Queda fora do normal', 'Estoque subiu sem compra', 'Vendeu'])
+    expect(ev[2]).toMatchObject({ quantidade: 8, dias: 3, desde: '2026-11-01', antes: 20, depois: 12 })
+    expect(ev[2].detalhe).toContain('de 01/11 a 04/11 (3 dias')
+  })
+  it('mostra baixas e quem encerrou a tarefa de validade', () => {
+    const ev = linhaDoTempo({
+      baixas: [{ data: '2026-11-05', requisicao: '7', motivo: 'LOJA - AVARIA OPERACIONAL', quantidade: 2, custo: 9, usuario: 'ANA SOUZA' }],
+      historicoTarefas: [{ criada: '2026-11-03', data: '2026-11-04', hora: '09:15', encerrada: true, usuario: 'BRUNO LIMA' }],
+      hoje: '2026-11-10'
+    })
+    expect(ev.map(e => e.titulo)).toEqual(['Baixa: loja - avaria operacional', 'Validade conferida por Bruno Lima'])
+    expect(ev[0].detalhe).toContain('por Ana Souza')
+  })
+  it('conta o ciclo de cada lote pelo histórico das validades', () => {
+    const ciclos = [
+      { validade: '2026-11-05', primeira: '2026-11-01', destino: 'venceu', sobra: 4, qtdMax: 10, valorSobra: 8, retiradaPendente: true, diasVencido: 2, desdeOInicio: false, unidade: 'UN' },
+      { validade: '2026-11-20', primeira: '2026-11-03', destino: 'saiuAntes', saiuEm: '2026-11-08', qtdInicial: 6, desdeOInicio: false },
+      { validade: '2026-11-25', primeira: '2026-11-01', destino: 'ativo', qtdUltima: 9, desdeOInicio: true }
+    ]
+    const ev = linhaDoTempo({ ciclos, validades: [{ _validadeISO: '2026-11-25', _estoque: 9 }], hoje: '2026-11-10' })
+    expect(ev.map(e => e.titulo)).toEqual(['Lote de 25/11/2026 vence', 'Lote de 20/11/2026 acabou antes de vencer', 'Lote de 05/11/2026 venceu com 4 un sobrando', 'Lote de 20/11/2026 entrou na lista de validades', 'Lote de 05/11/2026 entrou na lista de validades'])
+    expect(ev[2].detalhe).toContain('retirada pendente')
+  })
   it('acha onde o item travou', () => {
     const fotosItem = [f('2026-11-01', 40, 0), f('2026-11-08', 26, 0), f('2026-11-15', 12, 0)]
     const diag = diagnosticoDoItem({
@@ -59,6 +88,14 @@ describe('perdas sem explicação', () => {
     expect(r).toEqual([expect.objectContaining({ codigo: 'A', quantidade: 3, valor: 7.5, conferir: false })])
   })
 
+  it('queda coberta por baixa registrada no RUB não é perda sem explicação', () => {
+    const foto = (data, e, d) => ({ data, itens: [{ c: 'P', e, d, u: 'x', s: 'PADARIA' }] })
+    const fotos = [foto('2026-11-01', 20, 0), foto('2026-11-02', 15, 1), foto('2026-11-03', 10, 2)]
+    const baixas = new Map([['P', [{ data: '2026-11-02', quantidade: 5 }, { data: '2026-11-03', quantidade: 3 }]]])
+    const [r] = perdasSemExplicacao({ fotos, custos: new Map([['P', 1]]), baixas })
+    // 20 → 15: a baixa de 5 explica tudo; 15 → 10: a de 3 explica parte, sobram 2 sem explicação.
+    expect(r).toMatchObject({ quantidade: 2, registrada: 3, vezes: 1 })
+  })
   it('queda atípica (estoque lançado errado e corrigido) fica fora do valor e marcada para conferir', () => {
     // Cerveja com ~8 un.: um dia aparece com 8.439 (lançamento errado) e volta a 8 sem venda registrada.
     const foto = (data, e, d) => ({ data, itens: [{ c: 'C', e, d, u: 'x', s: 'BEBIDAS' }] })

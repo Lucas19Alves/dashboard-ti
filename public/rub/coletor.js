@@ -6,7 +6,7 @@
 (function () {
   'use strict'
   // Sobe sempre que o coletor passa a entender pedidos novos: o painel recusa um coletor de outra versão.
-  var PROTOCOLO = 6
+  var PROTOCOLO = 7
   var script = document.currentScript
   var PAINEL = (script && script.getAttribute('data-painel')) || (script && new URL(script.src).origin) || ''
 
@@ -22,7 +22,7 @@
   var estado = {
     token: null,
     alvo: null,
-    config: { diasAuditorias: 14, intervaloMinutos: 30, diasMovimentacoes: 30, diasTarefas: 7 },
+    config: { diasAuditorias: 14, intervaloMinutos: 30, diasMovimentacoes: 30, diasTarefas: 7, diasTarefasAlteradas: 3 },
     rodando: false,
     parado: false,
     timer: null,
@@ -73,6 +73,9 @@
     if (erro) throw erro
   }
 
+  // Texto de um aviso do RUB: vem em `message` ou, nos avisos em janela, em `messageDef.message`
+  // (ex.: "(RUB-002) Relatório não possui dados").
+  var textoAviso = function (x) { return String((x && (x.message || (x.messageDef && x.messageDef.message))) || '') }
   async function req (caminho, corpo) {
     await pegarVaga()
     try { return await reqDireto(caminho, corpo) } finally { soltarVaga() }
@@ -95,8 +98,8 @@
         if (SEM_ACESSO.test(textoErro)) throw ErroColeta('Seu usuário do RUB não tem acesso (' + textoErro + ').', 'acesso')
         throw ErroColeta('O RUB recusou um pedido (' + textoErro + ').')
       }
-      var negado = Array.isArray(j) && j.find(function (x) { return x.tipo === 'MESSAGE' && SEM_ACESSO.test(String(x.message || '')) })
-      if (negado) throw ErroColeta('Seu usuário do RUB não tem acesso (' + negado.message + ').', 'acesso')
+      var negado = Array.isArray(j) && j.find(function (x) { return x.tipo === 'MESSAGE' && SEM_ACESSO.test(textoAviso(x)) })
+      if (negado) throw ErroColeta('Seu usuário do RUB não tem acesso (' + textoAviso(negado) + ').', 'acesso')
       return j
     } catch (e) {
       if (e.name === 'AbortError') throw ErroColeta('O RUB demorou demais para responder.')
@@ -156,9 +159,10 @@
     var j = await req(caminho, corpo)
     var ext = j.find(function (x) { return x.tipo === 'EXTERNAL' })
     if (!ext) {
-      var m = j.find(function (x) { return x.message })
-      var texto = (m && m.message) || ''
-      if (/n[ãa]o possui dados/i.test(texto)) return null
+      var m = j.find(function (x) { return textoAviso(x) })
+      var texto = textoAviso(m)
+      // Nada para gerar (ex.: nenhum item não vinculado): planilha vazia, não erro.
+      if (/n[ãa]o possui dados|RUB-002/i.test(texto)) return null
       throw ErroColeta(texto || 'O RUB não gerou a planilha.')
     }
     var r = await fetch('/rest/' + ext.url)
@@ -352,6 +356,29 @@
     corpo.selectedRows[pg] = []; corpo.orderData[pg] = 'NOME'; corpo.filterData[pg] = filtros; corpo.dateFilter[pg] = []
     return gerarPlanilha('program/' + prog.pid + '/' + pg + '/action/$REQUEST_REPORT_XLS', corpo)
   }
+  // Estoque total em 5 faixas de estoque disponível, em paralelo (cerca de 8 s em vez de 23 s). Cada faixa é
+  // "> de" e "< até", com 1 de sobra entre elas: juntas cobrem todo estoque > 0 (também os fracionados, em kg);
+  // o painel tira as linhas repetidas. Se uma faixa falhar, busca a planilha inteira.
+  var FAIXAS_ESTOQUE = [[0, 12], [11, 40], [39, 120], [119, 400], [399, null]]
+  async function estoqueEmPartes (ctx, avisar) {
+    try {
+      var feitas = 0
+      var partes = await Promise.all(FAIXAS_ESTOQUE.map(async function (fx) {
+        var filtros = [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, String(fx[0]))]
+        if (fx[1] !== null) filtros.push(filtro('ESTOQUE_DISPONIVEL', 2, 4, String(fx[1])))
+        var b = await planilhaProdutos(ctx, filtros)
+        feitas++
+        if (avisar) avisar('Estoque total: ' + feitas + ' de ' + FAIXAS_ESTOQUE.length + ' partes')
+        return b
+      }))
+      return partes.filter(Boolean)
+    } catch (e) {
+      if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e
+      if (avisar) avisar('O estoque em partes falhou; buscando a planilha inteira…')
+      var inteira = await planilhaProdutos(ctx, [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')])
+      return inteira ? [inteira] : []
+    }
+  }
   // Quadro Validade do Dashboard: { inicio: 1º dia das não confirmadas, fim: último dia do quadro } (AAAA-MM-DD).
   async function periodoDoQuadroValidade (dash) {
     var j = await req('program/' + dash.pid + '/painel_validade/action/ACT_ATUALIZAR', corpoDashboard(dash))
@@ -414,6 +441,13 @@
     usuarios: async function (ctx) { var p = await abrir('CORE_OP_USUARIO'); return listar(p, p.raiz, { filtros: [filtro('STATUS', 2, 1, '1')], extras: ['ID_USUARIO'] }) },
     tarefas: async function (ctx) { var p = await abrir('CORE_TAREFA'); return listar(p, p.raiz, { filtros: [filtro('DATA_CRIACAO', 6, 3, dataBR(diasAtras(ctx.config.diasTarefas)))], extras: ['ID_TAREFA', 'TIPO', 'SITUACAO'], limite: 50000 }) },
     dispositivos: async function (ctx) { var p = await abrir('CORE_WEB_DISPOSITIVO'); return listar(p, p.raiz, { extras: ['STATUS'] }) },
+    // Tarefas de validade (TIPO 26) alteradas nos últimos dias, abertas, encerradas ou canceladas: quem
+    // fez e quando (USUARIO_ATRIBUICAO, ULTIMA_ALTERACAO). Pela alteração, e não pela criação, para pegar
+    // também as criadas antes e fechadas agora. O painel junta com as que já tem.
+    tarefasAlteradas: async function (ctx) {
+      var p = await abrir('CORE_TAREFA')
+      return listar(p, p.raiz, { filtros: [filtro('ULTIMA_ALTERACAO', 6, 3, dataBR(diasAtras(ctx.config.diasTarefasAlteradas || 3))), filtro('TIPO', 2, 1, '26')], extras: ['ID_TAREFA', 'TIPO', 'SITUACAO'], limite: 20000 })
+    },
     // Reincidências da Presença (botão "Reincidências" da tela Auditorias de Presença): quantas vezes cada
     // produto ativo e gerenciado ficou pendente nos últimos 6 meses. ACT_REINCIDENCIA só abre a consulta.
     reincidencias: async function (ctx) {
@@ -495,12 +529,36 @@
       })
       return out
     },
-    movimentacoes: async function (ctx) { var p = await abrir('AVARIA_OP_AVARIA'); return listar(p, p.raiz, { filtros: [filtro('DATA_INICIO', 4, 3, dataBR(diasAtras(ctx.config.diasMovimentacoes))), FILTRO_ATIVO()], extras: ['SITUACAO', 'TIPO'] }) }
+    // Sem o filtro padrão da tela (ATIVO = só as em andamento): todas as dos últimos dias, finalizadas,
+    // canceladas e em andamento; o painel separa o que é baixa.
+    movimentacoes: async function (ctx) { var p = await abrir('AVARIA_OP_AVARIA'); return listar(p, p.raiz, { filtros: [filtro('DATA_INICIO', 4, 3, dataBR(diasAtras(ctx.config.diasMovimentacoes)))], extras: ['SITUACAO', 'TIPO'] }) },
+    // Produtos de cada movimentação interna (baixa): motivo, quem fez, quantidade e custo (~50 ms cada).
+    // Só as que o painel ainda não tem já finalizadas (item.conhecidas); requisição sem itens vem com CODIGO nulo.
+    itensMovimentacoes: async function (ctx, avisar, item) {
+      var p = await abrir('AVARIA_OP_AVARIA')
+      var reqs = await listar(p, p.raiz, { filtros: [filtro('DATA_INICIO', 4, 3, dataBR(diasAtras(ctx.config.diasMovimentacoes)))], extras: ['SITUACAO', 'TIPO'] })
+      var conhecidas = {}
+      ;((item && item.conhecidas) || []).forEach(function (id) { conhecidas[String(id)] = true })
+      var novas = reqs.filter(function (r) { return !conhecidas[String(r.ID_REQUISICAO_AVARIA)] })
+      var out = []
+      var feitas = 0
+      await emParalelo(novas, 6, async function (r) {
+        var base = { ID_REQUISICAO_AVARIA: r.ID_REQUISICAO_AVARIA, MOTIVO: r.CODIGO, TIPO_MOV: r.VIEW_COLUMN_TIPO, SITUACAO_MOV: r.VIEW_COLUMN_SITUACAO, DATA_INICIO: r.DATA_INICIO, DATA_FIM: r.DATA_FIM, USERNAME: r.USERNAME, LOCAL_ORIGEM: r.LOCAL_ORIGEM || r.T7_CODIGO || null }
+        try {
+          var itens = await listar(p, 'dt_item', { pai: r, limite: 5000 })
+          if (!itens.length) out.push(Object.assign({}, base, { CODIGO: null, QTD: null, CUSTO: null }))
+          itens.forEach(function (i) { out.push(Object.assign({}, base, { CODIGO: i.CODIGO, QTD: i.QTD, CUSTO: i.CUSTO })) })
+        } catch (e) { if (e.tipo === 'sessao' || e.tipo === 'acesso') throw e }
+        feitas++
+        if (avisar) avisar('Produtos das movimentações: ' + feitas + ' de ' + novas.length)
+      })
+      return out
+    }
   }
 
   async function executarItem (ctx, item, avisar) {
     if (item.tipo === 'itens') return { arquivos: await relatorioItens(ctx, item.programa, item.dia, item.esperado, avisar) }
-    if (item.tipo === 'estoque') return { arquivo: await planilhaProdutos(ctx, [FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')]) }
+    if (item.tipo === 'estoque') return { arquivos: await estoqueEmPartes(ctx, avisar) }
     if (item.tipo === 'naoVinculados') return { arquivo: await planilhaProdutos(ctx, [filtro('PRODUTO_FILTER', 1, 1, 'PRODUTOS_NAO_VINCULADOS'), FILTRO_ATIVO(), filtro('ESTOQUE_DISPONIVEL', 2, 3, '0')]) }
     if (item.tipo === 'validades') return { arquivo: await relatorioValidade(ctx) }
     if (item.tipo === 'lista' && LISTAS[item.lista]) return { linhas: await LISTAS[item.lista](ctx, avisar, item) }

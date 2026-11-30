@@ -35,7 +35,7 @@ const importar = async () => {
     // A sugestão de local usa o histórico: espera os itens das auditorias chegarem.
     await auditoriasStore.aguardarItens()
     const { total, resolvidos } = await store.importar(arquivo.value, auditoriasStore.auditoriasValidas)
-    toast(`${total} itens sem local importados${resolvidos ? `; ${resolvidos} saíram da lista (já vinculados)` : ''}.`, 'success')
+    toast(total ? `${total} itens sem local importados${resolvidos ? `; ${resolvidos} saíram da lista (já vinculados)` : ''}.` : `Nenhum item sem local na planilha: lista zerada${resolvidos ? ` (${resolvidos} saíram da lista)` : ''}.`, 'success')
     mostrarUpload.value = false
     arquivo.value = null
   } catch (e) {
@@ -45,6 +45,19 @@ const importar = async () => {
   }
 }
 onMounted(() => { if (!store.itens.length) mostrarUpload.value = true })
+// O RUB não gera a planilha quando não há nenhum item sem local: zera a lista sem arquivo.
+const zerar = async () => {
+  carregando.value = true
+  try {
+    const { resolvidos } = await store.zerar()
+    toast(`Lista de não vinculados zerada${resolvidos ? `: ${resolvidos} saíram da lista (já vinculados)` : ''}.`, 'success')
+    mostrarUpload.value = false
+  } catch (e) {
+    toast(`Erro ao zerar: ${e?.message || 'desconhecido'}`, 'error')
+  } finally {
+    carregando.value = false
+  }
+}
 
 // --- Dados ---
 const hoje = hojeISO()
@@ -243,6 +256,10 @@ const PRIORIDADE = { alta: 'Vende toda semana', media: 'Com estoque', baixa: 'Se
           <UiButton :disabled="!arquivo || carregando" @click="importar">
             <i :class="carregando ? 'fas fa-spinner fa-spin' : 'fas fa-file-import'"></i>{{ carregando ? 'Processando...' : 'Importar' }}
           </UiButton>
+          <p class="border-t border-slate-200 pt-3 text-xs leading-relaxed text-slate-500">
+            O sistema não gera a planilha quando não há nenhum item sem local?
+            <button type="button" class="font-semibold text-blue-700 hover:underline disabled:opacity-50" :disabled="carregando" @click="zerar">Zerar a lista</button>: os itens pendentes contam como vinculados.
+          </p>
         </div>
       </UiModal>
 
