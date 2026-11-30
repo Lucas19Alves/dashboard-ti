@@ -60,9 +60,9 @@ describe('quem resolveu', () => {
     expect(de('vencido|C|2026-11-24')).toMatchObject({ por: '', como: 'Saiu da lista sem baixa registrada', alerta: 'semBaixa' })
     expect(de('vencido|F|2026-11-27')).toMatchObject({ resolvido: false, alerta: 'retirada', dias: 3 })
   })
-  it('tarefas de validade: encerrada resolve; cancelada não resolve nem fica aberta', () => {
+  it('tarefas de validade: encerrada resolve; cancelada não conta para nada', () => {
     expect(de('tarefa|10')).toMatchObject({ estado: 'resolvido', resolvido: true, por: 'BRUNO LIMA', resolvidaEm: '2026-11-22' })
-    expect(de('tarefa|11')).toMatchObject({ estado: 'cancelado', resolvido: false, resolvidaEm: null, canceladaEm: '2026-11-28', como: 'Cancelada por Bruno Lima, sem conferir' })
+    expect(de('tarefa|11')).toBeUndefined()
     expect(de('tarefa|12')).toMatchObject({ estado: 'aberto', resolvido: false, como: 'Aberta, sem responsável' })
   })
   it('não achado: resolvido por quem leu na auditoria seguinte', () => {
@@ -75,11 +75,10 @@ describe('quem resolveu', () => {
   })
   it('resumo por tipo e por pessoa', () => {
     const r = resumoAcompanhamento(lista, { hoje, dias: 30 })
-    expect(r).toMatchObject({ abertos: 3, canceladas: 1, semBaixa: 2 })
+    expect(r).toMatchObject({ abertos: 3, semBaixa: 2 })
     expect(r.porPessoa.find(p => p.pessoa === 'BRUNO LIMA')).toMatchObject({ total: 2, porTipo: { vencido: 1, tarefaValidade: 1 } })
-    // Por pessoa nas tarefas: a cancelada aparece à parte
-    expect(porPessoa(lista.filter(o => o.tipo === 'tarefaValidade'))).toEqual([expect.objectContaining({ pessoa: 'BRUNO LIMA', resolvidos: 1, canceladas: 1 })])
-    expect(ocorrenciasDaPessoa(lista, '999 (BRUNO LIMA)').map(o => o.id).sort()).toEqual(['tarefa|10', 'tarefa|11', 'vencido|B|2026-11-21'])
+    expect(porPessoa(lista.filter(o => o.tipo === 'tarefaValidade'))).toEqual([expect.objectContaining({ pessoa: 'BRUNO LIMA', resolvidos: 1 })])
+    expect(ocorrenciasDaPessoa(lista, '999 (BRUNO LIMA)').map(o => o.id).sort()).toEqual(['tarefa|10', 'vencido|B|2026-11-21'])
     // A mesma pessoa pela auditoria (com matrícula) e pelo RUB (só o nome) conta uma vez
     const juntos = resumoAcompanhamento([{ resolvido: true, resolvidaEm: hoje, dias: 1, tipo: 'naoAchado', por: '333 (DANI REIS)' }, { resolvido: true, resolvidaEm: hoje, dias: 3, tipo: 'negativo', por: 'DANI REIS' }], { hoje })
     expect(juntos.porPessoa).toEqual([expect.objectContaining({ pessoa: '333 (DANI REIS)', total: 2, mediaDias: 2 })])

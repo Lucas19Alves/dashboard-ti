@@ -91,11 +91,11 @@ export const useResumoSemana = () => {
           { rotulo: 'Vencidos', valor: numero(venc.vencidos), detalhe: oQueE('vencidos'), tom: venc.vencidos ? 'ruim' : 'bom' },
           { rotulo: 'Em até 3 dias', valor: numero(venc.ate3), detalhe: oQueE('vencemAte3') },
           { rotulo: 'Vão vencer antes de vender', valor: numero(ia.venceAntes.value.length), detalhe: oQueE('venceAntes'), tom: ia.venceAntes.value.length ? 'alerta' : 'bom' }
-        ]) + (blocoTabela({ titulo: 'Vão vencer antes de vender (até 30)', subtitulo: `${oQueE('venceAntes')} Sobra = o que deve restar na data da validade.`, colunas: [...colProduto,
+        ]) + (blocoTabela({ titulo: 'Vão vencer antes de vender (até 30)', subtitulo: `${oQueE('venceAntes')} Vai vencer = o que deve chegar à validade sem vender.`, colunas: [...colProduto,
           { chave: 'validade', titulo: 'Validade', format: v => formatarData(v) },
           { chave: 'estoque', titulo: 'Estoque', alinhamento: 'right', format: v => numero(v, 3) },
           { chave: 'venda', titulo: 'Vende/dia', alinhamento: 'right', format: v => numero(v, 1) },
-          { chave: 'sobra', titulo: 'Sobra', alinhamento: 'right', format: v => numero(v) }
+          { chave: 'sobra', titulo: 'Vai vencer', alinhamento: 'right', format: v => numero(v) }
         ], linhas: ia.venceAntes.value.slice(0, 30) }) || '') },
         { id: 'estoque', titulo: 'Estoque', descricao: 'Problemas abertos hoje, o que vai faltar e o que saiu sem venda.', padrao: true, gerar: () => blocoIndicadores([
           { rotulo: 'Reincidências', valor: numero(e.reincidentes), detalhe: oQueE('reincidencias'), tom: e.reincidentes ? 'alerta' : 'bom' },

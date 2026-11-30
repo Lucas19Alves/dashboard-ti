@@ -173,7 +173,7 @@ const PASSOS = [
       ['De onde vem', 'Das fotos diárias do estoque (cada atualização pelo RUB guarda uma), das auditorias, das validades e das baixas do RUB. Quanto mais dias de fotos, melhores as previsões.'],
       ['Parado no trânsito', 'Mercadoria recebida (entrou no local Trânsito do RUB) que ainda não foi liberada para a loja. O alerta mostra desde quando e destaca os que estão sem estoque na loja: são vendas perdidas até liberar.'],
       ['Vai faltar', 'Itens que vendem todo dia e cujo estoque acaba em até 3 dias. Confirme pedido ou transferência.'],
-      ['Vence antes de vender', 'No ritmo atual de venda sobra estoque na data da validade. Rebaixe ou exponha na frente agora.'],
+      ['Vence antes de vender', 'No ritmo atual de venda, parte do estoque vai vencer sem vender. Rebaixe ou exponha na frente agora.'],
       ['Saiu sem venda', 'O estoque caiu sem venda e sem compra: perda, troca, ajuste ou furto que não aparece nas baixas.'],
       ['Próxima Presença', 'Setores que, pela média e tendência das últimas Presenças, devem passar da meta. Reforce a equipe neles.'],
       ['Fora do normal', 'Setor com pendência muito acima do normal dele, ou perdas da semana bem acima das semanas anteriores.'],

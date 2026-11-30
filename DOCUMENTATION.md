@@ -122,7 +122,7 @@ Gerencia o ciclo de vida dos produtos na prateleira com base na data de validade
   - **ativo**: na lista e ainda na validade; **saiuAntes**: sumiu da lista antes de vencer; **venceu**: chegou à validade com quantidade (a `sobra` é a do dia, o valor vem do custo do produto); vencido que continua na lista depois da data = **retirada pendente**.
   - Sumiu com dias sem foto em volta da validade: **incerto** (não dá para saber se acabou antes ou venceu), fica fora das contas.
   - A quantidade de cada lote no RUB acompanha as vendas (conferido em 25 produtos: a soma dos lotes bate com o estoque do produto, diferença de no máximo 1). Sem os lotes do RUB, a quantidade é o estoque inteiro do produto (`estimado`): a sobra fica maior que a real.
-  - A aba mostra: % de lotes que saíram antes de vencer, perda por vencimento (total e por semana), o que deve sobrar nos próximos 30 dias (previsão "vence antes de vender", com acerto conferido), retiradas pendentes, aproveitamento por setor e fornecedor, produtos que vencem de novo (2+ lotes vencidos com sobra), lotes saindo fora da ordem (`foraDaOrdem`: o lote que vence depois baixou enquanto o que vence antes, ainda na validade, ficou parado; só com a quantidade dos lotes), todos os lotes e as fotos (que podem ser apagadas uma a uma).
+  - A aba é organizada em cartões, cada um abre a sua lista (o mesmo padrão das outras telas): **Como os lotes terminaram** (saíram antes de vencer, venceram, saíram sem baixa, vencidos ainda na lista) e **O que olhar agora** (vão vencer em 30 dias, vencem de novo, saem fora da ordem, validades conferidas com quem conferiu e, quando houver, baixa sem validade cadastrada). Embaixo: perda por semana, vencidos por setor ou fornecedor, todos os lotes e, recolhidas, as fotos (que podem ser apagadas uma a uma). "Vencem de novo" = 2 ou mais lotes vencidos; "fora da ordem" (`foraDaOrdem`) = o lote que vence depois baixou enquanto o que vence antes, ainda na validade, ficou parado (só com a quantidade dos lotes).
   - Fica no IndexedDB (`validadeFotos` e `validadeFotoItens`, versão 11 do banco) e vai no backup. Apagar as validades atuais não apaga o histórico.
 
 ### 4.3 Persistência de Dados (`appDb.js`)
@@ -311,7 +311,7 @@ Regras simples e explicáveis sobre os dados que já estão no navegador; nada �
   - dias seguidos de venda viram uma linha só ("Vendeu ~X de … a … (N dias, ≈ Y por dia)"), até outro movimento de estoque no meio;
   - queda sem venda com valor em R$; queda maior que 10× o estoque de costume aparece como "Queda fora do normal" (conferir no RUB, fora das perdas);
   - baixas registradas no RUB (motivo, quantidade, quem fez e custo) e as tarefas de validade com quem encerrou ou cancelou e quando;
-  - com o histórico das validades, o ciclo de cada lote: quando entrou na lista e com quanto, se acabou antes de vencer, se venceu com sobra (e a perda), se a retirada atrasou ou está pendente.
+  - com o histórico das validades, o ciclo de cada lote: quando entrou na lista e com quanto, se acabou antes de vencer, quanto venceu (e a perda), se a retirada atrasou ou está pendente.
 - **Crescimento**: as fotos do estoque não são apagadas; cada uma ocupa pouco (código, estoque, dias sem venda, última compra), cerca de 19 MB por ano no backup compactado.
 
 ---
@@ -319,14 +319,14 @@ Regras simples e explicáveis sobre os dados que já estão no navegador; nada �
 ### 4.17 Quem resolveu cada problema (`utils/acompanhamento/acompanhamento.js`, `stores/acompanhamentoStore.js`)
 O sistema descobre sozinho, pelos registros, se cada problema foi resolvido, quando, como e por quem. Nada é marcado à mão.
 - **Lote vencido na lista** (histórico das validades): resolvido quando o lote sai da lista. Quem: a baixa por vencimento do produto (de 3 dias antes da validade até a saída) ou, sem ela, a tarefa de validade encerrada. Sem nenhuma das duas: "Saiu da lista sem baixa registrada" (alerta **vencido sem baixa**: o produto saiu sem registro de perda). Ainda na lista depois de vencer: em aberto (retirada pendente).
-- **Tarefa de validade**: encerrada = conferida (quem e a hora). **Cancelada não é resolvida**: fica como "cancelada, sem conferir" (pelo usuário ou pelo sistema), fora dos resolvidos e dos abertos, e aparece à parte. Aberta: em aberto.
+- **Tarefa de validade**: encerrada = conferida (quem e a hora); aberta = em aberto. **Tarefa cancelada não conta para nada**: fica fora de todas as contas, listas, pessoas e da linha do tempo.
 - **Não achado na gôndola** (Presença/Ruptura): resolvido na primeira auditoria seguinte em que o item é lido; quem leu. Ficar sem estoque também fecha.
 - **Falta na gôndola com estoque, estoque negativo e parado no trânsito** (listas do RUB): o painel registra quando o item entrou e saiu de cada lista (`atualizarOcorrencias`; os que já estavam na primeira leitura ficam marcados). Quem: leitura do item em auditoria no período (falta na gôndola) ou movimentação do produto (estoque negativo, ex.: identificação de quantidade).
 - **Pessoas**: a mesma pessoa vem com matrícula nas auditorias e só com o nome no RUB; o resumo junta pelo nome (`chavePessoa`). Nomes só em maiúsculas aparecem com a mesma grafia das auditorias (`rotuloUsuario`).
 - **Onde aparece** (não há uma tela própria; cada tela mostra a sua parte):
-  - **Vencimentos › Histórico**: cartão "Saíram sem baixa"; "Como os lotes vencidos saíram da lista" (com baixa por vencimento, só a tarefa encerrada, sem registro, ainda na lista; e por quem); "Tarefas de validade (30 dias)": conferidas, canceladas sem conferir e abertas, por pessoa (com o tempo até conferir) e a lista; "Baixa por vencimento sem validade cadastrada".
+  - **Vencimentos › Histórico**: cartões "Venceram" e "Saíram sem baixa" (como cada lote vencido saiu da lista: com baixa por vencimento, só a tarefa encerrada, sem registro; e por quem), "Validades conferidas" (tarefas encerradas nos últimos 30 dias, por pessoa e o tempo até conferir) e "Baixa sem validade cadastrada".
   - **Estoque**: nas abas Falta na gôndola ("Abastecidos nos últimos 30 dias"), Estoque negativo ("Corrigidos nos últimos 30 dias") e Perdas ("Liberados do trânsito nos últimos 30 dias"): quando cada item entrou e saiu da lista, quantos dias ficou, como e por quem (`components/rub/ResolvidosRub.vue`).
-  - **Ficha do colaborador**: "O que resolveu (60 dias)", por tipo de problema, com as tarefas que a pessoa cancelou à parte.
+  - **Ficha do colaborador**: "O que resolveu (60 dias)", por tipo de problema.
   - **Ficha do item**: na linha do tempo, a entrada e a saída das listas do RUB, com como e por quem saiu.
   - As ocorrências são calculadas uma vez na inteligência (`useInteligencia().ocorrencias`) e cada tela usa a sua parte (`composables/useAcompanhamento.js`).
 

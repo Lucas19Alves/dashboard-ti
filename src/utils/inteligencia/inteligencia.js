@@ -95,7 +95,7 @@ export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], 
       else if (c.destino === 'venceu') {
         const atraso = c.saiuEm ? diasEntre(c.validade, c.saiuEm) : 0
         const depois = c.retiradaPendente ? ` Ainda na lista ${diasTexto(c.diasVencido)} depois: retirada pendente.` : c.saiuEm ? ` Saiu da lista em ${dataBR(c.saiuEm)}${atraso > 1 ? `, ${diasTexto(atraso)} depois de vencer (retirada atrasada)` : ''}.` : ''
-        ev.push({ data: c.validade, tipo: 'validade', grupo: 'validade', titulo: `${lote} venceu com ${q(c.sobra)} sobrando`, detalhe: `Chegou à validade com ${q(c.sobra)} de ${q(c.qtdMax)}${aprox}.${c.valorSobra ? ` Perda de ≈ ${reais(c.valorSobra)}.` : ''}${depois}`, tom: 'ruim' })
+        ev.push({ data: c.validade, tipo: 'validade', grupo: 'validade', titulo: `${lote} venceu: ${q(c.sobra)} não vendidos`, detalhe: `Chegou à validade com ${q(c.sobra)} de ${q(c.qtdMax)}${aprox}.${c.valorSobra ? ` Perda de ≈ ${reais(c.valorSobra)}.` : ''}${depois}`, tom: 'ruim' })
       } else if (c.incerto) ev.push({ data: c.saiuEm, tipo: 'validade', grupo: 'validade', titulo: `${lote} saiu da lista`, detalhe: 'Não houve foto das validades perto da data: não dá para saber se acabou antes ou se venceu e foi retirado.', tom: 'neutro' })
       else if (c.saiuEm) ev.push({ data: c.saiuEm, tipo: 'validade', grupo: 'validade', titulo: `${lote} acabou antes de vencer`, detalhe: `Saiu da lista ${diasTexto(Math.max(0, diasEntre(c.saiuEm, c.validade)))} antes da validade.`, tom: 'bom' })
     }
@@ -115,7 +115,7 @@ export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], 
       const t = { ...tarefa, usuario: tarefa.usuario ? rotuloUsuario(tarefa.usuario) : '' }
       const criada = `Pedida em ${dataBR(t.criada)}`
       if (t.encerrada) ev.push({ data: t.data, tipo: 'tarefa', grupo: 'validade', titulo: `Validade conferida${t.usuario ? ` por ${t.usuario}` : ''}`, detalhe: `${criada}, tarefa encerrada${t.hora ? ` às ${t.hora}` : ''}.`, tom: 'bom' })
-      else if (t.cancelada) ev.push({ data: t.data, tipo: 'tarefa', grupo: 'validade', titulo: t.peloSistema ? 'Tarefa de validade cancelada pelo sistema' : `Tarefa de validade cancelada${t.usuario ? ` por ${t.usuario}` : ''}`, detalhe: `${criada}.`, tom: 'neutro' })
+      else if (t.cancelada) continue // cancelada não conta para nada
       else ev.push({ data: t.criada, tipo: 'tarefa', grupo: 'validade', titulo: 'Tarefa de validade aberta', detalhe: t.usuario ? `Com ${t.usuario}.` : 'Ainda sem responsável.', tom: 'alerta' })
     }
   } else {
@@ -223,7 +223,7 @@ export const diagnosticoDoItem = (ctx) => {
     if (proxima) {
       const diasAte = Math.max(0, diasEntre(hoje, proxima._validadeISO))
       const sobra = Math.min(estoque, num(proxima._estoque)) - venda * diasAte
-      if (sobra > 0.5) add('vence-antes', 'Vai vencer antes de vender', `Vence em ${diasAte} dia(s); no ritmo atual sobram ~${numero(sobra, 0)} un.`, 'Rebaixar ou expor na frente agora.', diasAte <= 7 ? 3 : 2)
+      if (sobra > 0.5) add('vence-antes', 'Vai vencer antes de vender', `Vence em ${diasAte} dia(s); no ritmo atual ~${numero(sobra, 0)} un. vão vencer sem vender.`, 'Rebaixar ou expor na frente agora.', diasAte <= 7 ? 3 : 2)
     }
   }
   if (estoque > 0 && diasSemVenda !== null && diasSemVenda >= 60 && !lista.some(l => l.regra === 'estoque-fantasma')) add('parado', 'Parado', `Sem venda há ${diasSemVenda} dias.`, 'Melhorar a exposição, rebaixar ou suspender o pedido.', 1)

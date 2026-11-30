@@ -56,7 +56,7 @@ describe('linha do tempo e diagnóstico', () => {
       { validade: '2026-11-25', primeira: '2026-11-01', destino: 'ativo', qtdUltima: 9, desdeOInicio: true }
     ]
     const ev = linhaDoTempo({ ciclos, validades: [{ _validadeISO: '2026-11-25', _estoque: 9 }], hoje: '2026-11-10' })
-    expect(ev.map(e => e.titulo)).toEqual(['Lote de 25/11/2026 vence', 'Lote de 20/11/2026 acabou antes de vencer', 'Lote de 05/11/2026 venceu com 4 un sobrando', 'Lote de 20/11/2026 entrou na lista de validades', 'Lote de 05/11/2026 entrou na lista de validades'])
+    expect(ev.map(e => e.titulo)).toEqual(['Lote de 25/11/2026 vence', 'Lote de 20/11/2026 acabou antes de vencer', 'Lote de 05/11/2026 venceu: 4 un não vendidos', 'Lote de 20/11/2026 entrou na lista de validades', 'Lote de 05/11/2026 entrou na lista de validades'])
     expect(ev[2].detalhe).toContain('retirada pendente')
   })
   it('acha onde o item travou', () => {

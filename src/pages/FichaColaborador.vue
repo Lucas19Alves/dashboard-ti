@@ -79,18 +79,16 @@ const colunasProblemas = [
   { chave: 'motivo', titulo: 'Motivo', alinhamento: 'center', badge: v => (v === 'Estoque zero' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700') }
 ]
 // O que a pessoa resolveu nos registros (últimos 60 dias): validades conferidas, baixas por vencimento,
-// itens achados que estavam pendentes, falta na gôndola lida, estoque negativo corrigido. Tarefas que ela
-// cancelou aparecem à parte: cancelar não é resolver.
+// itens achados que estavam pendentes, falta na gôndola lida, estoque negativo corrigido.
 const { ocorrencias } = useAcompanhamento()
 const resolveu = computed(() => ocorrenciasDaPessoa(ocorrencias.value, usuario.value).map(o => ({
-  ...o, tipoRotulo: TIPOS_ACOMPANHAMENTO[o.tipo]?.rotulo || o.tipo, situacao: o.estado === 'resolvido' ? 'Resolveu' : 'Cancelou sem conferir', data: o.resolvidaEm || o.canceladaEm
+  ...o, tipoRotulo: TIPOS_ACOMPANHAMENTO[o.tipo]?.rotulo || o.tipo, data: o.resolvidaEm
 })))
 const resumoResolveu = computed(() => {
   const mapa = new Map()
   for (const o of resolveu.value) {
-    const r = mapa.get(o.tipoRotulo) || { rotulo: o.tipoRotulo, resolveu: 0, cancelou: 0 }
-    if (o.estado === 'resolvido') r.resolveu++
-    else r.cancelou++
+    const r = mapa.get(o.tipoRotulo) || { rotulo: o.tipoRotulo, resolveu: 0 }
+    r.resolveu++
     mapa.set(o.tipoRotulo, r)
   }
   return [...mapa.values()].sort((a, b) => b.resolveu - a.resolveu)
@@ -100,8 +98,7 @@ const colunasResolveu = [
   { chave: 'tipoRotulo', titulo: 'Problema' },
   { chave: 'codigo', titulo: 'Código' },
   { chave: 'produto', titulo: 'Produto', largura: 'max-w-72' },
-  { chave: 'como', titulo: 'Como' },
-  { chave: 'situacao', titulo: 'Situação', alinhamento: 'center', badge: v => (v === 'Resolveu' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800') }
+  { chave: 'como', titulo: 'Como' }
 ]
 const { abrir: abrirSeletor } = useRelatorio()
 const imprimir = () => {
@@ -239,13 +236,13 @@ const acoesCabecalho = computed(() => [
 
       <section v-if="resolveu.length" class="ui-card p-5">
         <h2 class="text-base font-bold text-slate-900">O que resolveu (60 dias)</h2>
-        <p class="mb-3 text-xs text-slate-500">Pelos registros: tarefa de validade encerrada, baixa por vencimento, item pendente achado numa auditoria, falta na gôndola lida, estoque negativo corrigido. Tarefas canceladas ficam à parte: cancelar não é resolver.</p>
+        <p class="mb-3 text-xs text-slate-500">Pelos registros: tarefa de validade encerrada, baixa por vencimento, item pendente achado numa auditoria, falta na gôndola lida, estoque negativo corrigido.</p>
         <ul class="mb-3 flex flex-wrap gap-2 text-xs">
           <li v-for="r in resumoResolveu" :key="r.rotulo" class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
-            {{ r.rotulo }}: <b class="text-slate-900">{{ r.resolveu }}</b><template v-if="r.cancelou"> · <span class="text-amber-800">{{ r.cancelou }} cancelada{{ r.cancelou === 1 ? '' : 's' }} sem conferir</span></template>
+            {{ r.rotulo }}: <b class="text-slate-900">{{ r.resolveu }}</b>
           </li>
         </ul>
-        <UiListaItens :itens="resolveu" :colunas="colunasResolveu" :facetas="[{ chave: 'tipoRotulo', titulo: 'Problema' }, { chave: 'situacao', titulo: 'Situação' }]" :titulo="`O que ${rotuloUsuario(usuario)} resolveu`" :passo="20" />
+        <UiListaItens :itens="resolveu" :colunas="colunasResolveu" :facetas="[{ chave: 'tipoRotulo', titulo: 'Problema' }]" :titulo="`O que ${rotuloUsuario(usuario)} resolveu`" :passo="20" />
       </section>
     </template>
   </div>
