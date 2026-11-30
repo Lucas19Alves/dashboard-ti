@@ -205,6 +205,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       else await rub.salvarLista(item.lista, linhas, assinatura)
       if (!(item.lista === 'validadeLotes' && item.parcial)) await rub.marcarUltima(item.lista)
       if (item.lista === 'vinculos') { await rub.marcarUltima('cadastros'); await rub.marcarUltima('vinculosTodosLocais') }
+      if (item.lista === 'movimentacoes') await rub.marcarUltima('movimentacoesTodas')
       // Quando cada item entrou e saiu das listas de alerta (para saber quando e por quem foi resolvido).
       const OCORRENCIAS = { rupturaExposicao: 'faltaGondola', estoqueNegativo: 'negativo' }
       const porCodigo = l => [String(l.CODIGO ?? '').trim(), { produto: String(l.NOME ?? '').trim(), detalhe: l.ESTOQUE_DISPONIVEL ?? null }]
@@ -314,7 +315,10 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
       const vinculos = rub.lista('vinculos')
       // Uma vez só (marca `vinculosTodosLocais`), para não repetir a cada ciclo se o coletor ainda for o antigo.
       const vinculosAntigos = vinculos.length > 0 && !('PEGA' in vinculos[0]) && !rub.ultimas.vinculosTodosLocais
-      const ultimas = vinculosAntigos ? { ...rub.ultimas, cadastros: null } : rub.ultimas
+      // Movimentações guardadas pelo coletor anterior (só as em andamento, filtro ATIVO): busca todas já neste
+      // ciclo, sem esperar as 2 h. Uma vez só (marca `movimentacoesTodas`).
+      const movimentacoesAntigas = !rub.ultimas.movimentacoesTodas
+      const ultimas = { ...rub.ultimas, ...(vinculosAntigos ? { cadastros: null } : {}), ...(movimentacoesAntigas ? { movimentacoes: null, itensMovimentacoes: null } : {}) }
       // Lotes de validade: os produtos da lista de validades guardada (a deste ciclo chega depois).
       const codigosValidade = [...new Set(vencimentos.itens.map(i => String(i._codigo ?? '').trim()).filter(Boolean))]
       const codigosComLotes = [...new Set(rub.lista('validadeLotes').map(l => String(l.CODIGO ?? '').trim()).filter(Boolean))]
