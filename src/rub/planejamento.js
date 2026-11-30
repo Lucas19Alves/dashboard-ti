@@ -163,7 +163,9 @@ export const planejarPedido = ({ grupos = [], estado = {}, agora = new Date(), c
   const ultimas = estado.ultimas || {}
   // Mais antigo primeiro: a ruptura usa os locais da presença anterior.
   const auditorias = grupos
-    .filter(g => assinaturas[g.chave] !== g.assinatura)
+    // Dia com auditoria ainda aberta no RUB: busca em todo ciclo (as leituras avançam sem que os números da
+    // lista de auditorias mudem). A assinatura só poupa os dias já encerrados que não mudaram.
+    .filter(g => !g.encerrada || assinaturas[g.chave] !== g.assinatura)
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.programa.localeCompare(b.programa))
     .map(g => ({ chave: `itens|${g.chave}`, tipo: 'itens', programa: g.programa, dia: g.dia, grupo: g.chave, esperado: itensEsperadosDoDia(g), rotulo: `Itens da auditoria de ${g.tipo} de ${dataBR(g.dia)}` }))
   const itens = [...auditorias]

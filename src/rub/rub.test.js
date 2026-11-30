@@ -80,6 +80,14 @@ describe('auditorias do RUB agrupadas por dia', () => {
     expect(depois.itens.some(i => i.chave === 'lista|vinculos')).toBe(false)
     expect(precisaAtualizar(new Date(2026, 10, 25, 23, 0).toISOString(), 12, agora)).toBe(true)
   })
+
+  it('dia com auditoria aberta é buscado em todo ciclo, mesmo sem mudar a assinatura', () => {
+    const agora = new Date(2026, 10, 26, 10, 0)
+    const assinaturas = Object.fromEntries(grupos.map(g => [g.chave, g.assinatura]))
+    const dias = planejarPedido({ grupos, agora, estado: { assinaturas } }).itens.filter(i => i.tipo === 'itens').map(i => i.dia)
+    expect(dias).toEqual(grupos.filter(g => !g.encerrada).map(g => g.dia).sort())
+    expect(dias).toContain('2026-11-26')
+  })
 })
 
 describe('etapas mostradas durante a atualização', () => {

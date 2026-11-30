@@ -144,6 +144,8 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
   // a maior parte dos dados, em `itensAuditoria`. Ao abrir, o resumo é lido e a tela aparece; os
   // itens chegam em segundo plano, em lotes (`itensCarregados` avisa quando terminou).
   const itensCarregados = ref(true)
+  // Andamento da carga, para a faixa "Carregando os itens das auditorias" (components/app/CarregandoItens.vue).
+  const progressoItens = ref({ feitas: 0, total: 0, etapa: '' })
   let itensProntos = Promise.resolve()
   const comItens = new Set() // auditorias cujos itens já estão na memória
   const aguardarItens = () => itensProntos
@@ -221,6 +223,7 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
   // um lote e outro. Não sobrescreve itens que já chegaram por outro caminho (planilha nova).
   const carregarItens = async () => {
     const ids = [...auditorias.value].sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id).map(a => a.id)
+    progressoItens.value = { feitas: 0, total: ids.length, etapa: 'itens' }
     for (let i = 0; i < ids.length; i += LOTE_ITENS) {
       const lote = ids.slice(i, i + LOTE_ITENS)
       const registros = await db.itensAuditoria.bulkGet(lote)
@@ -231,8 +234,10 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
         auditoria.dados = semReatividade(Array.isArray(registros[k]?.dados) ? registros[k].dados : [])
         comItens.add(id)
       })
+      progressoItens.value = { feitas: Math.min(ids.length, i + LOTE_ITENS), total: ids.length, etapa: 'itens' }
       await new Promise(resolve => setTimeout(resolve, 0))
     }
+    progressoItens.value = { ...progressoItens.value, etapa: 'contas' }
     await recontarEtiquetasAgora()
     await ajustarSkuRupturasRubAgora()
     await recalcularRupturasAgora()
@@ -463,6 +468,7 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
     detectarTipoDados,
     carregarAuditoriasPersistidas,
     itensCarregados,
+    progressoItens,
     aguardarItens,
     garantirItens,
     addAuditoria,
