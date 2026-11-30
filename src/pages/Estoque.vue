@@ -14,6 +14,7 @@ import UiEmptyState from '../components/ui/UiEmptyState.vue'
 import UiPageHeader from '../components/ui/UiPageHeader.vue'
 import UiTabs from '../components/ui/UiTabs.vue'
 import ListaProblemasEstoque from '../components/estoque/ListaProblemasEstoque.vue'
+import ResolvidosRub from '../components/rub/ResolvidosRub.vue'
 import FichaItemEstoque from '../components/estoque/FichaItemEstoque.vue'
 import AbaNaoVinculados from '../components/estoque/AbaNaoVinculados.vue'
 import AbaEstoqueTotal from '../components/estoque/AbaEstoqueTotal.vue'
@@ -395,12 +396,14 @@ const relatorioGeral = () => abrirRelatorio({
     <section v-else-if="aba === 'falta-gondola'" class="space-y-4">
       <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Itens com estoque no depósito e nada na área de venda, segundo o RUB. Os que mais vendem aparecem primeiro: abastecer a gôndola.</p>
       <UiTabela id="estoque-falta-gondola" titulo="Falta na gôndola" :itens="faltaGondola" :colunas="COLUNAS_PRODUTO_RUB" chave-item="codigo" clicavel vazio="Nenhum item com estoque só no depósito." @linha="fichaCodigo = $event.codigo" />
+      <ResolvidosRub tipo="faltaGondola" titulo="Abastecidos nos últimos 30 dias" @abrir="fichaCodigo = $event" />
     </section>
 
     <!-- Estoque negativo (RUB) -->
     <section v-else-if="aba === 'negativo'" class="space-y-4">
       <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Produtos com saldo abaixo de zero no sistema: erro de inventário (venda sem entrada lançada, troca de código, contagem errada). Conferir e ajustar no RUB.</p>
       <UiTabela id="estoque-negativo" titulo="Estoque negativo" :itens="negativo" :colunas="COLUNAS_PRODUTO_RUB" :ordem-inicial="{ chave: 'estoque', direcao: 'asc' }" chave-item="codigo" clicavel vazio="Nenhum produto com estoque negativo." @linha="fichaCodigo = $event.codigo" />
+      <ResolvidosRub tipo="negativo" titulo="Corrigidos nos últimos 30 dias" @abrir="fichaCodigo = $event" />
     </section>
 
     <!-- Estoque zerado -->
@@ -479,6 +482,7 @@ const relatorioGeral = () => abrirRelatorio({
         </section>
       </div>
       <UiTabela id="estoque-perdas" titulo="Baixas dos últimos 30 dias" :itens="baixas" :colunas="COLUNAS_MOVIMENTACAO_RUB" :ordem-inicial="{ chave: 'inicio', direcao: 'desc' }" chave-item="numero" vazio="Nenhuma baixa." />
+      <ResolvidosRub tipo="transito" titulo="Liberados do trânsito nos últimos 30 dias" @abrir="fichaCodigo = $event" />
     </section>
 
 

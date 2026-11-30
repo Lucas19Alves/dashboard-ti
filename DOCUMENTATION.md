@@ -307,7 +307,7 @@ Regras simples e explicáveis sobre os dados que já estão no navegador; nada �
 - **Vence antes de vender**: só a validade mais próxima de cada produto, só quem vende, validade em até 30 dias e estoque na mesma unidade da venda (a planilha de validades traz itens de peso em gramas).
 - **Onde aparece**: até 3 alertas por tela, sempre com a evidência (Estoque: trânsito, vai faltar, saídas sem explicação, perdas; Vencimentos: vence antes de vender, vence logo e não vende; Análise: próxima Presença e setor fora do normal). O Início leva as previsões para "O que fazer agora".
 - **Ficha do item**: etapa (sem local, só no depósito, na gôndola, não achado, sem estoque), diagnóstico de onde o item travou com o que fazer, venda diária e cobertura, e a linha do tempo (`components/estoque/LinhaDoTempoItem.vue`):
-  - gráfico do estoque nas fotos diárias com os eventos marcados; filtro por tipo (estoque, auditorias, validades, local e tarefas); "Pela frente" com os lotes que ainda vão vencer; o passado agrupado por mês, com ícone, data e o estoque antes → depois de cada movimento;
+  - gráfico do estoque nas fotos diárias com os eventos marcados (num dia sem foto, a marca fica sobre a linha, no estoque estimado entre as fotos vizinhas); filtro por tipo (estoque, auditorias, validades, local e tarefas); "Pela frente" com os lotes que ainda vão vencer; o passado agrupado por mês, com ícone, data e o estoque antes → depois de cada movimento;
   - dias seguidos de venda viram uma linha só ("Vendeu ~X de … a … (N dias, ≈ Y por dia)"), até outro movimento de estoque no meio;
   - queda sem venda com valor em R$; queda maior que 10× o estoque de costume aparece como "Queda fora do normal" (conferir no RUB, fora das perdas);
   - baixas registradas no RUB (motivo, quantidade, quem fez e custo) e as tarefas de validade com quem encerrou ou cancelou e quando;
@@ -316,14 +316,19 @@ Regras simples e explicáveis sobre os dados que já estão no navegador; nada �
 
 ---
 
-### 4.17 Acompanhamento (`pages/Acompanhamento.vue`, `utils/acompanhamento/acompanhamento.js`, `stores/acompanhamentoStore.js`)
+### 4.17 Quem resolveu cada problema (`utils/acompanhamento/acompanhamento.js`, `stores/acompanhamentoStore.js`)
 O sistema descobre sozinho, pelos registros, se cada problema foi resolvido, quando, como e por quem. Nada é marcado à mão.
 - **Lote vencido na lista** (histórico das validades): resolvido quando o lote sai da lista. Quem: a baixa por vencimento do produto (de 3 dias antes da validade até a saída) ou, sem ela, a tarefa de validade encerrada. Sem nenhuma das duas: "Saiu da lista sem baixa registrada" (alerta **vencido sem baixa**: o produto saiu sem registro de perda). Ainda na lista depois de vencer: em aberto (retirada pendente).
-- **Tarefa de validade**: encerrada (quem e a hora), cancelada pelo usuário (quem) ou pelo sistema, ou aberta.
+- **Tarefa de validade**: encerrada = conferida (quem e a hora). **Cancelada não é resolvida**: fica como "cancelada, sem conferir" (pelo usuário ou pelo sistema), fora dos resolvidos e dos abertos, e aparece à parte. Aberta: em aberto.
 - **Não achado na gôndola** (Presença/Ruptura): resolvido na primeira auditoria seguinte em que o item é lido; quem leu. Ficar sem estoque também fecha.
 - **Falta na gôndola com estoque, estoque negativo e parado no trânsito** (listas do RUB): o painel registra quando o item entrou e saiu de cada lista (`atualizarOcorrencias`; os que já estavam na primeira leitura ficam marcados). Quem: leitura do item em auditoria no período (falta na gôndola) ou movimentação do produto (estoque negativo, ex.: identificação de quantidade).
 - **Pessoas**: a mesma pessoa vem com matrícula nas auditorias e só com o nome no RUB; o resumo junta pelo nome (`chavePessoa`). Nomes só em maiúsculas aparecem com a mesma grafia das auditorias (`rotuloUsuario`).
-- **Tela**: resolvidos em 7 ou 30 dias, em aberto, tempo médio até resolver, % com responsável identificado e vencidos sem baixa; por tipo; quem resolveu (por tipo e tempo médio); todas as ocorrências dos últimos 60 dias e as abertas (clique abre a ficha do item); e **baixa por vencimento sem validade cadastrada** (`baixasSemValidade`: o produto teve baixa por vencimento, mas nenhum lote dele venceu perto da data no histórico).
+- **Onde aparece** (não há uma tela própria; cada tela mostra a sua parte):
+  - **Vencimentos › Histórico**: cartão "Saíram sem baixa"; "Como os lotes vencidos saíram da lista" (com baixa por vencimento, só a tarefa encerrada, sem registro, ainda na lista; e por quem); "Tarefas de validade (30 dias)": conferidas, canceladas sem conferir e abertas, por pessoa (com o tempo até conferir) e a lista; "Baixa por vencimento sem validade cadastrada".
+  - **Estoque**: nas abas Falta na gôndola ("Abastecidos nos últimos 30 dias"), Estoque negativo ("Corrigidos nos últimos 30 dias") e Perdas ("Liberados do trânsito nos últimos 30 dias"): quando cada item entrou e saiu da lista, quantos dias ficou, como e por quem (`components/rub/ResolvidosRub.vue`).
+  - **Ficha do colaborador**: "O que resolveu (60 dias)", por tipo de problema, com as tarefas que a pessoa cancelou à parte.
+  - **Ficha do item**: na linha do tempo, a entrada e a saída das listas do RUB, com como e por quem saiu.
+  - As ocorrências são calculadas uma vez na inteligência (`useInteligencia().ocorrencias`) e cada tela usa a sua parte (`composables/useAcompanhamento.js`).
 
 ## 📖 5. Guia de Uso
 

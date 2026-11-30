@@ -127,15 +127,17 @@ export const TIPOS_ACOMPANHAMENTO = {
 const entre = (lista, de, ate, filtro = () => true) => (lista || []).find(x => x.data >= de && x.data <= ate && filtro(x)) || null
 const qtdTexto = (q, u = '') => `${q.toLocaleString('pt-BR', { maximumFractionDigits: 3 })}${u ? ` ${u.toLowerCase()}` : ''}`
 
-// Lista única de ocorrências: { id, tipo, codigo, produto, setor, abertaEm, resolvido, resolvidaEm, dias,
-// como, por, fonte, detalhe, alerta }. `desde`: só as abertas a partir dessa data (e as ainda abertas).
+// Lista única de ocorrências: { id, tipo, codigo, produto, setor, abertaEm, estado, resolvido, resolvidaEm,
+// canceladaEm, dias, como, por, fonte, detalhe, alerta }. estado: resolvido | aberto | cancelado (tarefa
+// cancelada não é problema resolvido: ninguém conferiu). `desde`: só as abertas a partir dessa data (e as ainda abertas).
 export const ocorrenciasResolvidas = ({ ciclos = [], indice = null, tarefas = [], baixas = [], registro = [], nomes = new Map(), hoje = hojeISO(), desde = somarDias(hojeISO(), -60) } = {}) => {
   const porBaixa = baixasPorProduto(baixas)
   const porTarefa = tarefasPorProduto(tarefas)
   const saida = []
   const add = (o) => {
-    const fim = o.resolvido ? o.resolvidaEm : hoje
-    saida.push({ por: '', como: '', fonte: '', detalhe: '', alerta: '', setor: '', ...o, produto: o.produto || nomes.get(o.codigo) || '', dias: Math.max(0, diasEntre(o.abertaEm, fim) ?? 0) })
+    const fim = (o.resolvido ? o.resolvidaEm : o.canceladaEm) || hoje
+    const estado = o.resolvido ? 'resolvido' : o.canceladaEm ? 'cancelado' : 'aberto'
+    saida.push({ por: '', como: '', fonte: '', detalhe: '', alerta: '', setor: '', canceladaEm: null, resolvidaEm: null, ...o, estado, produto: o.produto || nomes.get(o.codigo) || '', dias: Math.max(0, diasEntre(o.abertaEm, fim) ?? 0) })
   }
   const leituras = (codigo) => {
     const r = indice?.itens?.get(codigo)
@@ -157,13 +159,13 @@ export const ocorrenciasResolvidas = ({ ciclos = [], indice = null, tarefas = []
     else add({ ...base, resolvido: true, resolvidaEm: c.saiuEm, como: 'Saiu da lista sem baixa registrada', fonte: 'validades', alerta: 'semBaixa' })
   }
 
-  // Tarefas de validade: encerrada ou cancelada por quem e quando.
+  // Tarefas de validade: encerrada (conferida) por quem e quando. Cancelada não conta como resolvida.
   for (const lista of porTarefa.values()) {
     for (const t of lista) {
       if (t.criada < desde && (t.encerrada || t.cancelada)) continue
       const base = { id: `tarefa|${t.id}`, tipo: 'tarefaValidade', codigo: t.codigo, produto: t.produto, abertaEm: t.criada, fonte: 'tarefa' }
       if (t.encerrada) add({ ...base, resolvido: true, resolvidaEm: t.data, como: `Validade conferida (tarefa encerrada${t.hora ? ` às ${t.hora}` : ''})`, por: t.usuario })
-      else if (t.cancelada) add({ ...base, resolvido: true, resolvidaEm: t.data, como: t.peloSistema ? 'Cancelada pelo sistema' : 'Tarefa cancelada', por: t.peloSistema ? '' : t.usuario, alerta: t.peloSistema ? '' : 'cancelada' })
+      else if (t.cancelada) add({ ...base, resolvido: false, canceladaEm: t.data, como: t.peloSistema ? 'Cancelada pelo sistema, sem conferir' : `Cancelada${t.usuario ? ` por ${rotuloUsuario(t.usuario)}` : ''}, sem conferir`, por: t.peloSistema ? '' : t.usuario, alerta: 'cancelada' })
       else add({ ...base, resolvido: false, como: t.usuario ? `Aberta, com ${rotuloUsuario(t.usuario)}` : 'Aberta, sem responsável' })
     }
   }
@@ -199,20 +201,22 @@ export const ocorrenciasResolvidas = ({ ciclos = [], indice = null, tarefas = []
       add(b ? { ...base, como: `Movimentação: ${b.motivo.toLowerCase()}`, por: b.usuario, fonte: 'baixa' } : { ...base, como: 'Estoque corrigido (entrada, inventário ou ajuste)' })
     } else add({ ...base, como: 'Liberado do trânsito para a loja' })
   }
-  return saida.sort((a, b) => Number(a.resolvido) - Number(b.resolvido) || String(b.resolvidaEm || b.abertaEm).localeCompare(String(a.resolvidaEm || a.abertaEm)))
+  const ORDEM = { aberto: 0, cancelado: 1, resolvido: 2 }
+  return saida.sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado] || String(b.resolvidaEm || b.canceladaEm || b.abertaEm).localeCompare(String(a.resolvidaEm || a.canceladaEm || a.abertaEm)))
 }
 
 // Resumo: resolvidos nos últimos `dias`, em aberto, tempo até resolver, com responsável conhecido e por pessoa.
 export const resumoAcompanhamento = (lista = [], { hoje = hojeISO(), dias = 7 } = {}) => {
   const desde = somarDias(hoje, -(dias - 1))
   const resolvidos = lista.filter(o => o.resolvido && o.resolvidaEm >= desde)
-  const abertos = lista.filter(o => !o.resolvido)
+  const abertos = lista.filter(o => o.estado === 'aberto')
+  const canceladas = lista.filter(o => o.estado === 'cancelado' && o.canceladaEm >= desde)
   const media = l => (l.length ? l.reduce((s, o) => s + o.dias, 0) / l.length : null)
   const porTipo = Object.keys(TIPOS_ACOMPANHAMENTO).map(tipo => {
     const r = resolvidos.filter(o => o.tipo === tipo)
     const a = abertos.filter(o => o.tipo === tipo)
-    return { tipo, rotulo: TIPOS_ACOMPANHAMENTO[tipo].rotulo, resolvidos: r.length, abertos: a.length, mediaDias: media(r), comResponsavel: r.filter(o => o.por).length, maisAntigo: a.reduce((m, o) => Math.max(m, o.dias), 0) }
-  }).filter(t => t.resolvidos || t.abertos)
+    return { tipo, rotulo: TIPOS_ACOMPANHAMENTO[tipo].rotulo, resolvidos: r.length, abertos: a.length, canceladas: canceladas.filter(o => o.tipo === tipo).length, mediaDias: media(r), comResponsavel: r.filter(o => o.por).length, maisAntigo: a.reduce((m, o) => Math.max(m, o.dias), 0) }
+  }).filter(t => t.resolvidos || t.abertos || t.canceladas)
   const pessoas = new Map()
   for (const o of resolvidos) {
     if (!o.por) continue
@@ -227,12 +231,33 @@ export const resumoAcompanhamento = (lista = [], { hoje = hojeISO(), dias = 7 } 
   return {
     resolvidos: resolvidos.length,
     abertos: abertos.length,
+    canceladas: canceladas.length,
     mediaDias: media(resolvidos),
     comResponsavel: resolvidos.length ? resolvidos.filter(o => o.por).length / resolvidos.length : null,
     semBaixa: lista.filter(o => o.alerta === 'semBaixa' && o.resolvidaEm >= desde).length,
     porTipo,
     porPessoa: [...pessoas.values()].map(p => ({ ...p, mediaDias: p.somaDias / p.total })).sort((a, b) => b.total - a.total)
   }
+}
+
+// Resumo por pessoa de uma lista de ocorrências (ex.: só as tarefas de validade): resolvidos, canceladas e
+// tempo médio até resolver. Mesma pessoa com e sem matrícula conta uma vez.
+export const porPessoa = (lista = []) => {
+  const pessoas = new Map()
+  for (const o of lista) {
+    if (!o.por || o.estado === 'aberto') continue
+    const k = chavePessoa(o.por)
+    const p = pessoas.get(k) || { pessoa: o.por, resolvidos: 0, canceladas: 0, somaDias: 0 }
+    if (/^\d/.test(o.por)) p.pessoa = o.por
+    if (o.estado === 'resolvido') { p.resolvidos++; p.somaDias += o.dias } else p.canceladas++
+    pessoas.set(k, p)
+  }
+  return [...pessoas.values()].map(({ somaDias, ...p }) => ({ ...p, mediaDias: p.resolvidos ? somaDias / p.resolvidos : null })).sort((a, b) => b.resolvidos - a.resolvidos || b.canceladas - a.canceladas)
+}
+// Ocorrências de uma pessoa (ficha do colaborador): o que ela resolveu e as tarefas que cancelou.
+export const ocorrenciasDaPessoa = (lista = [], usuario = '') => {
+  const k = chavePessoa(usuario)
+  return k ? lista.filter(o => o.por && o.estado !== 'aberto' && chavePessoa(o.por) === k) : []
 }
 
 // Baixa por vencimento de um produto sem lote vencido no histórico das validades perto da data: a validade

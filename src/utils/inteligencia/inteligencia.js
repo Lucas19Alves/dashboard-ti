@@ -50,7 +50,9 @@ const dataBR = iso => String(iso || '').split('-').reverse().join('/')
 const diasTexto = n => `${n} ${n === 1 ? 'dia' : 'dias'}`
 // baixas: baixas do item no RUB (utils/acompanhamento, baixaRub); historicoTarefas: tarefas de validade do
 // item com quem encerrou (tarefaRub). Sem o histórico, as tarefas abertas da lista (`tarefas`).
-export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], ciclos = [], naoVinculado = null, tarefas = [], historicoTarefas = [], baixas = [], produto = null, custo = 0, hoje = hojeISO() } = {}) => {
+// ocorrencias: entrada e saída do item nas listas do RUB (falta na gôndola, estoque negativo, trânsito), com
+// como e por quem saiu (utils/acompanhamento).
+export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], ciclos = [], naoVinculado = null, tarefas = [], historicoTarefas = [], baixas = [], ocorrencias = [], produto = null, custo = 0, hoje = hojeISO() } = {}) => {
   const ev = []
   const un = produto?.unidade ? ` ${String(produto.unidade).toLowerCase()}` : ''
   const qtd = v => `${numero(v, 3)}${un}`
@@ -118,6 +120,12 @@ export const linhaDoTempo = ({ fotosItem = [], auditorias = [], validades = [], 
     }
   } else {
     for (const t of tarefas) ev.push({ data: String(t.criada || '').slice(0, 10), tipo: 'tarefa', grupo: 'outros', titulo: `Tarefa de ${String(t.tipo || 'validade').toLowerCase()} aberta`, detalhe: `${t.situacao || 'Aberta'}${t.usuario && t.usuario !== '—' ? `, com ${t.usuario}` : ''}.`, tom: 'alerta' })
+  }
+  const LISTA = { faltaGondola: 'falta na gôndola (estoque só no depósito)', negativo: 'estoque negativo', transito: 'trânsito (recebido, ainda não liberado)' }
+  for (const o of ocorrencias) {
+    if (!LISTA[o.tipo]) continue
+    ev.push({ data: o.abertaEm, tipo: 'lista', grupo: 'estoque', titulo: `Entrou na lista do RUB: ${LISTA[o.tipo]}`, detalhe: o.detalhe || 'Visto na atualização pelo RUB.', tom: 'alerta' })
+    if (o.estado === 'resolvido') ev.push({ data: o.resolvidaEm, tipo: 'lista', grupo: 'estoque', titulo: `Saiu da lista: ${LISTA[o.tipo].replace(/ \(.*\)$/, '')}`, detalhe: `${o.como}${o.por ? ` (por ${rotuloUsuario(o.por)})` : ''}, ${o.dias === 1 ? '1 dia' : `${o.dias} dias`} depois.`, tom: 'bom' })
   }
   // Baixas registradas no RUB (movimentações internas): motivo, quanto, quem e o custo.
   for (const baixa of baixas) {

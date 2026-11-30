@@ -6,7 +6,10 @@ import { useAuditoriasStore } from '../../stores/auditoriasStore'
 import { useCustos } from '../../composables/useCustos'
 import { useInteligencia } from '../../composables/useInteligencia'
 import { ciclosDosLotes, foraDaOrdem, resumoDasValidades } from '../../utils/estoque/historicoValidades'
-import { diasEntre, formatarData, formatarDataHora } from '../../utils/data'
+import { diasEntre, formatarData, formatarDataHora, hojeISO, somarDias } from '../../utils/data'
+import { useAcompanhamento } from '../../composables/useAcompanhamento'
+import { porPessoa } from '../../utils/acompanhamento/acompanhamento'
+import { rotuloUsuario } from '../../utils/colaboradores/usuario'
 import { reais, reaisInteiros } from '../../utils/formato'
 import UiEmptyState from '../ui/UiEmptyState.vue'
 import UiMenu from '../ui/UiMenu.vue'
@@ -20,6 +23,68 @@ const router = useRouter()
 const toast = (m, t) => useAuditoriasStore().addToast(m, t)
 const { custos, textoOrigem: origemCusto } = useCustos()
 const { venceAntes } = useInteligencia()
+
+// Quem resolveu (pelos registros do RUB): como cada lote vencido saiu da lista e as tarefas de validade.
+const { doTipo, semValidade } = useAcompanhamento()
+const vencidos = doTipo('vencido')
+const SAIDA = o => (o.estado === 'aberto' ? 'Ainda na lista' : o.fonte === 'baixa' ? 'Com baixa por vencimento' : o.fonte === 'tarefa' ? 'Só a tarefa encerrada' : 'Sem registro')
+const linhasVencidos = computed(() => vencidos.value.map(o => ({ ...o, saida: SAIDA(o), quem: o.por ? rotuloUsuario(o.por) : '' })))
+const semBaixa = computed(() => vencidos.value.filter(o => o.alerta === 'semBaixa'))
+const COL_VENCIDOS = [
+  { chave: 'produto', titulo: 'Produto', tipo: 'texto' },
+  { chave: 'codigo', titulo: 'Código', tipo: 'texto' },
+  { chave: 'abertaEm', titulo: 'Venceu em', tipo: 'data' },
+  { chave: 'saida', titulo: 'Como saiu', tipo: 'categoria', rapido: true, badge: v => ({ 'Com baixa por vencimento': 'bg-emerald-50 text-emerald-700', 'Só a tarefa encerrada': 'bg-amber-50 text-amber-800', 'Sem registro': 'bg-red-50 text-red-700', 'Ainda na lista': 'bg-red-50 text-red-700' })[v] },
+  { chave: 'resolvidaEm', titulo: 'Saiu em', tipo: 'data' },
+  { chave: 'dias', titulo: 'Dias depois de vencer', tipo: 'numero' },
+  { chave: 'quem', titulo: 'Por', tipo: 'categoria', rapido: true },
+  { chave: 'como', titulo: 'Registro', tipo: 'texto', oculta: true },
+  { chave: 'detalhe', titulo: 'Detalhe', tipo: 'texto' }
+]
+const ATALHOS_VENCIDOS = [
+  { rotulo: 'Saíram sem baixa', icone: 'fas fa-triangle-exclamation', condicoes: [{ chave: 'saida', op: 'em', valor: ['Só a tarefa encerrada', 'Sem registro'] }], ordem: [{ chave: 'resolvidaEm', direcao: 'desc' }] },
+  { rotulo: 'Ainda na lista', icone: 'fas fa-hourglass-half', condicoes: [{ chave: 'saida', op: 'em', valor: ['Ainda na lista'] }], ordem: [{ chave: 'dias', direcao: 'desc' }] }
+]
+
+// Tarefas de validade (30 dias): conferidas (encerradas), canceladas sem conferir e abertas.
+const tarefasValidade = doTipo('tarefaValidade')
+const desde30 = somarDias(hojeISO(), -29)
+const tarefas30 = computed(() => tarefasValidade.value.filter(o => o.estado === 'aberto' || (o.resolvidaEm || o.canceladaEm || '') >= desde30))
+const SITUACAO_TAREFA = { resolvido: 'Conferida', cancelado: 'Cancelada sem conferir', aberto: 'Aberta' }
+const linhasTarefas = computed(() => tarefas30.value.map(o => ({ ...o, situacao: SITUACAO_TAREFA[o.estado], quem: o.por ? rotuloUsuario(o.por) : '', fechada: o.resolvidaEm || o.canceladaEm || null })))
+const resumoTarefas = computed(() => {
+  const l = tarefas30.value
+  const conferidas = l.filter(o => o.estado === 'resolvido')
+  return { conferidas: conferidas.length, canceladas: l.filter(o => o.estado === 'cancelado').length, abertas: l.filter(o => o.estado === 'aberto').length, media: conferidas.length ? conferidas.reduce((s, o) => s + o.dias, 0) / conferidas.length : null }
+})
+const pessoasTarefas = computed(() => porPessoa(tarefas30.value))
+const diasTexto = v => (v === null || v === undefined ? '—' : `${(Math.round(v * 10) / 10).toLocaleString('pt-BR')} ${v === 1 ? 'dia' : 'dias'}`)
+const COL_PESSOAS_TAREFAS = [
+  { chave: 'pessoa', titulo: 'Quem', tipo: 'texto', formato: v => rotuloUsuario(v) },
+  { chave: 'resolvidos', titulo: 'Conferidas', tipo: 'numero' },
+  { chave: 'canceladas', titulo: 'Canceladas sem conferir', tipo: 'numero' },
+  { chave: 'mediaDias', titulo: 'Tempo até conferir', tipo: 'numero', formato: v => diasTexto(v) }
+]
+const COL_TAREFAS = [
+  { chave: 'situacao', titulo: 'Situação', tipo: 'categoria', rapido: true, badge: v => ({ Conferida: 'bg-emerald-50 text-emerald-700', 'Cancelada sem conferir': 'bg-amber-50 text-amber-800', Aberta: 'bg-slate-100 text-slate-700' })[v] },
+  { chave: 'produto', titulo: 'Produto', tipo: 'texto' },
+  { chave: 'codigo', titulo: 'Código', tipo: 'texto' },
+  { chave: 'abertaEm', titulo: 'Pedida em', tipo: 'data' },
+  { chave: 'fechada', titulo: 'Fechada em', tipo: 'data' },
+  { chave: 'dias', titulo: 'Dias', tipo: 'numero' },
+  { chave: 'quem', titulo: 'Por', tipo: 'categoria', rapido: true },
+  { chave: 'como', titulo: 'Registro', tipo: 'texto', oculta: true }
+]
+const COL_SEM_VALIDADE = [
+  { chave: 'data', titulo: 'Baixa em', tipo: 'data' },
+  { chave: 'produto', titulo: 'Produto', tipo: 'texto' },
+  { chave: 'codigo', titulo: 'Código', tipo: 'texto' },
+  { chave: 'motivo', titulo: 'Motivo', tipo: 'categoria', rapido: true },
+  { chave: 'quantidade', titulo: 'Quantidade', tipo: 'numero', formato: v => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) },
+  { chave: 'custo', titulo: 'Custo', tipo: 'numero', formato: v => (v ? reais(v) : '—') },
+  { chave: 'usuario', titulo: 'Por', tipo: 'categoria', rapido: true, formato: v => (v ? rotuloUsuario(v) : '—') },
+  { chave: 'requisicao', titulo: 'Requisição', tipo: 'texto' }
+]
 
 const fotos = shallowRef([])
 const carregando = ref(true)
@@ -48,6 +113,7 @@ const cartoes = computed(() => [
   { rotulo: 'Perda por vencimento', valor: reaisInteiros(resumo.value.valorPerdido), detalhe: `${int(resumo.value.venceram)} lotes venceram com sobra${resumo.value.semCusto ? ` (${int(resumo.value.semCusto)} sem custo conhecido)` : ''}`, tom: resumo.value.valorPerdido > 0 ? 'ruim' : '' },
   { rotulo: 'Devem sobrar', valor: reaisInteiros(valorSobra.value), detalhe: `${int(venceAntes.value.length)} itens vencem antes de vender (30 dias)`, tom: venceAntes.value.length ? 'alerta' : '' },
   { rotulo: 'Retiradas pendentes', valor: int(resumo.value.retiradasPendentes.length), detalhe: 'vencidos que continuam na lista', tom: resumo.value.retiradasPendentes.length ? 'ruim' : 'bom' },
+  { rotulo: 'Saíram sem baixa', valor: int(semBaixa.value.length), detalhe: 'lote vencido saiu da lista sem baixa por vencimento', tom: semBaixa.value.length ? 'ruim' : 'bom' },
   { rotulo: 'Vencem de novo', valor: int(resumo.value.recorrentes.length), detalhe: 'produtos com 2+ lotes vencidos com sobra', tom: resumo.value.recorrentes.length ? 'alerta' : '' },
   { rotulo: 'Saem fora da ordem', valor: int(fora.value.length), detalhe: 'lote novo vende antes do que vence antes', tom: fora.value.length ? 'alerta' : '' }
 ])
@@ -155,7 +221,7 @@ const acoesDaFoto = f => [
       </p>
 
       <!-- Indicadores -->
-      <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Indicadores do histórico das validades">
+      <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Indicadores do histórico das validades">
         <article v-for="c in cartoes" :key="c.rotulo" class="ui-card p-4">
           <span class="block text-[0.8125rem] font-semibold text-slate-600">{{ c.rotulo }}</span>
           <span class="mt-2 block text-[1.6rem] font-semibold leading-none tabular-nums" :class="TOM[c.tom] || 'text-slate-900'">{{ c.valor }}</span>
@@ -199,6 +265,36 @@ const acoesDaFoto = f => [
           <p class="text-xs text-slate-500">Lotes que já venceram e continuam na lista de validades: conferir se saíram da gôndola e dar baixa.</p>
         </div>
         <UiTabela id="validades-retiradas" titulo="Retiradas pendentes" :itens="resumo.retiradasPendentes" :colunas="COL_RETIRADA" :ordem-inicial="{ chave: 'diasVencido', direcao: 'desc' }" chave-item="chave" clicavel @linha="abrir($event.codigo)" />
+      </section>
+
+      <section v-if="linhasVencidos.length" class="space-y-2">
+        <div>
+          <h2 class="font-semibold text-slate-900">Como os lotes vencidos saíram da lista</h2>
+          <p class="max-w-[80ch] text-xs leading-relaxed text-slate-500">Pelos registros do RUB: baixa por vencimento do produto (o certo), só a tarefa de validade encerrada, ou nenhum registro (o produto saiu do estoque sem baixa). Por: quem fez a baixa ou encerrou a tarefa.</p>
+        </div>
+        <UiTabela id="validades-como-sairam" titulo="Como os lotes vencidos saíram" :itens="linhasVencidos" :colunas="COL_VENCIDOS" :atalhos="ATALHOS_VENCIDOS" :ordem-inicial="{ chave: 'abertaEm', direcao: 'desc' }" chave-item="id" clicavel :tamanho-pagina="10" @linha="abrir($event.codigo)" />
+      </section>
+
+      <section v-if="linhasTarefas.length" class="space-y-2">
+        <div>
+          <h2 class="font-semibold text-slate-900">Tarefas de validade (30 dias)</h2>
+          <p class="max-w-[80ch] text-xs leading-relaxed text-slate-500">
+            {{ int(resumoTarefas.conferidas) }} conferidas (tarefa encerrada), em média {{ diasTexto(resumoTarefas.media) }} depois de pedidas;
+            {{ int(resumoTarefas.canceladas) }} canceladas sem conferir (não contam como resolvidas); {{ int(resumoTarefas.abertas) }} abertas.
+          </p>
+        </div>
+        <div class="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] [&>*]:min-w-0">
+          <UiTabela id="validades-tarefas-pessoas" titulo="Tarefas de validade por pessoa" :itens="pessoasTarefas" :colunas="COL_PESSOAS_TAREFAS" :ordem-inicial="{ chave: 'resolvidos', direcao: 'desc' }" chave-item="pessoa" :agrupavel="false" :tamanho-pagina="10" vazio="Nenhuma tarefa fechada no período." />
+          <UiTabela id="validades-tarefas" titulo="Tarefas de validade" :itens="linhasTarefas" :colunas="COL_TAREFAS" :ordem-inicial="{ chave: 'fechada', direcao: 'desc' }" chave-item="id" clicavel :tamanho-pagina="10" @linha="abrir($event.codigo)" />
+        </div>
+      </section>
+
+      <section v-if="semValidade.length" class="space-y-2">
+        <div>
+          <h2 class="font-semibold text-slate-900">Baixa por vencimento sem validade cadastrada</h2>
+          <p class="max-w-[80ch] text-xs leading-relaxed text-slate-500">O produto teve baixa por vencimento, mas nenhum lote dele venceu perto da data no histórico das validades: a validade não estava cadastrada (ou estava com outra data).</p>
+        </div>
+        <UiTabela id="validades-sem-cadastro" titulo="Baixa sem validade cadastrada" :itens="semValidade" :colunas="COL_SEM_VALIDADE" :ordem-inicial="{ chave: 'data', direcao: 'desc' }" :chave-item="b => `${b.requisicao}|${b.codigo}`" clicavel :tamanho-pagina="10" @linha="abrir($event.codigo)" />
       </section>
 
       <section class="space-y-2">

@@ -11,7 +11,7 @@ import { giroDosItens } from '../utils/estoque/historicoEstoque'
 import { useCustos } from './useCustos'
 import { ciclosDosLotes } from '../utils/estoque/historicoValidades'
 import { useAcompanhamentoStore } from '../stores/acompanhamentoStore'
-import { baixasPorProduto, tarefasPorProduto } from '../utils/acompanhamento/acompanhamento'
+import { baixasPorProduto, ocorrenciasResolvidas, tarefasPorProduto } from '../utils/acompanhamento/acompanhamento'
 import {
   FATOR_ATIPICO, anomaliaDePerdas, anomaliasDeSetor, conferirPrevisao, diagnosticoDoItem, etapaDoItem, historicoNasFotos, linhaDoTempo,
   perdasSemExplicacao, previsaoPerdaDoMes, previsaoProximaAuditoria, previsaoVaiFaltar, previsaoVenceAntes, taxaDeAcerto, textos
@@ -31,6 +31,7 @@ const CHAVE_PREVISOES = 'inteligenciaPrevisoes'
 const MAX_PREVISOES = 6000
 const JANELA_FOTOS = 60
 const { fmt, real } = textos
+const LISTAS_RUB = new Set(['faltaGondola', 'negativo', 'transito'])
 
 let compartilhado = null
 export const useInteligencia = () => {
@@ -69,6 +70,12 @@ const criar = () => {
   const { custos, textoOrigem: origemCusto } = useCustos()
   const giro = computed(() => giroDosItens({ total: estoque.total.value, fotos: fotos.value, custos: custos.value }))
   const ciclos = computed(() => ciclosDosLotes(fotosValidade.value, { custos: custos.value }))
+  // Quem resolveu cada problema (utils/acompanhamento), últimos 60 dias e os ainda abertos. Cada tela usa a
+  // sua parte: Vencimentos (lotes vencidos e tarefas), Estoque (listas do RUB), ficha do item e do colaborador.
+  const nomeProduto = { get: c => estoque.total.value?.get(c)?.produto || estoque.indice.value.itens.get(c)?.produto || produtos.produto(c)?.produto || '' }
+  const ocorrencias = computed(() => ocorrenciasResolvidas({
+    ciclos: ciclos.value, indice: estoque.indice.value, tarefas: acompanhamento.tarefas, baixas: acompanhamento.baixas, registro: acompanhamento.registro, nomes: nomeProduto, desde: somarDias(hojeISO(), -60)
+  }))
   const ciclosPorCodigo = computed(() => {
     const mapa = new Map()
     for (const c of ciclos.value) (mapa.get(c.codigo) || mapa.set(c.codigo, []).get(c.codigo)).push(c)
@@ -138,7 +145,7 @@ const criar = () => {
     return {
       etapa: etapaDoItem(ctx),
       diagnosticos: diagnosticoDoItem(ctx),
-      linhaDoTempo: linhaDoTempo({ fotosItem, auditorias: r?.historico || [], validades, ciclos: ciclosPorCodigo.value.get(codigo) || [], naoVinculado: nv, tarefas, historicoTarefas: tarefasValidade.value.get(codigo) || [], baixas: baixas.value.get(codigo) || [], produto: t, custo: custos.value.get(codigo) || 0, hoje: hojeISO() }),
+      linhaDoTempo: linhaDoTempo({ fotosItem, auditorias: r?.historico || [], validades, ciclos: ciclosPorCodigo.value.get(codigo) || [], naoVinculado: nv, tarefas, historicoTarefas: tarefasValidade.value.get(codigo) || [], baixas: baixas.value.get(codigo) || [], ocorrencias: ocorrencias.value.filter(o => o.codigo === codigo && LISTAS_RUB.has(o.tipo)), produto: t, custo: custos.value.get(codigo) || 0, hoje: hojeISO() }),
       serieEstoque: fotosItem.map(f => ({ data: f.data, estoque: Number(f.e) || 0 })),
       unidade: t?.unidade || '',
       fotos: fotosItem.length,
@@ -193,5 +200,5 @@ const criar = () => {
     return r
   })
 
-  return { fotos, fotosValidade, ciclos, giro, vaiFaltar, venceAntes, perdaDoMes, proximaPresenca, semExplicacao, anomaliasSetor, anomaliaPerdas, acerto, registro, insights, analiseDoItem }
+  return { fotos, fotosValidade, ciclos, ocorrencias, nomeProduto, giro, vaiFaltar, venceAntes, perdaDoMes, proximaPresenca, semExplicacao, anomaliasSetor, anomaliaPerdas, acerto, registro, insights, analiseDoItem }
 }

@@ -10,7 +10,6 @@ const Estoque = () => import('../pages/Estoque.vue')
 const Documentacao = () => import('../pages/Documentacao.vue')
 const FichaColaborador = () => import('../pages/FichaColaborador.vue')
 const Rub = () => import('../pages/Rub.vue')
-const Acompanhamento = () => import('../pages/Acompanhamento.vue')
 
 const routes = [
   {
@@ -62,12 +61,6 @@ const routes = [
     component: Rub
   },
   // Endereço antigo: a aba Não vinculados agora fica dentro de Estoque.
-  {
-    path: '/acompanhamento',
-    name: 'Acompanhamento',
-    meta: { titulo: 'Acompanhamento', indexar: true, descricao: 'O que foi resolvido, quando e por quem, identificado pelos registros do RUB, das auditorias e das validades.' },
-    component: Acompanhamento
-  },
   { path: '/nao-vinculados', redirect: { path: '/estoque', query: { aba: 'nao-vinculados' } } },
   {
     path: '/documentacao',

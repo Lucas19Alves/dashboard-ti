@@ -17,7 +17,7 @@ const GRUPOS = [
   { valor: 'validade', rotulo: 'Validades' },
   { valor: 'outros', rotulo: 'Local e tarefas' }
 ]
-const ICONE = { entrada: 'fas fa-truck-ramp-box', transito: 'fas fa-truck', queda: 'fas fa-arrow-trend-down', venda: 'fas fa-cart-shopping', ajuste: 'fas fa-sliders', auditoria: 'fas fa-clipboard-check', validade: 'fas fa-calendar-day', baixa: 'fas fa-trash-can', local: 'fas fa-location-dot', tarefa: 'fas fa-list-check' }
+const ICONE = { entrada: 'fas fa-truck-ramp-box', transito: 'fas fa-truck', queda: 'fas fa-arrow-trend-down', venda: 'fas fa-cart-shopping', ajuste: 'fas fa-sliders', auditoria: 'fas fa-clipboard-check', validade: 'fas fa-calendar-day', baixa: 'fas fa-trash-can', lista: 'fas fa-list', local: 'fas fa-location-dot', tarefa: 'fas fa-list-check' }
 const TOM = { bom: 'bg-emerald-50 text-emerald-700 ring-emerald-200', ruim: 'bg-red-50 text-red-700 ring-red-200', alerta: 'bg-amber-50 text-amber-800 ring-amber-200', neutro: 'bg-slate-100 text-slate-500 ring-slate-200' }
 const COR_MARCA = { bom: 'text-emerald-600', ruim: 'text-red-600', alerta: 'text-amber-500', neutro: 'text-slate-400' }
 
@@ -71,13 +71,20 @@ const grafico = computed(() => {
   const pontos = s.map(p => [x(p.data), y(p.estoque)])
   const linha = pontos.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')
   const area = `${linha} L${pontos.at(-1)[0].toFixed(1)},${A - M.b} L${pontos[0][0].toFixed(1)},${A - M.b} Z`
-  const valorEm = data => s.find(p => p.data === data)?.estoque
+  // Estoque no dia do evento; sem foto naquele dia, o ponto da linha entre as fotos vizinhas (a marca fica
+  // sobre a linha, não na base do gráfico).
+  const valorEm = (data) => {
+    const k = s.findIndex(p => p.data >= data)
+    if (k <= 0) return s[Math.max(0, k)].estoque
+    const a = s[k - 1]
+    const b = s[k]
+    if (b.data === data) return b.estoque
+    const f = diasEntre(a.data, data) / Math.max(1, diasEntre(a.data, b.data))
+    return a.estoque + (b.estoque - a.estoque) * f
+  }
   const marcas = props.eventos
     .filter(e => !e.futuro && e.data >= inicio && e.data <= fim && e.tipo !== 'venda' && e.grupo !== 'outros')
-    .map(e => {
-      const v = valorEm(e.data)
-      return { cx: x(e.data), cy: v === undefined ? A - M.b : y(v), tom: e.tom, titulo: `${formatarData(e.data)} · ${e.titulo}` }
-    })
+    .map(e => ({ cx: x(e.data), cy: y(valorEm(e.data)), tom: e.tom, titulo: `${formatarData(e.data)} · ${e.titulo}` }))
   const meio = s[Math.floor(s.length / 2)].data
   return { linha, area, marcas, max, eixoX: [[inicio, x(inicio), 'start'], [meio, x(meio), 'middle'], [fim, x(fim), 'end']], pontos: s.map(p => ({ cx: x(p.data), cy: y(p.estoque), titulo: `${formatarData(p.data)}: ${qtd(p.estoque)}` })) }
 })
