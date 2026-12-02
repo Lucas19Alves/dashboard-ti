@@ -239,7 +239,7 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
     const semAcesso = [...semAcessoResumo, ...ciclo.semAcesso]
     if (semAcesso.length) {
       partes.push(`Sem acesso no RUB: ${semAcesso.join(', ')}.`)
-      avisar(AVISO_ACESSO, `O usuário que está logado no RUB não abre: ${semAcesso.join(', ')}. Esses dados não foram atualizados. Peça a um líder com acesso para entrar no RUB e clicar em "Atualizar painel", ou peça a liberação ao responsável pelo RUB.`, 'acesso')
+      avisar(AVISO_ACESSO, `O usuário que está logado no RUB não abre: ${semAcesso.join(', ')}. Esses dados não foram atualizados.`, 'acesso')
     } else {
       rub.dispensarAviso(`acesso|${AVISO_ACESSO}`)
     }
