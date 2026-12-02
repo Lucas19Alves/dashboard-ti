@@ -6,8 +6,10 @@ import UiListaItens from '../components/ui/UiListaItens.vue'
 import InsightsTela from '../components/inteligencia/InsightsTela.vue'
 import { COLUNAS_AUDITORIAS, FACETAS_AUDITORIAS, linhasAuditorias as linhasDoCartao } from '../utils/auditoria/listaAuditorias'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
-import { blocoBarras, blocoColunas, blocoDestaques, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
+import { blocoBarras, blocoCardsFixos, blocoColunas, blocoTabela, escapeHtml, selo, sparkline } from '../utils/print'
 import { useRelatorio } from '../composables/useRelatorio'
+import { useRelatorioGeral } from '../composables/useRelatorioGeral'
+import { cardsPorTipo, TIPOS_AUDITORIA } from '../utils/relatorio/relatorioGeral'
 import { reincidenciaLocais, rupturaEmValor } from '../utils/auditoria/historicoAuditorias'
 import { baixarCsv } from '../utils/csv'
 import { formatarDataBR } from '../utils/busca'
@@ -354,9 +356,20 @@ const exportarCsv = () => {
   store.addToast(`${linhas.length} auditorias exportadas em CSV.`, 'success')
 }
 
-// ---------- Relatório PDF ----------
-// Antes de imprimir, o seletor deixa escolher: resumo, setores, usuários, reincidência, ruptura e auditorias.
+// ---------- Relatório geral da loja (PDF) ----------
+// Capa com as conclusões de todas as fontes, os capítulos das auditorias
+// (deste período e filtros) e os das outras áreas: estoque, validades, perdas, quem resolveu e pendências.
+// Antes de imprimir, o seletor deixa escolher os capítulos.
 const { abrir: abrirSeletor } = useRelatorio()
+const relatorioGeral = useRelatorioGeral()
+// Cards fixos do capítulo de auditorias: os números de cada tipo no período e filtros escolhidos.
+const resumoPorTipoRelatorio = () => new Map(TIPOS_AUDITORIA.map((tipo) => {
+  const lista = auditoriasFiltradas.value.filter(a => a.tipo === tipo)
+  if (!lista.length) return [tipo, null]
+  const ultima = [...lista].sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id)[0]
+  const doTipo = consolidarSetores(lista)
+  return [tipo, { ...resumirAuditorias(lista), ultima: { data: ultima.data, pendente: metricasAuditoria(ultima).percentualPendente }, setores: doTipo.length, setoresAcima: doTipo.filter(x => x.percPendente > META).length }]
+}))
 const gerarRelatorioPDF = () => {
   if (!linhasAuditorias.value.length) return
   const pct = (v, casas = 2) => (Number.isFinite(v) ? `${v.toFixed(casas).replace('.', ',')}%` : '—')
@@ -400,21 +413,26 @@ const gerarRelatorioPDF = () => {
     })
   }) : ''
 
+  const loja = relatorioGeral.secoes({ setoresAuditoria: setores.value, resumoAuditorias: { total: r.total, mediaPendente: r.mediaPendente, taxaMeta: r.taxaMeta, itensAuditados: r.itensAuditados }, meta: META })
   abrirSeletor({
-    id: 'analise-auditorias',
-    titulo: 'Análise de auditorias',
+    id: 'analise-geral',
+    titulo: 'Relatório geral da loja',
     subtitulo: `${descricaoPeriodo.value} · ${r.total} auditoria(s)`,
     contexto: [
       { rotulo: 'Período', valor: descricaoPeriodo.value },
       { rotulo: 'Auditorias', valor: int(r.total) },
       { rotulo: 'Filtros', valor: filtrosTexto.length ? filtrosTexto.join(', ') : 'nenhum' },
       { rotulo: 'Meta', valor: `até ${META}% pendente` },
+      { rotulo: 'Estoque e validades', valor: 'situação atual' },
+      { rotulo: 'Perdas e resolvidos', valor: 'últimos 30 dias' },
       ...(ant ? [{ rotulo: 'Comparado a', valor: `${formatarDataBR(intervaloComparacao.value.inicio)} a ${formatarDataBR(intervaloComparacao.value.fim)}` }] : [])
     ],
-    indicadores: kpis.value.map(k => ({ rotulo: k.titulo, valor: k.valor, detalhe: k.detalhe, tom: k.alerta ? 'alerta' : 'neutro' })),
+    // Sem fileira de indicadores: os números principais estão nos cards da capa.
+    indicadores: [],
     secoes: [
-      { id: 'resumo', titulo: 'Resumo do período', descricao: 'Conclusões, evolução mensal, tipos e comparação com o período anterior.', gerar: () => [
-        insights.value.length ? blocoDestaques({ titulo: 'Principais conclusões', itens: insights.value }) : '',
+      ...loja.antes,
+      { id: 'resumo', titulo: 'Auditorias', descricao: 'Cards por tipo, evolução mensal, tipos e comparação com o período anterior.', novaPagina: true, gerar: () => [
+        blocoCardsFixos({ cards: cardsPorTipo(resumoPorTipoRelatorio()) }),
         blocoColunas({ titulo: '% pendente médio por mês', subtitulo: 'Menor é melhor · tracejado = meta', colunas: meses.value.map(m => ({ rotulo: m.rotulo, valor: m.mediaPendente ?? 0, tom: tomPend(m.mediaPendente ?? 0) })), meta: META, sufixo: '%' }),
         blocoTabela({
           titulo: 'Por tipo de auditoria',
@@ -435,7 +453,7 @@ const gerarRelatorioPDF = () => {
           linhas: linhasCanceladas.value
         }) : ''
       ].filter(Boolean).join('') },
-      { id: 'setores', titulo: `Setores (${setoresOrd.length})`, descricao: `Ordenados pelo % pendente. "Acima da meta" = em quantas auditorias passou de ${META}%.`, novaPagina: true, gerar: () => [
+      { id: 'setores', titulo: `Auditorias por setor (${setoresOrd.length})`, descricao: `Ordenados pelo % pendente. "Acima da meta" = em quantas auditorias passou de ${META}%.`, novaPagina: true, gerar: () => [
         reincidentes.length ? `<div class="secao painel"><h2>Setores reincidentes (acima da meta em metade ou mais das auditorias)</h2><div class="chips">${reincidentes.map(s => `<span>${escapeHtml(s.setor)} · ${s.acimaDaMeta}/${s.auditorias}</span>`).join('')}</div></div>` : '',
         blocoTabela({
         colunas: [
@@ -452,7 +470,7 @@ const gerarRelatorioPDF = () => {
       }),
         totalSetores.value ? `<p class="nota">Geral do período: ${int(totalSetores.value.lidos)} lidos, ${int(totalSetores.value.pendentes)} pendentes (${pct(totalSetores.value.percPendente)}), ${pct(totalSetores.value.percProblema)} com problema.</p>` : ''
       ].join('') },
-      ...(usuariosOrd.length ? [{ id: 'usuarios', titulo: `Usuários (${usuariosOrd.length})`, descricao: 'Leituras = itens lidos + leituras com problema, somadas no período.', novaPagina: true, gerar: () => blocoTabela({
+      ...(usuariosOrd.length ? [{ id: 'usuarios', titulo: `Auditores (${usuariosOrd.length})`, descricao: 'Leituras = itens lidos + leituras com problema, somadas no período.', novaPagina: true, gerar: () => blocoTabela({
           colunas: [
             { chave: 'posicao', titulo: '#', alinhamento: 'right' }, { chave: 'matricula', titulo: 'Matrícula' }, { chave: 'nome', titulo: 'Nome' },
             { chave: 'auditorias', titulo: 'Aud.', alinhamento: 'right' },
@@ -483,7 +501,8 @@ const gerarRelatorioPDF = () => {
         blocoBarras({ titulo: 'Por setor (top 12)', barras: ruptura.porSetor.slice(0, 12).map(x => ({ rotulo: x.chave, valor: x.valor, texto: `${moeda(x.valor)} · ${pct(x.participacao, 0)}`, tom: 'ruim' })) }),
         blocoBarras({ titulo: 'Por fornecedor (top 12)', barras: ruptura.porFornecedor.slice(0, 12).map(x => ({ rotulo: x.chave, valor: x.valor, texto: `${moeda(x.valor)} · ${pct(x.participacao, 0)}`, tom: 'alerta' })) })
       ].join('') }] : []),
-      { id: 'auditorias', titulo: `Auditorias do período (${auditoriasOrd.length})`, descricao: 'Da mais recente para a mais antiga, com o resumo por mês.', novaPagina: true, gerar: () => [
+      ...loja.depois,
+      { id: 'auditorias', titulo: `Lista das auditorias (${auditoriasOrd.length})`, descricao: 'Da mais recente para a mais antiga, com o resumo por mês.', padrao: false, novaPagina: true, gerar: () => [
         blocoTabela({
         colunas: [
           { chave: 'dataFormatada', titulo: 'Data' }, { chave: 'tipo', titulo: 'Tipo' },
@@ -513,7 +532,7 @@ const gerarRelatorioPDF = () => {
 
 // --- Ações (padrão do sistema; também no Ctrl+K) ---
 const acoesCabecalho = computed(() => [
-  { id: 'analise-pdf', rotulo: 'Relatório PDF', detalhe: 'Do período e filtros escolhidos', icone: 'fas fa-file-pdf', nivel: 'secundaria', grupo: GRUPOS.exportar, desativado: !linhasAuditorias.value.length, termos: 'imprimir relatorio analise', executar: gerarRelatorioPDF },
+  { id: 'analise-pdf', rotulo: 'Relatório geral', detalhe: 'Loja inteira em PDF: conclusões e capítulos por área', icone: 'fas fa-file-pdf', nivel: 'secundaria', grupo: GRUPOS.exportar, desativado: !linhasAuditorias.value.length, termos: 'imprimir relatorio analise geral loja pdf', executar: gerarRelatorioPDF },
   { id: 'analise-csv', rotulo: 'Baixar CSV das auditorias', detalhe: 'Uma linha por auditoria do período', icone: 'fas fa-file-csv', grupo: GRUPOS.exportar, desativado: !linhasAuditorias.value.length, termos: 'excel planilha exportar', executar: exportarCsv },
   { id: 'analise-limpar-filtros', rotulo: 'Limpar filtros', icone: 'fas fa-rotate-left', grupo: GRUPOS.ver, oculta: !filtrosAlterados.value, termos: 'periodo tipo status meta', executar: limparFiltros }
 ])

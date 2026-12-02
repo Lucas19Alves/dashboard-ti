@@ -42,7 +42,7 @@ const ESTILOS = `
   h2 { font-size: 10.5pt; margin: 0 0 4px; color: #0f172a; }
   .sub { color: #64748b; font-size: 8pt; margin: 0 0 6px; }
   .indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(32mm, 1fr)); gap: 6px; margin-bottom: 12px; break-inside: avoid; }
-  .indicador { border: 1px solid #cbd5e1; border-left: 3px solid var(--cor, #1e3a8a); border-radius: 3px; padding: 5px 8px; }
+  .indicador { border: 1px solid #e2e8f0; border-radius: 4px; padding: 5px 8px; background: #fff; }
   .indicador .rotulo { font-size: 6.8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748b; }
   .indicador .valor { font-size: 14pt; font-weight: 800; color: var(--cor-texto, #0f172a); line-height: 1.15; }
   .indicador .detalhe { font-size: 7.5pt; color: #64748b; }
@@ -69,7 +69,7 @@ const ESTILOS = `
   .legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: 8pt; color: #334155; }
   .legenda i { display: inline-block; width: 8px; height: 8px; border-radius: 1px; margin-right: 4px; vertical-align: -1px; }
   .destaques { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
-  .destaques li { padding: 4px 8px; border-left: 3px solid var(--cor, #1e3a8a); background: #f8fafc; font-size: 8.5pt; }
+  .destaques li { padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 4px; background: #fff; font-size: 8.5pt; }
   table { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
   th { background: #f1f5f9; color: #334155; font-size: 7pt; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; padding: 4px 5px; text-align: left; border-bottom: 1.2px solid #94a3b8; }
   td { padding: 3px 5px; border-bottom: 1px solid #e2e8f0; vertical-align: top; overflow-wrap: anywhere; }
@@ -86,7 +86,7 @@ const ESTILOS = `
   .pagina { break-before: page; page-break-before: always; }
   .capitulo { break-after: avoid; page-break-after: avoid; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid #94a3b8; padding-bottom: 3px; margin: 4px 0 8px; }
   .capitulo h2 { font-size: 11.5pt; margin: 0; }
-  .capitulo h2 .num { color: #1e3a8a; margin-right: 6px; }
+  .capitulo h2 .num { display: inline-block; min-width: 16px; padding: 0 4px; margin-right: 7px; border-radius: 3px; background: #1e3a8a; color: #fff; font-size: 9pt; text-align: center; vertical-align: 1px; }
   .capitulo p { margin: 0; color: #64748b; font-size: 8pt; text-align: right; max-width: 60%; }
   .selo { display: inline-block; border-radius: 2px; padding: 0 5px; font-size: 7.5pt; font-weight: 700; white-space: nowrap; border: 1px solid currentColor; }
   .chips { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -96,6 +96,13 @@ const ESTILOS = `
   .assinaturas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14mm; margin-top: 16mm; break-inside: avoid; }
   .assinaturas div { border-top: 1px solid #0f172a; padding-top: 3px; font-size: 8pt; color: #475569; text-align: center; }
   svg.spark { display: block; }
+  .cards-fixos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; break-inside: avoid; }
+  .card-fixo { border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 10px 4px; background: #fff; }
+  .card-fixo h3 { margin: 0 0 4px; font-size: 7.5pt; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #0f172a; }
+  .card-fixo dl { margin: 0; display: grid; grid-template-columns: 1fr auto; }
+  .card-fixo dt, .card-fixo dd { margin: 0; padding: 3px 0; border-top: 1px solid #f1f5f9; font-size: 8.5pt; }
+  .card-fixo dt { color: #334155; }
+  .card-fixo dd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
   .aviso-tela { position: sticky; top: 0; background: #1e3a8a; color: #fff; padding: 6px 12px; font-size: 9pt; text-align: center; }
   @media print { .aviso-tela { display: none; } }
 `
@@ -176,6 +183,10 @@ export const blocoTabela = ({ titulo, subtitulo, colunas = [], linhas = [] }) =>
 // Título de capítulo; `novaPagina` começa uma folha nova.
 export const blocoCapitulo = ({ numero, titulo, descricao = '', novaPagina = false }) => `<div class="capitulo${novaPagina ? ' pagina' : ''}">
   <h2>${numero ? `<span class="num">${escapeHtml(numero)}.</span>` : ''}${escapeHtml(titulo)}</h2>${descricao ? `<p>${escapeHtml(descricao)}</p>` : ''}</div>`
+
+// Cards fixos lado a lado (até 3 por linha): [{ assunto, linhas: [{ rotulo, valor }] }]. Só os dados.
+export const blocoCardsFixos = ({ titulo = '', cards = [] }) => (cards.length ? `<div class="secao">${titulo ? `<h2>${escapeHtml(titulo)}</h2>` : ''}<div class="cards-fixos">${cards.map(c => `
+  <div class="card-fixo"><h3>${escapeHtml(c.assunto)}</h3><dl>${c.linhas.map(l => `<dt>${escapeHtml(l.rotulo)}</dt><dd>${escapeHtml(l.valor)}</dd>`).join('')}</dl></div>`).join('')}</div></div>` : '')
 
 export const selo = (texto, tom = 'neutro') => {
   return `<span class="selo" style="color:${cor(tom)}">${escapeHtml(texto)}</span>`
