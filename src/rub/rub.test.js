@@ -246,6 +246,25 @@ describe('importação das planilhas do RUB', () => {
     expect(campos.status).toBeUndefined() // cancelada continua fechada
     expect(campos.dados).toHaveLength(2)
   })
+
+  it('com uma cancelada mais nova no mesmo dia, atualiza a válida (a que está aberta)', async () => {
+    const linhas = [{ 'Código': '1', Produto: 'A', Local: 'G01 - G01', Usuário: '1 (ANA)', Situação: 'Com Presença e com Estoque', 'Situação atual da auditoria': 'Encerrada', 'Auditado em': '30/11/2026', 'Estoque atual': 5 }]
+    const grupo = { chave: 'presenca|2026-11-30', programa: 'presenca', tipo: 'Presença', dia: '2026-11-30', pendentes: 0, base: 1, percentual: 0, locais: [{ encerrada: true }], encerrada: true, misto: false, tipos: {}, assinatura: 'x', ultimaLeitura: null }
+    const aberta = { id: 157, data: '2026-11-30', tipo: 'Presença', status: 'em_andamento', sku: 1 }
+    const cancelada = { id: 160, data: '2026-11-30', tipo: 'Presença', status: 'fechada', sku: 1, cancelamento: { em: '2026-11-30T12:00:00Z', motivo: 'duplicada' } }
+    const store = {
+      auditorias: [aberta, cancelada],
+      auditoriasValidas: [aberta],
+      aguardarItens: async () => {},
+      analisarDadosPresenca: () => ({ itensPendentes: 0, parcialPercentual: 0, totalItens: 1 }),
+      updateAuditoria: vi.fn(async () => {}),
+      addAuditoria: vi.fn()
+    }
+    await aplicarAuditoriaRub({ store, grupo, linhas })
+    const [id, campos] = store.updateAuditoria.mock.calls[0]
+    expect(id).toBe(157)
+    expect(campos.status).toBe('fechada')
+  })
 })
 
 describe('não vinculados e cancelamento', () => {

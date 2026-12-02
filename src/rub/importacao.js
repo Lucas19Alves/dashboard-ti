@@ -135,13 +135,16 @@ export const aplicarAuditoriaRub = async ({ store, grupo, linhas, agora = new Da
     ultimaLeitura: grupo.ultimaLeitura,
     atualizadoEm: agora.toISOString()
   }
+  // Mais de uma do mesmo dia e tipo: o RUB atualiza a válida mais recente (a que o calendário mostra); uma
+  // cancelada só quando é a única. Antes, uma cancelada mais nova recebia os dados e a aberta ficava parada.
   const existentes = store.auditorias
     .filter(a => String(a.data).slice(0, 10) === grupo.dia && a.tipo === grupo.tipo)
-    .sort((a, b) => b.id - a.id)
+    .sort((a, b) => Boolean(a.cancelamento) - Boolean(b.cancelamento) || b.id - a.id)
   const anterior = existentes[0] || null
   const divergencias = divergenciasDaAuditoria({ grupo, analise, anterior, sku })
-  if (existentes.length > 1) {
-    divergencias.push({ tipo: 'duplicada', chave: grupo.chave, titulo: `${grupo.tipo} de ${dataBR(grupo.dia)}: ${existentes.length} auditorias no painel`, detalhe: `O RUB atualizou a mais recente (#${anterior.id}). Confira as outras (#${existentes.slice(1).map(a => a.id).join(', #')}) e exclua ou cancele as que sobraram.` })
+  const validas = existentes.filter(a => !a.cancelamento)
+  if (validas.length > 1) {
+    divergencias.push({ tipo: 'duplicada', chave: grupo.chave, titulo: `${grupo.tipo} de ${dataBR(grupo.dia)}: ${validas.length} auditorias válidas no painel`, detalhe: `O RUB atualizou a mais recente (#${anterior.id}). Confira as outras (#${validas.slice(1).map(a => a.id).join(', #')}) e exclua ou cancele as que sobraram.` })
   }
   const campos = { sku, dados, analise, parcial: analise.parcialPercentual, total: analise.totalItens, origem: 'rub', rub }
   if (anterior) {
