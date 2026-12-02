@@ -10,7 +10,7 @@ import { requisicoesFinalizadas } from '../utils/acompanhamento/acompanhamento'
 import { quantidadeRub } from './extras'
 import { juntarCustos } from '../utils/estoque/historicoEstoque'
 import { CANAL_PAINEL, MSG, PARAMETRO_RECEBER, VERSAO_PROTOCOLO, numeroDaLoja, origemRubValida } from './protocolo'
-import { agruparAuditoriasRub, configColeta, etapasDaColeta, planejarPedido, resumoTexto } from './planejamento'
+import { agruparAuditoriasRub, configColeta, etapasDaColeta, itensEsperadosDoDia, planejarPedido, resumoTexto } from './planejamento'
 import {
   juntarPorCodigo,
   CAMPOS_ESPERADOS,
@@ -120,7 +120,18 @@ export const iniciarReceptorRub = ({ pinia, router, janela = null }) => {
     if (item.tipo === 'itens') {
       const grupo = grupos.find(g => g.chave === item.grupo)
       if (!grupo) return 'concluido'
-      if (vazio) { await rub.marcarAssinatura(grupo.chave, grupo.assinatura); return 'concluido' }
+      if (vazio) {
+        // O RUB respondeu "sem dados" para um dia cujas auditorias têm itens: não vale como atualizado (o dia
+        // é buscado de novo na próxima importação) e vira aviso, em vez de deixar a auditoria parada sem avisar.
+        const esperado = itensEsperadosDoDia(grupo)
+        if (esperado > 0) {
+          ciclo.falhas.push(item.rotulo || item.chave)
+          avisar(`Não deu para buscar: ${item.rotulo || item.chave}`, `O RUB respondeu sem itens, mas as auditorias do dia somam ${esperado.toLocaleString('pt-BR')} itens. O dia será buscado de novo na próxima atualização.`)
+          return 'falhou'
+        }
+        await rub.marcarAssinatura(grupo.chave, grupo.assinatura)
+        return 'concluido'
+      }
       // O coletor manda o relatório do dia em partes (uma por classe de produto, já conferidas com o
       // total de itens) ou inteiro; as linhas das partes se juntam e entram pelas mesmas regras.
       const partes = Array.isArray(m.partes) ? m.partes : [m.bytes]

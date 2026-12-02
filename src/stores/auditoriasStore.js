@@ -231,13 +231,18 @@ export const useAuditoriasStore = defineStore('auditorias', () => {
       lote.forEach((id, k) => {
         const auditoria = porId.get(id)
         if (!auditoria || comItens.has(id)) return
-        auditoria.dados = semReatividade(Array.isArray(registros[k]?.dados) ? registros[k].dados : [])
+        // Sem avisar as telas a cada lote: cada aviso refazia todas as análises (índice do estoque,
+        // inteligência...) com cada vez mais itens e travava a tela. As telas são avisadas uma vez, no fim.
+        toRaw(auditoria).dados = semReatividade(Array.isArray(registros[k]?.dados) ? registros[k].dados : [])
         comItens.add(id)
       })
       progressoItens.value = { feitas: Math.min(ids.length, i + LOTE_ITENS), total: ids.length, etapa: 'itens' }
       await new Promise(resolve => setTimeout(resolve, 0))
     }
     progressoItens.value = { ...progressoItens.value, etapa: 'contas' }
+    // Um aviso só para as telas, com todos os itens já na memória.
+    auditorias.value = [...auditorias.value]
+    await new Promise(resolve => setTimeout(resolve, 0))
     await recontarEtiquetasAgora()
     await ajustarSkuRupturasRubAgora()
     await recalcularRupturasAgora()

@@ -301,6 +301,12 @@
         if (avisar) avisar('O RUB recusou o relatório; tentando de novo numa tela nova…')
         b = await planilhaDoDia(await telaPronta(ctx, prog), dia)
       }
+      // "Sem dados" para um dia que tem itens: tenta numa tela nova; se continuar, é falha (não "dia vazio").
+      if (!b && esperado > 0) {
+        if (avisar) avisar('O RUB respondeu sem itens; tentando de novo numa tela nova…')
+        b = await planilhaDoDia(await telaPronta(ctx, prog), dia)
+        if (!b) throw ErroColeta('O RUB respondeu sem itens para este dia, que tem ' + esperado + ' itens nas auditorias.')
+      }
       return b ? [b] : []
     }
     if (!(esperado > 0) || typeof DecompressionStream === 'undefined') return inteiro()

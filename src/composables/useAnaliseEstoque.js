@@ -1,4 +1,4 @@
-import { computed, effectScope, ref, watch } from 'vue'
+import { computed, effectScope, ref, shallowRef, toRaw, watch } from 'vue'
 import { useAuditoriasStore } from '../stores/auditoriasStore'
 import { useVencimentosStore } from '../stores/vencimentosStore'
 import { useNaoVinculadosStore } from '../stores/naoVinculadosStore'
@@ -42,8 +42,25 @@ const criarAnalise = () => {
   // Local de quem não aparece nas auditorias: vínculo do RUB (oficial) e, sem ele, a planilha de validades.
   const locais = computed(() => locaisConhecidos({ vinculosRub: rub.lista('vinculos'), vencimentos: vencimentos.itens }))
 
-  const indice = computed(() => indexarEstoque(auditorias.auditoriasValidas))
-  const historico = computed(() => indexarHistorico(auditorias.auditoriasValidas))
+  // O índice dos itens percorre todas as auditorias (~1 s com 60 auditorias grandes). Ele usa uma foto das
+  // auditorias que só é refeita quando elas param de mudar por um instante e, durante uma atualização pelo
+  // RUB, quando a atualização termina: assim importar vários dias não refaz o índice a cada dia (a tela
+  // travava). A auditoria importada aparece na hora; as listas do Estoque e os alertas, no fim.
+  const foto = () => auditorias.auditoriasValidas.map(a => toRaw(a))
+  const fotoAuditorias = shallowRef(foto())
+  const ocupado = () => ['conectado', 'recebendo'].includes(rub.coleta?.estado)
+  let espera = null
+  const agendar = (ms = 600) => {
+    clearTimeout(espera)
+    espera = setTimeout(() => {
+      if (ocupado()) return agendar(2000)
+      fotoAuditorias.value = foto()
+    }, ms)
+  }
+  watch(() => auditorias.auditoriasValidas, () => agendar(), { deep: true })
+  watch(() => rub.coleta?.estado, () => { if (!ocupado()) agendar(100) })
+  const indice = computed(() => indexarEstoque(fotoAuditorias.value))
+  const historico = computed(() => indexarHistorico(fotoAuditorias.value))
   // Estoque total: quando existe, é a base das listas (só os itens dele). Cada item vem da base única de
   // produtos: estoque, vendas e compras mais recentes entre o estoque total e as listas do RUB, e dias sem
   // venda calculados pela última venda.
