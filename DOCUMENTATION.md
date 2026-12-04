@@ -297,6 +297,12 @@ Num navegador sem dados e ainda não configurado, o sistema abre quatro páginas
 4. **Atualização pelo RUB**: mostrar a barra de favoritos (Ctrl + Shift + B), arrastar o botão "Atualizar painel" e o que fazer todo dia.
 Quem já tem dados neste navegador não vê o primeiro acesso.
 
+### 4.15.0 Pedido de feedback (`components/app/PedidoFeedback.vue`, `utils/feedback.js`)
+Card pequeno embaixo, no centro: "O sistema está sendo útil para você?" com nota de 1 a 5, e "Deixar um comentário" abre nome e comentário. Tudo é opcional; o Enviar só exige uma das três respostas.
+- **Quando aparece:** só depois de 3 dias de uso no navegador e 90 segundos com o sistema aberto; depois de mostrado, só volta em 14 dias (45 dias se a pessoa respondeu), e mesmo liberado aparece em metade das visitas. Some sozinho em 20 segundos se ninguém mexer (a barrinha embaixo mostra o tempo; o mouse em cima pausa). Abrir com `?feedback` no endereço mostra na hora, para testar.
+- **Envio:** por e-mail pelo FormSubmit (formsubmit.co), sem conta nem chave. O destino fica na variável `VITE_FEEDBACK_DESTINO` (Vercel → Settings → Environment Variables; localmente, `.env.local`), não no código. Sem ela o card não aparece. No primeiro envio o FormSubmit manda um e-mail de ativação; depois de confirmar, ele oferece um código aleatório que pode substituir o e-mail na variável.
+- O e-mail traz nome, nota, comentário, página, número da loja e data.
+
 ### 4.15.1 Base única de produtos (`utils/estoque/produtos.js`, `composables/useProdutos.js`)
 O mesmo produto chega por vários caminhos (estoque total, listas de produtos do RUB, saldo fora da venda), cada um coletado numa hora. A base única junta tudo num registro por código e escolhe, campo a campo, o dado mais confiável:
 - **última venda / última compra**: a data mais nova entre as fontes;

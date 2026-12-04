@@ -9,6 +9,7 @@ import ModalConferenciaPlanilha from './components/auditoria/ModalConferenciaPla
 import ModalRelatorio from './components/app/ModalRelatorio.vue'
 import ModalTutorial from './components/app/ModalTutorial.vue'
 import AvisoInstalarApp from './components/app/AvisoInstalarApp.vue'
+import PedidoFeedback from './components/app/PedidoFeedback.vue'
 import RubAndamento from './components/rub/RubAndamento.vue'
 // A tela abre com o resumo das auditorias; os itens chegam logo depois, em segundo plano (CarregandoItens).
 
@@ -28,6 +29,7 @@ import RubAndamento from './components/rub/RubAndamento.vue'
     <ModalRelatorio />
     <ModalTutorial />
     <AvisoInstalarApp />
+    <PedidoFeedback />
     <RubAndamento />
     <Toast />
     <main id="conteudo">
