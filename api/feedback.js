@@ -24,12 +24,12 @@ export default async function handler(req, res) {
   const campos = limparFeedback(dados)
   if (!temResposta(campos)) return res.status(400).json({ ok: false, mensagem: 'Feedback vazio.' })
 
-  const { assunto, texto } = corpoDoFeedback(campos)
+  const { assunto, texto, html } = corpoDoFeedback(campos)
   try {
     const resposta = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMETENTE, to: [destino], subject: assunto, text: texto })
+      body: JSON.stringify({ from: REMETENTE, to: [destino], subject: assunto, html, text: texto })
     })
     if (!resposta.ok) {
       const retorno = await resposta.json().catch(() => ({}))

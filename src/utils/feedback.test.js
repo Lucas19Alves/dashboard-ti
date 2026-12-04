@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { corpoDoFeedback, limparFeedback, podeMostrarFeedback, temResposta } from './feedback'
+import { corpoDoFeedback, htmlDoFeedback, limparFeedback, podeMostrarFeedback, temResposta } from './feedback'
 
 const fetchOriginal = globalThis.fetch
 afterAll(() => { globalThis.fetch = fetchOriginal })
@@ -80,6 +80,7 @@ describe('/api/feedback', () => {
     expect(corpo.to).toEqual(['destino@exemplo.com'])
     expect(corpo.subject).toBe('Feedback do Dashboard Loja · 5/5')
     expect(corpo.text).toContain('Utilidade: 5 de 5 (Muito útil)')
+    expect(corpo.html).toContain('5 de 5 · Muito útil')
   })
 
   it('recusa vazio, sem configuração e avisa quando o Resend falha', async () => {
@@ -97,5 +98,21 @@ describe('/api/feedback', () => {
     const sem = resposta()
     await handler(pedido({ utilidade: 2 }), sem)
     expect(sem.codigo).toBe(503)
+  })
+})
+
+describe('htmlDoFeedback', () => {
+  it('escapa o que a pessoa escreveu e marca a nota', () => {
+    const html = htmlDoFeedback({ nome: '<b>Ana</b>', utilidade: 4, comentario: 'Bom & rápido <script>', enviadoEm: '04/12/2026, 10:00:00' })
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('Bom &amp; rápido &lt;script&gt;')
+    expect(html).toContain('&lt;b&gt;Ana&lt;/b&gt;')
+    expect(html).toContain('4 de 5 · Útil')
+  })
+
+  it('sem nota e sem comentário', () => {
+    const html = htmlDoFeedback({ nome: 'Ana' })
+    expect(html).toContain('Nota não informada')
+    expect(html).toContain('Sem comentário')
   })
 })
