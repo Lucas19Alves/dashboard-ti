@@ -3,14 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuditoriasStore } from '../../stores/auditoriasStore'
 import { configuracoes } from '../../composables/useConfiguracoes'
-import { ROTULOS_UTILIDADE, corpoDoFeedback, enderecoDoEnvio, podeMostrarFeedback, temResposta } from '../../utils/feedback'
+import { ROTULOS_UTILIDADE, podeMostrarFeedback, temResposta } from '../../utils/feedback'
 
 // Pedido de feedback: card pequeno embaixo, no centro, que aparece às vezes (regras em utils/feedback.js)
-// e some sozinho se ninguém mexer. Nome, nota de utilidade e comentário, tudo opcional; vai por e-mail.
-// Abrir com ?feedback na URL mostra o card na hora (para testar).
+// e some sozinho se ninguém mexer. Nome, nota de utilidade e comentário, tudo opcional; vai para /api/feedback, que manda o e-mail.
+// Abrir com ?feedback na URL mostra o card na hora (para testar). No servidor local (npm run dev) não há /api, então só com ?feedback.
 const store = useAuditoriasStore()
 const route = useRoute()
-const endereco = enderecoDoEnvio(import.meta.env.VITE_FEEDBACK_DESTINO)
 
 const CHAVE = 'dashboard_ti_feedback'
 const ESPERA_MS = 90000 // tempo de uso antes de aparecer
@@ -55,9 +54,9 @@ const mostrar = () => {
 }
 
 onMounted(() => {
-  if (!endereco) return
-  if (!lerEstado().primeiroUso) salvarEstado({ primeiroUso: Date.now() })
   const forcar = 'feedback' in (route.query || {}) || new URLSearchParams(location.search).has('feedback')
+  if (!import.meta.env.PROD && !forcar) return
+  if (!lerEstado().primeiroUso) salvarEstado({ primeiroUso: Date.now() })
   espera = setTimeout(() => {
     if (forcar || podeMostrarFeedback({ estado: lerEstado() })) mostrar()
   }, forcar ? 1500 : ESPERA_MS)
@@ -79,13 +78,13 @@ const enviar = async () => {
   if (!podeEnviar.value) return
   enviando.value = true
   try {
-    const resposta = await fetch(endereco, {
+    const resposta = await fetch('/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(corpoDoFeedback({ nome: nome.value, utilidade: utilidade.value, comentario: comentario.value, pagina: route.path, loja: configuracoes.loja?.numero ? String(configuracoes.loja.numero) : '' }))
+      body: JSON.stringify({ nome: nome.value, utilidade: utilidade.value, comentario: comentario.value, pagina: route.path, loja: configuracoes.loja?.numero ? String(configuracoes.loja.numero) : '' })
     })
     const dados = await resposta.json().catch(() => ({}))
-    if (!resposta.ok || String(dados.success) === 'false') throw new Error(dados.message || `HTTP ${resposta.status}`)
+    if (!resposta.ok || !dados.ok) throw new Error(dados.message || `HTTP ${resposta.status}`)
     salvarEstado({ respondidoEm: Date.now() })
     store.addToast('Obrigado pelo feedback!', 'success')
     fechar()

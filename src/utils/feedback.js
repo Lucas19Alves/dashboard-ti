@@ -1,7 +1,6 @@
 // Pedido de feedback (card pequeno embaixo, no centro): quando aparecer e o que enviar.
-// O envio vai por e-mail pelo FormSubmit (formsubmit.co), sem conta nem chave: o destino (e-mail ou o
-// código que o FormSubmit manda depois da ativação) vem da variável VITE_FEEDBACK_DESTINO, fora do código,
-// porque o repositório é público. Sem ela, o card não aparece.
+// O navegador manda para /api/feedback (função da Vercel), que envia o e-mail pelo FormSubmit; o destino
+// fica só no servidor (variável FEEDBACK_DESTINO), porque o repositório é público.
 
 const DIA = 86400000
 export const REGRAS_FEEDBACK = {
@@ -34,7 +33,20 @@ export const corpoDoFeedback = ({ nome = '', utilidade = null, comentario = '', 
   'Comentário': String(comentario).trim() || '(sem comentário)',
   'Página': pagina || '—',
   Loja: loja || '—',
-  'Enviado em': agora.toLocaleString('pt-BR')
+  'Enviado em': agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
 })
+
+// O que chega do navegador: só os campos conhecidos, como texto e com tamanho limitado.
+const texto = (v, max) => String(v ?? '').trim().slice(0, max)
+export const limparFeedback = (dados = {}) => {
+  const n = Number(dados?.utilidade)
+  return {
+    nome: texto(dados?.nome, 80),
+    utilidade: Number.isInteger(n) && n >= 1 && n <= 5 ? n : null,
+    comentario: texto(dados?.comentario, 1500),
+    pagina: texto(dados?.pagina, 200),
+    loja: texto(dados?.loja, 10)
+  }
+}
 
 export const enderecoDoEnvio = destino => (destino ? `https://formsubmit.co/ajax/${encodeURIComponent(String(destino).trim())}` : '')
