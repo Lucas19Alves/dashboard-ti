@@ -1,6 +1,6 @@
 // Pedido de feedback (card pequeno embaixo, no centro): quando aparecer e o que enviar.
-// O navegador manda para /api/feedback (função da Vercel), que envia o e-mail pelo FormSubmit; o destino
-// fica só no servidor (variável FEEDBACK_DESTINO), porque o repositório é público.
+// O navegador manda para /api/feedback (função da Vercel), que envia o e-mail pelo Resend; a chave e o
+// destino ficam só no servidor (variáveis RESEND_API_KEY e FEEDBACK_DESTINO), porque o repositório é público.
 
 const DIA = 86400000
 export const REGRAS_FEEDBACK = {
@@ -24,17 +24,22 @@ export const ROTULOS_UTILIDADE = { 1: 'Nada útil', 2: 'Pouco útil', 3: 'Mais o
 // Tudo é opcional, mas um envio precisa ter ao menos uma das três respostas.
 export const temResposta = ({ nome = '', utilidade = null, comentario = '' } = {}) => Boolean(String(nome).trim() || utilidade || String(comentario).trim())
 
-export const corpoDoFeedback = ({ nome = '', utilidade = null, comentario = '', pagina = '', loja = '', agora = new Date() } = {}) => ({
-  _subject: `Feedback do Dashboard Loja${utilidade ? ` · ${utilidade}/5` : ''}`,
-  _template: 'table',
-  _captcha: 'false',
-  Nome: String(nome).trim() || '(não informado)',
-  Utilidade: utilidade ? `${utilidade} de 5 (${ROTULOS_UTILIDADE[utilidade]})` : '(não informada)',
-  'Comentário': String(comentario).trim() || '(sem comentário)',
-  'Página': pagina || '—',
-  Loja: loja || '—',
-  'Enviado em': agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-})
+// Assunto e texto do e-mail; campos vazios saem como não informados.
+export const corpoDoFeedback = ({ nome = '', utilidade = null, comentario = '', pagina = '', loja = '', agora = new Date() } = {}) => {
+  const campos = {
+    Nome: String(nome).trim() || '(não informado)',
+    Utilidade: utilidade ? `${utilidade} de 5 (${ROTULOS_UTILIDADE[utilidade]})` : '(não informada)',
+    'Comentário': String(comentario).trim() || '(sem comentário)',
+    'Página': pagina || '—',
+    Loja: loja || '—',
+    'Enviado em': agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+  }
+  return {
+    assunto: `Feedback do Dashboard Loja${utilidade ? ` · ${utilidade}/5` : ''}`,
+    campos,
+    texto: Object.entries(campos).map(([k, v]) => `${k}: ${v}`).join('\n')
+  }
+}
 
 // O que chega do navegador: só os campos conhecidos, como texto e com tamanho limitado.
 const texto = (v, max) => String(v ?? '').trim().slice(0, max)
@@ -49,4 +54,3 @@ export const limparFeedback = (dados = {}) => {
   }
 }
 
-export const enderecoDoEnvio = destino => (destino ? `https://formsubmit.co/ajax/${encodeURIComponent(String(destino).trim())}` : '')

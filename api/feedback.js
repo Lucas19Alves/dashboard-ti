@@ -1,17 +1,21 @@
-// Recebe o feedback do card (components/app/PedidoFeedback.vue) e manda por e-mail pelo FormSubmit.
-// O envio sai daqui, do servidor, e não do navegador: redes de empresa costumam bloquear o formsubmit.co,
-// mas o próprio endereço do sistema passa. O destino fica na variável FEEDBACK_DESTINO da Vercel
-// (e-mail ou o código que o FormSubmit manda depois da ativação) e não vai para o navegador.
+// Recebe o feedback do card (components/app/PedidoFeedback.vue) e manda por e-mail pelo Resend (resend.com).
+// O envio sai daqui, do servidor, e não do navegador: redes de empresa bloqueiam serviços de e-mail,
+// mas o próprio endereço do sistema passa. Variáveis da Vercel (só no servidor, não vão para o navegador):
+// RESEND_API_KEY (chave do Resend) e FEEDBACK_DESTINO (e-mail que recebe; no plano grátis sem domínio,
+// precisa ser o e-mail da conta do Resend).
 /* global process */
-import { corpoDoFeedback, enderecoDoEnvio, limparFeedback, temResposta } from '../src/utils/feedback.js'
+import { corpoDoFeedback, limparFeedback, temResposta } from '../src/utils/feedback.js'
+
+const REMETENTE = 'Dashboard Loja <onboarding@resend.dev>'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     return res.status(405).json({ ok: false })
   }
-  const endereco = enderecoDoEnvio(process.env.FEEDBACK_DESTINO)
-  if (!endereco) return res.status(503).json({ ok: false, mensagem: 'Destino do feedback não configurado.' })
+  const chave = String(process.env.RESEND_API_KEY || '').trim()
+  const destino = String(process.env.FEEDBACK_DESTINO || '').trim()
+  if (!chave || !destino) return res.status(503).json({ ok: false, mensagem: 'Envio do feedback não configurado.' })
 
   let dados = req.body
   if (typeof dados === 'string') {
@@ -20,16 +24,16 @@ export default async function handler(req, res) {
   const campos = limparFeedback(dados)
   if (!temResposta(campos)) return res.status(400).json({ ok: false, mensagem: 'Feedback vazio.' })
 
-  const site = `https://${req.headers['x-forwarded-host'] || req.headers.host}`
+  const { assunto, texto } = corpoDoFeedback(campos)
   try {
-    const resposta = await fetch(endereco, {
+    const resposta = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: site, Referer: `${site}/` },
-      body: JSON.stringify(corpoDoFeedback(campos))
+      headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: REMETENTE, to: [destino], subject: assunto, text: texto })
     })
-    const retorno = await resposta.json().catch(() => ({}))
-    if (!resposta.ok || String(retorno.success) === 'false') {
-      return res.status(502).json({ ok: false, mensagem: retorno.message || `FormSubmit respondeu ${resposta.status}` })
+    if (!resposta.ok) {
+      const retorno = await resposta.json().catch(() => ({}))
+      return res.status(502).json({ ok: false, mensagem: retorno.message || `Resend respondeu ${resposta.status}` })
     }
     return res.status(200).json({ ok: true })
   } catch (erro) {

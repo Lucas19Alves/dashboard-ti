@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { corpoDoFeedback, enderecoDoEnvio, limparFeedback, podeMostrarFeedback, temResposta } from './feedback'
+import { corpoDoFeedback, limparFeedback, podeMostrarFeedback, temResposta } from './feedback'
 
 const fetchOriginal = globalThis.fetch
 afterAll(() => { globalThis.fetch = fetchOriginal })
@@ -39,16 +39,11 @@ describe('envio', () => {
 
   it('campos vazios saem como não informados', () => {
     const c = corpoDoFeedback({ utilidade: 5, pagina: '/estoque', agora: new Date(agora) })
-    expect(c._subject).toBe('Feedback do Dashboard Loja · 5/5')
-    expect(c.Nome).toBe('(não informado)')
-    expect(c.Utilidade).toBe('5 de 5 (Muito útil)')
-    expect(c['Comentário']).toBe('(sem comentário)')
-    expect(c['Página']).toBe('/estoque')
-  })
-
-  it('endereço do FormSubmit só com destino', () => {
-    expect(enderecoDoEnvio('')).toBe('')
-    expect(enderecoDoEnvio('abc123')).toBe('https://formsubmit.co/ajax/abc123')
+    expect(c.assunto).toBe('Feedback do Dashboard Loja · 5/5')
+    expect(c.campos.Nome).toBe('(não informado)')
+    expect(c.campos.Utilidade).toBe('5 de 5 (Muito útil)')
+    expect(c.campos['Comentário']).toBe('(sem comentário)')
+    expect(c.texto).toContain('Página: /estoque')
   })
 })
 
@@ -69,30 +64,38 @@ describe('/api/feedback', () => {
     return r
   }
   const pedido = body => ({ method: 'POST', body, headers: { host: 'painel.exemplo' } })
+  const configurar = () => { process.env.RESEND_API_KEY = 're_teste'; process.env.FEEDBACK_DESTINO = 'destino@exemplo.com' }
 
-  it('manda para o FormSubmit com o destino do servidor', async () => {
-    process.env.FEEDBACK_DESTINO = 'abc123'
+  it('manda pelo Resend com a chave e o destino do servidor', async () => {
+    configurar()
     const chamadas = []
-    globalThis.fetch = async (url, op) => { chamadas.push({ url, op }); return new Response(JSON.stringify({ success: 'true' }), { status: 200 }) }
+    globalThis.fetch = async (url, op) => { chamadas.push({ url, op }); return new Response(JSON.stringify({ id: '1' }), { status: 200 }) }
     const { default: handler } = await import('../../api/feedback.js')
     const r = resposta()
     await handler(pedido({ utilidade: 5, comentario: 'bom' }), r)
     expect(r.codigo).toBe(200)
-    expect(chamadas[0].url).toBe('https://formsubmit.co/ajax/abc123')
-    expect(chamadas[0].op.headers.Referer).toBe('https://painel.exemplo/')
-    expect(JSON.parse(chamadas[0].op.body).Utilidade).toBe('5 de 5 (Muito útil)')
+    expect(chamadas[0].url).toBe('https://api.resend.com/emails')
+    expect(chamadas[0].op.headers.Authorization).toBe('Bearer re_teste')
+    const corpo = JSON.parse(chamadas[0].op.body)
+    expect(corpo.to).toEqual(['destino@exemplo.com'])
+    expect(corpo.subject).toBe('Feedback do Dashboard Loja · 5/5')
+    expect(corpo.text).toContain('Utilidade: 5 de 5 (Muito útil)')
   })
 
-  it('recusa vazio e avisa quando o FormSubmit falha', async () => {
-    process.env.FEEDBACK_DESTINO = 'abc123'
+  it('recusa vazio, sem configuração e avisa quando o Resend falha', async () => {
+    configurar()
     const { default: handler } = await import('../../api/feedback.js')
     const vazio = resposta()
     await handler(pedido({ nome: ' ' }), vazio)
     expect(vazio.codigo).toBe(400)
-    globalThis.fetch = async () => new Response(JSON.stringify({ success: 'false', message: 'This form needs Activation.' }), { status: 200 })
+    globalThis.fetch = async () => new Response(JSON.stringify({ message: 'API key is invalid' }), { status: 401 })
     const falha = resposta()
     await handler(pedido({ utilidade: 2 }), falha)
     expect(falha.codigo).toBe(502)
-    expect(falha.corpo.mensagem).toContain('Activation')
+    expect(falha.corpo.mensagem).toContain('invalid')
+    delete process.env.RESEND_API_KEY
+    const sem = resposta()
+    await handler(pedido({ utilidade: 2 }), sem)
+    expect(sem.codigo).toBe(503)
   })
 })
