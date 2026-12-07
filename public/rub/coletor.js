@@ -114,9 +114,16 @@
     start.filter(function (x) { return x.tipo === 'PAGE_DEF' }).forEach(function (x) { visitar(x.pageDef) })
     return achada
   }
-  // Abrir várias telas no mesmo instante às vezes volta sem a tela: tenta de novo antes de concluir que o
-  // usuário não tem acesso.
-  async function abrir (nome) {
+  // Abrir várias telas no mesmo instante faz o RUB voltar sem a tela (resposta vazia, que virava um falso
+  // "sem acesso"; ex.: as 5 faixas do estoque). As telas abrem uma de cada vez; o que se pede nelas
+  // depois continua em paralelo. Sem a tela depois de 3 tentativas, o usuário não tem acesso.
+  var filaAbrir = Promise.resolve()
+  function abrir (nome) {
+    var vez = filaAbrir.then(function () { return abrirAgora(nome) })
+    filaAbrir = vez.catch(function () {})
+    return vez
+  }
+  async function abrirAgora (nome) {
     for (var tentativa = 1; ; tentativa++) {
       var start = await req('program/start/' + nome)
       var info = Array.isArray(start) && start.find(function (x) { return x.tipo === 'PROGRAM_START' })
