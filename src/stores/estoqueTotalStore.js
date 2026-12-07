@@ -4,7 +4,7 @@ import { db } from '../db/appDb'
 import { registrarAlteracao } from '../utils/backup/lembreteBackup'
 import { lerPlanilha } from '../utils/planilha'
 import { faltandoColunas, tratarEstoqueTotal } from '../utils/estoque/estoqueTotal'
-import { dataDaPlanilha, fotoDoEstoque } from '../utils/estoque/historicoEstoque'
+import { REGRA_FOTO, dataDaPlanilha, fotoDoEstoque } from '../utils/estoque/historicoEstoque'
 
 export const CHAVE_INFO_ESTOQUE = 'estoqueTotal'
 
@@ -35,8 +35,10 @@ export const useEstoqueTotalStore = defineStore('estoqueTotal', () => {
     itens.value = lista
     info.value = registro ? { importadoEm: registro.importadoEm, arquivo: registro.arquivo, total: registro.total, data: registro.data || dataDaPlanilha(lista, registro.importadoEm) } : null
     await carregarFotos()
-    // Planilha importada antes do histórico existir: vira a primeira foto.
-    if (lista.length && registro && !fotos.value.some(f => f.id === info.value.data)) {
+    // Planilha importada antes do histórico existir: vira a primeira foto. A foto da planilha atual
+    // também é refeita quando foi gravada com uma regra anterior (as fotos antigas não têm a planilha inteira).
+    const atual = fotos.value.find(f => f.id === info.value?.data)
+    if (lista.length && registro && (!atual || (atual.regra || 1) < REGRA_FOTO)) {
       await guardarFoto(lista, registro)
       await carregarFotos()
     }

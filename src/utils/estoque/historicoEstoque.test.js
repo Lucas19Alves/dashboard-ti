@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { custosDosProdutos, juntarCustos, dataDaPlanilha, fotoDoEstoque, giroDosItens, projetar, resumoDaFoto, serieDoHistorico, vendaEstimada } from './historicoEstoque'
+import { diasSemVendaNaFoto, custosDosProdutos, juntarCustos, dataDaPlanilha, fotoDoEstoque, giroDosItens, projetar, resumoDaFoto, serieDoHistorico, vendaEstimada } from './historicoEstoque'
 
 const foto = (data, itens) => ({ id: data, data, itens })
 
@@ -9,7 +9,19 @@ describe('histórico do estoque', () => {
     expect(dataDaPlanilha([], '2026-11-14T07:51:00Z')).toBe('2026-11-14')
     const f = fotoDoEstoque([{ codigo: '1', estoque: 5, diasSemVenda: 2, ultimaCompra: '2026-11-01', setor: 'X', ultimaVenda: '2026-11-12' }], { importadoEm: '2026-11-13T08:00:00Z', arquivo: 'a.xlsx' })
     expect(f.meta.id).toBe('2026-11-12')
-    expect(f.itens.itens[0]).toEqual({ c: '1', e: 5, d: 2, u: '2026-11-01', s: 'X' })
+    expect(f.itens.itens[0]).toEqual({ c: '1', e: 5, d: 0, u: '2026-11-01', s: 'X' })
+  })
+
+  it('dias sem venda da foto pela última venda, como na lista Parados', () => {
+    const f = fotoDoEstoque([
+      { codigo: '1', estoque: 5, diasSemVenda: null, ultimaVenda: '2022-11-30', setor: 'X' },
+      { codigo: '2', estoque: 5, diasSemVenda: 40, ultimaVenda: '', setor: 'X' },
+      { codigo: '3', estoque: 5, diasSemVenda: 1, ultimaVenda: '2026-12-05', setor: 'X' }
+    ], { importadoEm: '2026-12-06T08:00:00Z', arquivo: 'a.xlsx' })
+    expect(f.meta.data).toBe('2026-12-05')
+    expect(f.itens.itens.map(i => i.d)).toEqual([1466, 40, 0])
+    expect(diasSemVendaNaFoto({ diasSemVenda: null, ultimaVenda: '' }, '2026-12-05')).toBeNull()
+    expect(f.meta.regra).toBe(2)
   })
 
   it('resumo conta parados e valor estimado, sem insumos', () => {

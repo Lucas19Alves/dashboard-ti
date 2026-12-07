@@ -20,14 +20,26 @@ export const dataDaPlanilha = (itens, importadoEm = new Date().toISOString()) =>
   return maior && maior <= hoje ? maior : hoje
 }
 
+// Versão da regra dos dias sem venda da foto (2: pela data da última venda).
+export const REGRA_FOTO = 2
+
+// Dias sem venda na data da foto, pela mesma regra da lista Parados (useProdutos): com a data da última
+// venda, conta dela até a foto; sem ela, vale a coluna "Dias sem venda". O RUB deixa essa coluna vazia
+// para vendas muito antigas, e antes a foto ficava sem os dias desses itens.
+export const diasSemVendaNaFoto = (item, data) => {
+  const venda = String(item?.ultimaVenda || '').slice(0, 10)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(venda) && data) return Math.max(0, diasEntre(venda, data))
+  return item?.diasSemVenda ?? null
+}
+
 // Foto compacta: { id (= data), data, importadoEm, arquivo, total } + itens [{ c, e, d, u, s }].
 export const fotoDoEstoque = (itens, { importadoEm, arquivo }) => {
   const data = dataDaPlanilha(itens, importadoEm)
   return {
-    meta: { id: data, data, importadoEm, arquivo: arquivo || '', total: (itens || []).length },
+    meta: { id: data, data, importadoEm, arquivo: arquivo || '', total: (itens || []).length, regra: REGRA_FOTO },
     itens: {
       id: data,
-      itens: (itens || []).map(i => ({ c: i.codigo, e: i.estoque, d: i.diasSemVenda, u: i.ultimaCompra || '', s: i.setor }))
+      itens: (itens || []).map(i => ({ c: i.codigo, e: i.estoque, d: diasSemVendaNaFoto(i, data), u: i.ultimaCompra || '', s: i.setor }))
     }
   }
 }
