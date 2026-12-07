@@ -4,6 +4,7 @@ import { ehPerdaRub, locaisEspeciais, movimentacaoRub, perdasPorMotivo, porGiro,
 import { formatarData, formatarDataHora } from '../utils/data'
 import { reais } from '../utils/formato'
 import { useProdutos } from './useProdutos'
+import { ehInsumo } from '../utils/estoque/estoqueTotal'
 
 // Listas que vêm do RUB, já no formato das telas. Cada uma mora num lugar só:
 // - Estoque › Problemas: falta na gôndola (estoque só no depósito) e estoque negativo;
@@ -45,7 +46,8 @@ export const useListasRub = () => {
   const rub = useRubStore()
   // Cada produto completado pela base única (ex.: dias sem venda calculados pela última venda).
   const { completar } = useProdutos()
-  const faltaGondola = computed(() => porGiro(rub.lista('rupturaExposicao').map(produtoRub).map(completar)))
+  // Insumos (setor OUTROS: tabloides, sacolas, etiquetas...) ficam no depósito mesmo: não são falta na gôndola.
+  const faltaGondola = computed(() => porGiro(rub.lista('rupturaExposicao').map(produtoRub).map(completar).filter(p => !ehInsumo(p))))
   const negativo = computed(() => rub.lista('estoqueNegativo').map(produtoRub).map(completar).sort((a, b) => a.estoque - b.estoque))
   const especiais = computed(() => locaisEspeciais(rub.quadros))
   const totalForaDaVenda = computed(() => especiais.value.reduce((t, e) => t + e.produtos, 0))

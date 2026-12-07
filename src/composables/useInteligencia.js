@@ -7,6 +7,7 @@ import { useEstoqueTotalStore } from '../stores/estoqueTotalStore'
 import { useAnaliseEstoque } from './useAnaliseEstoque'
 import { useListasRub } from './useListasRub'
 import { useProdutos } from './useProdutos'
+import { ehInsumo } from '../utils/estoque/estoqueTotal'
 import { giroDosItens } from '../utils/estoque/historicoEstoque'
 import { useCustos } from './useCustos'
 import { ciclosDosLotes } from '../utils/estoque/historicoValidades'
@@ -73,9 +74,11 @@ const criar = () => {
   // Quem resolveu cada problema (utils/acompanhamento), últimos 60 dias e os ainda abertos. Cada tela usa a
   // sua parte: Vencimentos (lotes vencidos e tarefas), Estoque (listas do RUB), ficha do item e do colaborador.
   const nomeProduto = { get: c => estoque.total.value?.get(c)?.produto || estoque.indice.value.itens.get(c)?.produto || produtos.produto(c)?.produto || '' }
+  // Insumos não contam como falta na gôndola (nem como abastecidos quando saem dela).
+  const insumo = c => ehInsumo(produtos.produto(c) || estoque.total.value?.get(c))
   const ocorrencias = computed(() => ocorrenciasResolvidas({
     ciclos: ciclos.value, indice: estoque.indice.value, tarefas: acompanhamento.tarefas, baixas: acompanhamento.baixas, registro: acompanhamento.registro, nomes: nomeProduto, desde: somarDias(hojeISO(), -60)
-  }))
+  }).filter(o => !(o.tipo === 'faltaGondola' && insumo(o.codigo))))
   const ciclosPorCodigo = computed(() => {
     const mapa = new Map()
     for (const c of ciclos.value) (mapa.get(c.codigo) || mapa.set(c.codigo, []).get(c.codigo)).push(c)

@@ -402,7 +402,7 @@ const relatorioGeral = () => abrirRelatorio({
 
     <!-- Falta na gôndola (RUB) -->
     <section v-else-if="aba === 'falta-gondola'" class="space-y-4">
-      <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Itens com estoque no depósito e nada na área de venda, segundo o RUB. Os que mais vendem aparecem primeiro: abastecer a gôndola.</p>
+      <p class="max-w-[80ch] text-sm leading-relaxed text-slate-600">Itens com estoque no depósito e nada na área de venda, segundo o RUB. Os que mais vendem aparecem primeiro: abastecer a gôndola. Insumos (setor Outros) ficam de fora.</p>
       <UiTabela id="estoque-falta-gondola" titulo="Falta na gôndola" :itens="faltaGondola" :colunas="COLUNAS_PRODUTO_RUB" chave-item="codigo" clicavel vazio="Nenhum item com estoque só no depósito." @linha="fichaCodigo = $event.codigo" />
       <ResolvidosRub tipo="faltaGondola" titulo="Abastecidos nos últimos 30 dias" @abrir="fichaCodigo = $event" />
     </section>
