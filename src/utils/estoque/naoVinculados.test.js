@@ -25,6 +25,21 @@ describe('não vinculados', () => {
     expect(x.prioridade).toBe('alta')
   })
 
+  it('sugere pela classe com a planilha do ERP com código ("35.6 - LEITE") e as auditorias sem ("LEITE")', () => {
+    const aud = [{ id: 1, data: '2026-10-01', tipo: 'Presença', dados: [it_('A', 'G01A', { 'Classe de Produto': 'LEITE' })] }]
+    const [n] = tratarPlanilha([linha('N')], aud)
+    expect(n.sugestao).toMatchObject({ local: 'G01A', confianca: 'media' })
+  })
+
+  it('sugere pela classe nos vínculos do RUB e completa a classe pelo estoque total', () => {
+    const vinculos = [{ CODIGO: '1', LOCAL: 'G09A', PEGA: '1' }, { CODIGO: '2', LOCAL: 'G09A', PEGA: '1' }, { CODIGO: '3', LOCAL: 'DEP1', PEGA: '0' }, { CODIGO: '4', LOCAL: 'G01A', PEGA: '1' }]
+    const estoque = [{ codigo: '1', classe: 'CAFE' }, { codigo: '2', classe: 'CAFE' }, { codigo: '3', classe: 'CAFE' }, { codigo: '4', classe: 'CAFE' }, { codigo: 'N', classe: 'CAFE', setor: 'MERCEARIA' }]
+    const [n] = tratarPlanilha([linha('N', { 'Classe de Produto': '', 'Classe de Produto Raiz': '' })], auditorias, { vinculos, estoque })
+    expect(n).toMatchObject({ classe: 'CAFE', setor: 'MERCEARIA' })
+    expect(n.sugestao).toMatchObject({ local: 'G09A', confianca: 'media' })
+    expect(n.sugestao.motivo).toContain('vinculados')
+  })
+
   it('mescla importações: mantém quem segue, resolve quem saiu, reabre quem voltou', () => {
     const d1 = mesclarImportacao([], [{ codigo: 'A' }, { codigo: 'B' }], '2026-11-01')
     const d2 = mesclarImportacao(d1, [{ codigo: 'A' }], '2026-11-02')

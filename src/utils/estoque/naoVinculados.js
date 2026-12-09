@@ -1,5 +1,6 @@
 import { codigoDoItem, codigoLocal, numeroBR, setorDoItem } from '../auditoria/itemAuditoria'
 import { formatarData } from '../data'
+import { semCodigo } from './estoqueTotal'
 
 // Tratamento dos itens que chegam na loja sem local vinculado no sistema.
 // Cruza a planilha "não vinculados" com o histórico das auditorias para sugerir o local certo
@@ -15,7 +16,7 @@ const isoDe = v => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : texto(v).slice(0, 10)
 }
 // Classe pelo nome: as auditorias trazem "INSTANTANEO" e a planilha do ERP "35.6.4.2 - INSTANTANEO".
-const classeCodigo = v => texto(v).replace(/^d+(?:.d+)*s+-s+/, '').toUpperCase()
+const classeCodigo = v => semCodigo(v).toUpperCase()
 
 // Linha da planilha do ERP → item de tratamento.
 export const normalizarLinha = row => ({
@@ -65,6 +66,23 @@ export const indexarHistorico = (auditorias) => {
   return { porCodigo, porClasse, auditorias: lista.length, ultimaData: lista.length ? dataDe(lista.at(-1)) : '' }
 }
 
+// Classe → locais pelos vínculos do RUB: todos os produtos vinculados hoje, não só os que passaram
+// pelas auditorias. A lista de vínculos não traz a classe; ela vem do estoque total (código → classe).
+// Só locais de pega (área de venda).
+export const classesPorVinculo = (vinculos, classePorCodigo) => {
+  const porClasse = new Map()
+  for (const l of vinculos || []) {
+    if (String(l?.PEGA ?? '1') !== '1') continue
+    const classe = classeCodigo(classePorCodigo?.get(texto(l?.CODIGO)))
+    const local = codigoLocal(texto(l?.LOCAL))
+    if (!classe || !localValido(local)) continue
+    const locais = porClasse.get(classe) || new Map()
+    locais.set(local, (locais.get(local) || 0) + 1)
+    porClasse.set(classe, locais)
+  }
+  return porClasse
+}
+
 const maisRecente = mapa => [...mapa.entries()].sort((a, b) => b[1].ultima.localeCompare(a[1].ultima) || b[1].vezes - a[1].vezes)[0]
 
 // Sugestão de local, da evidência mais forte para a mais fraca.
@@ -78,12 +96,16 @@ export const sugerirLocal = (item, indice) => {
     const [local, { ultima }] = maisRecente(reg.vinculado)
     return { local, confianca: 'alta', motivo: `Estava vinculado em ${local} até ${formatarData(ultima)}` }
   }
-  const locais = indice.porClasse.get(classeCodigo(item.classe))
+  // Classe: primeiro os vínculos do RUB (mapa atual da loja), depois o histórico das auditorias.
+  const classe = classeCodigo(item.classe)
+  const doRub = indice.porClasseRub?.get(classe)
+  const locais = doRub?.size ? doRub : indice.porClasse.get(classe)
   if (locais?.size) {
     const total = [...locais.values()].reduce((s, n) => s + n, 0)
     const [local, n] = [...locais.entries()].sort((a, b) => b[1] - a[1])[0]
     const parte = Math.round((n / total) * 100)
-    return { local, confianca: parte >= 60 ? 'media' : 'baixa', motivo: `${parte}% dos itens da mesma classe ficam em ${local}` }
+    const motivo = doRub?.size ? `${parte}% dos produtos da mesma classe estão vinculados em ${local}` : `${parte}% dos itens da mesma classe ficam em ${local}`
+    return { local, confianca: parte >= 60 ? 'media' : 'baixa', motivo }
   }
   return { local: '', confianca: 'nenhuma', motivo: '' }
 }
@@ -95,13 +117,20 @@ export const prioridade = item => {
   return 'media'
 }
 
-export const tratarPlanilha = (linhas, auditorias) => {
+// `vinculos` (lista do RUB) e `estoque` (itens do estoque total) são opcionais: com eles a sugestão
+// pela classe usa o mapa inteiro da loja, e a classe/setor que faltar na planilha vem do estoque total.
+export const tratarPlanilha = (linhas, auditorias, { vinculos = [], estoque = [] } = {}) => {
   const indice = indexarHistorico(auditorias)
+  const produtos = new Map((estoque || []).filter(e => e?.codigo).map(e => [e.codigo, e]))
+  indice.porClasseRub = classesPorVinculo(vinculos, new Map([...produtos].map(([c, e]) => [c, e.classe])))
   const vistos = new Set()
   const itens = []
   for (const row of linhas || []) {
     const item = normalizarLinha(row)
     if (!item.codigo || vistos.has(item.codigo)) continue
+    const doEstoque = produtos.get(item.codigo)
+    if (!item.classe && doEstoque?.classe) item.classe = doEstoque.classe
+    if (item.setor === 'Não especificado' && doEstoque?.setor && doEstoque.setor !== 'Não especificado') item.setor = doEstoque.setor
     vistos.add(item.codigo)
     itens.push({ ...item, sugestao: sugerirLocal(item, indice), prioridade: prioridade(item) })
   }
