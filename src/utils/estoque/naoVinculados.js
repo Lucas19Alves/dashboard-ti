@@ -32,6 +32,15 @@ export const normalizarLinha = row => ({
   ranking: row['Ranking de Vendas'] === '' || row['Ranking de Vendas'] == null ? null : numeroBR(row['Ranking de Vendas'])
 })
 
+// classe → local → códigos distintos (um item lido em 10 auditorias conta uma vez só).
+const contarNaClasse = (porClasse, classe, local, codigo) => {
+  const locais = porClasse.get(classe) || new Map()
+  const codigos = locais.get(local) || new Set()
+  codigos.add(codigo)
+  locais.set(local, codigos)
+  porClasse.set(classe, locais)
+}
+
 // Uma passada pelo histórico: onde cada código já esteve vinculado, onde foi achado sem pertencer
 // e quais locais cada classe de produto costuma ocupar.
 export const indexarHistorico = (auditorias) => {
@@ -56,11 +65,7 @@ export const indexarHistorico = (auditorias) => {
       alvo.set(local, atual)
       porCodigo.set(codigo, reg)
       const classe = classeCodigo(item['Classe de Produto'])
-      if (classe && !item._lidoNaoPertence) {
-        const locais = porClasse.get(classe) || new Map()
-        locais.set(local, (locais.get(local) || 0) + 1)
-        porClasse.set(classe, locais)
-      }
+      if (classe && !item._lidoNaoPertence) contarNaClasse(porClasse, classe, local, codigo)
     }
   }
   return { porCodigo, porClasse, auditorias: lista.length, ultimaData: lista.length ? dataDe(lista.at(-1)) : '' }
@@ -76,12 +81,15 @@ export const classesPorVinculo = (vinculos, classePorCodigo) => {
     const classe = classeCodigo(classePorCodigo?.get(texto(l?.CODIGO)))
     const local = codigoLocal(texto(l?.LOCAL))
     if (!classe || !localValido(local)) continue
-    const locais = porClasse.get(classe) || new Map()
-    locais.set(local, (locais.get(local) || 0) + 1)
-    porClasse.set(classe, locais)
+    contarNaClasse(porClasse, classe, local, texto(l?.CODIGO))
   }
   return porClasse
 }
+
+// Sugestão pela classe só com maioria clara: um palpite fraco manda o repositor ao lugar errado
+// (ex.: polpa congelada sugerida numa gôndola porque 12% da classe estava lá).
+export const CLASSE_MIN_PRODUTOS = 3
+export const CLASSE_MIN_PARTE = 50
 
 const maisRecente = mapa => [...mapa.entries()].sort((a, b) => b[1].ultima.localeCompare(a[1].ultima) || b[1].vezes - a[1].vezes)[0]
 
@@ -96,16 +104,18 @@ export const sugerirLocal = (item, indice) => {
     const [local, { ultima }] = maisRecente(reg.vinculado)
     return { local, confianca: 'alta', motivo: `Estava vinculado em ${local} até ${formatarData(ultima)}` }
   }
-  // Classe: primeiro os vínculos do RUB (mapa atual da loja), depois o histórico das auditorias.
+  // Classe: os vínculos do RUB (mapa atual da loja) quando têm a classe; senão o histórico das auditorias.
   const classe = classeCodigo(item.classe)
   const doRub = indice.porClasseRub?.get(classe)
   const locais = doRub?.size ? doRub : indice.porClasse.get(classe)
   if (locais?.size) {
-    const total = [...locais.values()].reduce((s, n) => s + n, 0)
-    const [local, n] = [...locais.entries()].sort((a, b) => b[1] - a[1])[0]
-    const parte = Math.round((n / total) * 100)
-    const motivo = doRub?.size ? `${parte}% dos produtos da mesma classe estão vinculados em ${local}` : `${parte}% dos itens da mesma classe ficam em ${local}`
-    return { local, confianca: parte >= 60 ? 'media' : 'baixa', motivo }
+    const total = new Set([...locais.values()].flatMap(s => [...s])).size
+    const [local, codigos] = [...locais.entries()].sort((a, b) => b[1].size - a[1].size)[0]
+    const parte = Math.round((codigos.size / total) * 100)
+    if (total >= CLASSE_MIN_PRODUTOS && parte >= CLASSE_MIN_PARTE) {
+      const motivo = `${parte}% dos ${total} produtos da mesma classe ${doRub?.size ? 'estão vinculados' : 'ficam'} em ${local}`
+      return { local, confianca: parte >= 70 ? 'media' : 'baixa', motivo }
+    }
   }
   return { local: '', confianca: 'nenhuma', motivo: '' }
 }
